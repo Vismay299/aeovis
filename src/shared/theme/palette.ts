@@ -28,16 +28,16 @@ export interface PaletteOption {
 }
 
 /** The scheme every page uses unless a variant is picked in the dock. */
-export const BASE_PALETTE: PaletteId = "onyx";
+export const BASE_PALETTE: PaletteId = "volt";
 
 export const PALETTES: readonly PaletteOption[] = [
-  { id: "onyx", label: "Onyx", group: "shades", swatches: ["#0A0A0B", "#F5F5F5"], note: "Base · Onyx / White" },
+  { id: "onyx", label: "Onyx", group: "shades", swatches: ["#0A0A0B", "#F5F5F5"], note: "Onyx / White, no accent" },
   { id: "carbon", label: "Carbon", group: "shades", swatches: ["#131316", "#ECECEE"], note: "Softer · lifted charcoal" },
   { id: "pitch", label: "Pitch", group: "shades", swatches: ["#000000", "#FFFFFF"], note: "Harder · true black, pure white" },
   { id: "ember", label: "Ember", group: "shades", swatches: ["#0D0B0A", "#F6F1E9"], note: "Warm · brown-black, ivory" },
   { id: "frost", label: "Frost", group: "shades", swatches: ["#080A0E", "#EEF2F7"], note: "Cool · blue-black, ice white" },
   { id: "slate", label: "Slate", group: "shades", swatches: ["#0A0A0B", "#C9C9CF"], note: "Stepped greys · grey actions" },
-  { id: "volt", label: "Volt", group: "accent", swatches: ["#0A0A0B", "#F5F5F5", "#C8F53A"], note: "Onyx / White / Volt Lime" },
+  { id: "volt", label: "Volt", group: "accent", swatches: ["#0A0A0B", "#F5F5F5", "#C8F53A"], note: "Base · Onyx / White / Volt Lime" },
   { id: "arcade", label: "Arcade", group: "accent", swatches: ["#0A0A0B", "#F5F5F5", "#FF6A13"], note: "Onyx / White / Arcade Orange" },
   { id: "electric", label: "Electric", group: "accent", swatches: ["#0A0A0B", "#F5F5F5", "#4D7CFF"], note: "Onyx / White / Electric Blue" },
   { id: "ultra", label: "Ultra", group: "accent", swatches: ["#0A0A0B", "#F5F5F5", "#A78BFA"], note: "Onyx / White / Ultraviolet" },

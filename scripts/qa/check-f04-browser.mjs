@@ -208,8 +208,8 @@ try {
 
         assert.equal(
           await page.evaluate(() => window.__paletteAtFirstPaint),
-          "onyx",
-          "the Onyx scheme was set before the first paint"
+          "volt",
+          "the Volt accent scheme was set before the first paint"
         );
         assert.equal(
           await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme),
