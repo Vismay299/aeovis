@@ -11,6 +11,7 @@
     "prebuild": "node scripts/build-assistant-skills.mjs --check",
     "start": "next start",
     "lint": "next lint",
+    "test:e2e": "playwright test",
     "test:prompts": "node --env-file=.env.local scripts/test-dynamic-prompts.mjs",
     "test:scoring": "node --import ./src/server/liveWriteGuardAuto.mjs --test-concurrency=4 --test \"src/**/*.test.mjs\" \"src/**/*.test.ts\"",
     "typecheck": "next typegen && tsc --noEmit -p tsconfig.json",
@@ -75,6 +76,7 @@
   },
   "devDependencies": {
     "@babel/parser": "^7.28.5",
+    "@playwright/test": "1.64.1",
     "@posthog/cli": "0.20.0",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/d3-array": "^3.2.2",

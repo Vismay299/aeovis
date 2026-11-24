@@ -67,3 +67,11 @@ next-env.d.ts
 
 # Role handoff notes from feature build sessions (features/_BUILD-PROMPT.md)
 .team/
+
+# Playwright
+node_modules/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
