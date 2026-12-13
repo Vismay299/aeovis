@@ -25,6 +25,9 @@ import {
 } from "../../shared/engines/brightdata.js";
 import { resolveEnabledEngines, summarizeEngineSlice } from "../../shared/scoring/enginePipeline.js";
 
+// Google AI Overview routes to DataForSEO by default; this file exercises Bright Data.
+process.env.ANSWER_ENGINE_ROUTES = "aio=brightdata";
+
 /**
  * R04 — Google payload validation before classifying AIO absence.
  *

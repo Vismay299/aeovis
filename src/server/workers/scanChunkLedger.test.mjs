@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+// Google AI Overview routes to DataForSEO by default; this file exercises Bright Data.
+process.env.ANSWER_ENGINE_ROUTES = "aio=brightdata";
+
 /**
  * R3.2.4 — the two "no ledger client" cases below MAKE that condition instead
  * of hoping for it.

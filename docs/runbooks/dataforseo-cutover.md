@@ -11,6 +11,16 @@ Do not run the live check from a synced folder (Google Drive, OneDrive); use
 the worktree or a plain local path. Never print `DATAFORSEO_API_KEY` or paste
 it into a prompt, transcript, or this runbook — pipe it from a file.
 
+## Current default (2026-12-13)
+
+DataForSEO is now the default route in code: `aio=dataforseo`,
+`chatgpt=dataforseo>openrouter`, `gemini=dataforseo>openrouter`. Step 3 below
+and the `ANSWER_ENGINE_ROUTES` switch-back are only needed to override that.
+Turning DataForSEO off now leaves AI Overview blocked unless
+`ANSWER_ENGINE_ROUTES=aio=brightdata` is set with a Bright Data key.
+The hosting commands below predate the move to Cloudflare Workers: use
+`wrangler secret put <NAME>` in place of `vercel env add`.
+
 ## Before starting
 
 1. Confirm the decision record above is committed and

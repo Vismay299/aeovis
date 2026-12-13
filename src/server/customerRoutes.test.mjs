@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
 
+// Google AI Overview routes to DataForSEO by default; this file exercises Bright Data.
+process.env.ANSWER_ENGINE_ROUTES = "aio=brightdata";
+
 register("./customerRoutes.test.hooks.mjs", import.meta.url);
 const { DuplicateScanError } = await import("./duplicateScan.js");
 const listing = await import("../app/api/customer/scan/route.js");

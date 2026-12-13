@@ -66,6 +66,7 @@ import { resolveBrandKey } from "../../shared/scoring/brandKey.js";
 import { extractBrandDomain } from "../../shared/scoring/citations.js";
 import { resolveSerpGeo, resolveMeasurementContext } from "../../shared/engines/serpGeo.js";
 import { keepAlive } from "../keepAlive.js";
+import { backgroundQueue, runInBackground } from "../background.js";
 import { productionAliasBase, warnSelfContinueResponse } from "../selfContinue.js";
 import { enrichCitations } from "../../shared/analytics/citationEnrich.js";
 import {
@@ -1262,6 +1263,13 @@ export function buildSelfContinueInit(env = process.env) {
 }
 
 function defaultSelfContinue(jobId) {
+  // On Cloudflare the next chunk is a queue message, not an HTTP call to ourselves.
+  if (backgroundQueue()) {
+    runInBackground({ kind: "scan-chunk", jobId }, () => runScanChunk(jobId), {
+      label: `[scan-chunk] self-continue for job ${jobId}`,
+    });
+    return;
+  }
   const url = resolveSelfContinueUrl(jobId);
   if (!url) return;
   const { init, missingBypass } = buildSelfContinueInit();
@@ -3347,7 +3355,7 @@ export async function runSchedulerTick(nowIso, deps = {}) {
       if(supabase && !deps.createScanJob){
         const {data:window,error}=await supabase.rpc("enqueue_measurement_window",{p_brand:schedule.brand,p_now:nowIso});
         if(error)throw error;
-        if(window.started){keepAlive(()=>kickChunk(window.job_id),{label:`[scheduler] durable window ${window.job_id}`});started.push({brand:schedule.brand,job_id:window.job_id});}
+        if(window.started){runInBackground({kind:"scan-chunk",jobId:window.job_id},()=>kickChunk(window.job_id),{label:`[scheduler] durable window ${window.job_id}`});started.push({brand:schedule.brand,job_id:window.job_id});}
         else skipped.push({brand:schedule.brand,reason:window.reason});
         continue;
       }
@@ -3427,7 +3435,7 @@ export async function runSchedulerTick(nowIso, deps = {}) {
         next_run_at: computeNextRunAt(schedule.cadence, nowIso),
       });
 
-      keepAlive(() => kickChunk(job.id), {
+      runInBackground({ kind: "scan-chunk", jobId: job.id }, () => kickChunk(job.id), {
         label: `[scheduler] chunk kick for job ${job.id} (brand ${brandLabel})`,
       });
       started.push({ brand: brandLabel, job_id: job.id });

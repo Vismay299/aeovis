@@ -115,6 +115,9 @@ function mockFetch(t, handler) {
  * ======================================================================== */
 import { assertCorpusIntact } from "../../server/testCorpus.mjs";
 
+// Google AI Overview routes to DataForSEO by default; this file exercises Bright Data.
+process.env.ANSWER_ENGINE_ROUTES = "aio=brightdata";
+
 test("the configured zone short-circuits the lookup — which is why the check must read it", async (t) => {
   useEnv(t, { BRIGHTDATA_API_KEY: "bd-key", BRIGHTDATA_SERP_ZONE: "my_zone" });
   let called = false;

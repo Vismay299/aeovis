@@ -90,6 +90,8 @@ const SELF_GATED = [
   /^\/api\/scan-runs\/retention\/?$/,
   // F01 — cronAuth gate, pg_cron every minute.
   /^\/api\/jobs\/tick\/?$/,
+  // Queue consumer only; refuses without CRON_SECRET.
+  /^\/api\/internal\/background\/?$/,
 ];
 
 /** Non-API paths the middleware never sees (see the matcher in middleware.js). */

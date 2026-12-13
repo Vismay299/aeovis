@@ -53,6 +53,9 @@ import { runAioScan } from "../shared/scoring/aioPipeline.js";
 import { runMultiEngineScan } from "../shared/scoring/enginePipeline.js";
 import { assertCorpusIntact } from "./testCorpus.mjs";
 
+// Google AI Overview routes to DataForSEO by default; this file exercises Bright Data.
+process.env.ANSWER_ENGINE_ROUTES = "aio=brightdata";
+
 /** Every call in the unit block is env-explicit, so nothing reads the ambient process. */
 const NO_ENV = {};
 const declaring = (json) => ({ [SERP_QUERY_PRICES_ENV]: json });

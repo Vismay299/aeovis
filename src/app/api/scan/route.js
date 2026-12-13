@@ -4,7 +4,7 @@ import { DuplicateScanError } from "@/server/duplicateScan";
 import { BUCKET_SCOPE, checkScanRateLimit } from "@/server/rateLimit";
 import { incrementScanRateLimit } from "@/server/db/analytics";
 import { runScanChunk } from "@/server/workers/scanWorker";
-import { keepAlive } from "@/server/keepAlive";
+import { runInBackground } from "@/server/background";
 
 // A chunk can run for up to ~150s (CHUNK_TIME_BUDGET_MS in scanWorker.js)
 // plus finalize; give the fire-and-forget first chunk kicked off below room
@@ -139,7 +139,9 @@ export async function POST(request) {
     // all driven off the job row + checkpoint, not these function args.
     // R3.1.5: keepAlive registers it with waitUntil so the platform keeps the
     // function alive after the 201 instead of freezing it mid-scan.
-    keepAlive(() => runScanChunk(job.id), { label: `[worker-trigger] scan job ${job.id}` });
+    runInBackground({ kind: "scan-chunk", jobId: job.id }, () => runScanChunk(job.id), {
+      label: `[worker-trigger] scan job ${job.id}`,
+    });
 
     return NextResponse.json({
       job_id: job.id,

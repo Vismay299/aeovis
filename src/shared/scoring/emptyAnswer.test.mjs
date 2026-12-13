@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { EMPTY_ANSWER, resolveEnabledEngines, summarizeEngineSlice } from "./enginePipeline.js";
 
+// ChatGPT routes to DataForSEO by default; this file drives the native OpenAI probe.
+process.env.ANSWER_ENGINE_ROUTES = "chatgpt=vendor_api";
+
 /**
  * R2.2.1 — a 200 with an empty body must be an error row, not an answered one.
  *

@@ -10,6 +10,9 @@ import { brightDataSearch, isBrightDataParseError } from "../../shared/engines/b
 import { resolveEnabledEngines } from "../../shared/scoring/enginePipeline.js";
 import { buildScorePlan, deriveScanOutcome } from "../../shared/scanOutcome.js";
 
+// Google AI Overview routes to DataForSEO by default; this file exercises Bright Data.
+process.env.ANSWER_ENGINE_ROUTES = "aio=brightdata";
+
 /**
  * R04 — the defects behind the reviewer's five reproductions, each one a way
  * for an unmeasured or unreadable capture to pass as a measurement. Every fixture

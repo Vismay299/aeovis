@@ -2,7 +2,7 @@ import {
   runScanChunk,
   shouldRescueJob,
 } from "@/server/workers/scanWorker";
-import { keepAlive } from "@/server/keepAlive";
+import { runInBackground } from "@/server/background";
 
 const MAX_CONCURRENT_RESUMES = 3;
 
@@ -66,7 +66,9 @@ export async function executeSweep(supabaseClient, deps = {}) {
 
   const resumedIds = [];
   for (const job of toResume) {
-    keepAlive(() => scanChunk(job.id), { label: `[cron-worker] resume of job ${job.id}` });
+    runInBackground({ kind: "scan-chunk", jobId: job.id }, () => scanChunk(job.id), {
+      label: `[cron-worker] resume of job ${job.id}`,
+    });
     resumedIds.push(job.id);
   }
 

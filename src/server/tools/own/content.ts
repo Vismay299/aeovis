@@ -10,6 +10,7 @@ import {
 } from "../../db/content.js";
 import { startContentJob } from "../../../shared/content/contentWorker.js";
 import { keepAlive } from "../../keepAlive.js";
+import { runInBackground } from "../../background.js";
 import type { ToolDefinition, ToolHandlerContext } from "../types.ts";
 
 const draftInput = z.strictObject({
@@ -134,7 +135,7 @@ export function createStartContentDraftTool(
 
       const startFn = deps.startContentJob ?? defaultStartJob;
       const keepAliveFn = deps.keepAlive ?? defaultKeepAlive;
-      keepAliveFn(() => startFn(job.id), { label: "assistant-content" });
+      runInBackground({ kind: "content-job", jobId: job.id }, () => startFn(job.id), { label: "assistant-content", hold: keepAliveFn });
 
       return draftOutput.parse({ jobId: job.id, status: job.status });
     },

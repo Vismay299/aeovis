@@ -3,6 +3,7 @@ import { isCronAuthorized } from "../../../../server/cronAuth.js";
 import { isFeatureEnabled } from "../../../../server/features/flags.ts";
 import { AppError, jsonOk, toErrorResponse } from "../../../../shared/http/errors.ts";
 import { keepAlive } from "../../../../server/keepAlive.js";
+import { backgroundQueue, runInBackground } from "../../../../server/background.js";
 import "../../../../server/jobs/kinds.ts";
 import { runTick } from "../../../../server/jobs/tick.ts";
 import type { TickReport } from "../../../../server/jobs/tick.ts";
@@ -44,8 +45,12 @@ async function tick(request: Request, deps: TickRouteDeps = {}): Promise<Respons
     }
 
     // Returned before the work finishes: pg_net gives up after 5 s, the work does not.
-    const work = (deps.runTick ?? runTick)({ jobId, startedAt });
-    (deps.keepAlive ?? keepAlive)(work, { label: "jobs-tick" });
+    const run = () => (deps.runTick ?? runTick)({ jobId, startedAt });
+    if (backgroundQueue()) {
+      runInBackground({ kind: "jobs-tick", jobId }, run, { label: "jobs-tick" });
+    } else {
+      (deps.keepAlive ?? keepAlive)(run(), { label: "jobs-tick" });
+    }
     return jsonOk({ accepted: true }, 202);
   } catch (err) {
     return toErrorResponse(err);

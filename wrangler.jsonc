@@ -1,0 +1,68 @@
+// Cloudflare Workers config for Perceev (Next.js via @opennextjs/cloudflare).
+//
+//   Production Worker: "perceev"      (top level; runs the crons)
+//   Dev Worker:        "perceev-dev"  (env.dev; no crons, like the old Vercel
+//                                      dev preview, and uses Perceev Dev Supabase)
+//
+// Secrets are NOT in this file. Set them with `wrangler secret put <NAME>`
+// (add `--env dev` for the dev Worker). NEXT_PUBLIC_* values are baked into the
+// client bundle at build time, so they come from the build environment, not here.
+//
+// VERCEL_ENV / NEXT_PUBLIC_VERCEL_ENV are kept as the deployment-environment
+// marker the code already checks (src/server/operatorPerimeter.js, cronAuth,
+// feature flags, robots). They are transitional names; rename in a later change.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "perceev",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "observability": { "enabled": true },
+  // Served only on custom domains; no *.workers.dev or preview URLs.
+  "routes": [
+    { "pattern": "perceev.xyz", "custom_domain": true },
+    { "pattern": "www.perceev.xyz", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  // Workers Paid plan: allow up to 5 minutes of CPU per request (default 30 s).
+  "limits": { "cpu_ms": 300000 },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "perceev" }],
+  // Long background work (src/server/background.js).
+  "queues": {
+    "producers": [{ "binding": "BACKGROUND_QUEUE", "queue": "perceev-background" }],
+    "consumers": [{ "queue": "perceev-background", "max_batch_size": 1, "max_batch_timeout": 0, "max_retries": 1, "max_concurrency": 20 }]
+  },
+  "vars": {
+    "VERCEL_ENV": "production",
+    "NEXT_PUBLIC_VERCEL_ENV": "production",
+    "SCAN_RATE_LIMIT_IP_HEADER": "cf-connecting-ip"
+  },
+  "triggers": {
+    "crons": ["0 0 * * *", "30 0 * * *", "0 1 * * *", "0 3 * * *", "30 3 * * *", "0 2 * * 1", "0 4 * * *"]
+  },
+  "env": {
+    "dev": {
+      "name": "perceev-dev",
+      "routes": [{ "pattern": "dev.perceev.xyz", "custom_domain": true }],
+      "workers_dev": false,
+      "preview_urls": false,
+      "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "perceev-dev" }],
+      "queues": {
+        "producers": [{ "binding": "BACKGROUND_QUEUE", "queue": "perceev-dev-background" }],
+        "consumers": [{ "queue": "perceev-dev-background", "max_batch_size": 1, "max_batch_timeout": 0, "max_retries": 1, "max_concurrency": 5 }]
+      },
+      "vars": {
+        "VERCEL_ENV": "preview",
+        "NEXT_PUBLIC_VERCEL_ENV": "preview",
+        "SCAN_RATE_LIMIT_IP_HEADER": "cf-connecting-ip"
+      },
+      // Crons run on production only (the staging job tick is disabled too).
+      "triggers": { "crons": [] }
+    }
+  }
+}

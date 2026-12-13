@@ -4,6 +4,9 @@ import crypto from "node:crypto";
 import { dispatchBudget, freezeDispatch, runDurableProbing } from "./durableProbing.js";
 import { createScanJob } from "../db.js";
 
+// Google AI Overview routes to DataForSEO by default; this file exercises Bright Data.
+process.env.ANSWER_ENGINE_ROUTES = "aio=brightdata";
+
 test("F09-AC-08 dispatchBudget resolves scanCap as min(SCAN_MAX_COST_PER_SCAN, approvedMaxUsd)", () => {
   // 1. Env cap lower than approved max
   const b1 = dispatchBudget({ SCAN_MAX_COST_PER_SCAN: "10" }, { approvedMaxUsd: 24 });

@@ -27,6 +27,7 @@
  */
 
 import { keepAlive } from "./keepAlive.js";
+import { backgroundQueue } from "./background.js";
 
 /**
  * How long a handing-off invocation keeps its instance alive for the outgoing
@@ -155,6 +156,24 @@ export function makeSelfContinue({
     const environment = env || process.env;
     const doFetch = fetchImpl || fetch;
     const hold = keepAliveImpl || keepAlive;
+
+    // On Cloudflare a Worker does not call its own public URL; the queue
+    // consumer calls the route through the service binding instead.
+    const queue = fetchImpl ? null : backgroundQueue();
+    if (queue) {
+      const path = `${routePath}?job_id=${encodeURIComponent(jobId)}`;
+      hold(
+        () =>
+          queue.send({ kind: "route", path }).catch((err) => {
+            logger.warn(
+              `[${label}] self-continue for job ${jobId} could not be queued ` +
+                `(the cron sweep will still pick it up): ${err.message}`
+            );
+          }),
+        { label: `[${label}] self-continue for job ${jobId}` }
+      );
+      return { fired: true, reason: null };
+    }
 
     const url = resolveSelfContinueUrl(routePath, jobId, environment);
     if (!url) {

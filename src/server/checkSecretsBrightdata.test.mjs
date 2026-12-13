@@ -78,9 +78,9 @@ function mockZoneSequence(t, bodies) {
 
 const ACTIVE = { name: "serp_live", type: "serp", status: "active" };
 
-test("the vendor entry exists and is required", () => {
+test("the vendor entry exists and is optional", () => {
   assert.ok(vendor, "the brightdata vendor must be in VENDORS");
-  assert.equal(vendor.required, true);
+  assert.equal(vendor.required, false);
   // `env` and `required` come from src/server/vendorRegistry.js, `check` from
   // scripts/check-secrets.mjs; VENDORS is the join (R0.1.16).
   assert.deepEqual(vendor.env, ["BRIGHTDATA_API_KEY"]);

@@ -9,6 +9,9 @@ import { AmbiguousCallError } from "../spend/errors.ts";
 import { resultDecision } from "../../server/db/probeDispatch.js";
 import { runCanary } from "./providerReadiness.js";
 
+// Google AI Overview routes to DataForSEO by default; this file exercises Bright Data.
+process.env.ANSWER_ENGINE_ROUTES = "aio=brightdata";
+
 test("F02-AC-23: DataForSEO balance failures map to spend_limit and open circuit", () => {
   for (const code of ["dataforseo_40200", "dataforseo_40210", "dataforseo_http_402"]) {
     const err = new Error("Balance issue");

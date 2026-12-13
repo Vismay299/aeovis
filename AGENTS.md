@@ -11,10 +11,12 @@ if a task brief contradicts these rules, stop and report the conflict.
 
 ## Branches and releases
 
-- `main` is production (Vercel production: perceev.xyz, aeo-vis.vercel.app).
+- `main` is production (Cloudflare Worker `perceev`: perceev.xyz).
   Never commit to `main` directly.
-- `dev` is the working branch (Vercel preview; stable URL
-  https://aeo-vis-git-dev-vismays-projects-e0c6f290.vercel.app).
+- `dev` is the working branch (Cloudflare Worker `perceev-dev`:
+  https://dev.perceev.xyz).
+- Merging does not deploy. Follow `docs/runbooks/cloudflare.md`, which replaces
+  the Vercel hosting notes wherever they disagree.
 - Do work on a feature branch off `dev`, open a pull request into `dev`, and
   merge it when CI is green. Small changes may go to `dev` directly.
 - Release = a pull request from `dev` into `main`, merged with
@@ -31,17 +33,13 @@ if a task brief contradicts these rules, stop and report the conflict.
 ## What dev shares with production, and what it does not
 
 - Same code once `dev` is merged into `main`.
-- The stable `dev` preview uses the separate **Perceev Dev** Supabase project
+- The dev Worker uses the separate **Perceev Dev** Supabase project
   (`ecdftygawkptxfkwdgfd`) and synthetic QA data. Apply new migrations to that
   project before testing code that depends on them.
-- Vercel's `dev` branch overrides point app links to the preview and clear
-  paid provider, email, and analytics credentials. Keep those overrides
-  isolated when adding providers. Vercel crons run on production, and the
+- The dev Worker has no paid provider, email, or analytics credentials. Keep it
+  that way when adding providers. Crons run on production only, and the
   staging database's HTTP job tick is disabled. If you reapply migration 043
   on staging, unschedule `perceev-jobs-tick` again.
-- Previews sit behind Vercel Authentication. Use the stable `dev` URL for
-  testing. Deployment URLs built before the cutover and other preview
-  branches can still use production settings.
 - Local development reads `.env.local` by default. Verify the Supabase target
   before running a script or starting a local session that can write data.
 

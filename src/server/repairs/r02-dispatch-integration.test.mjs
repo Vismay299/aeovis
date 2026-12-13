@@ -23,6 +23,9 @@ import { probeChatGpt } from "../../shared/engines/openai.js";
 import { probePerplexity } from "../../shared/engines/perplexity.js";
 import { dispatchCanaries } from "../../../scripts/ops/provider-canary.mjs";
 
+// Google AI Overview routes to DataForSEO by default; this file exercises Bright Data.
+process.env.ANSWER_ENGINE_ROUTES = "aio=brightdata";
+
 const fake = "EXAMPLE-NOT-A-REAL-CREDENTIAL";
 async function withEnv(env, fn) {
   const keys = [
