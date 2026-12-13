@@ -28,9 +28,9 @@ const MODEL_ENV = Object.freeze({
 });
 
 export const DEFAULT_ROUTE_ORDER = Object.freeze({
-  aio: ["brightdata"],
-  chatgpt: ["vendor_api", "openrouter"],
-  gemini: ["openrouter"],
+  aio: ["dataforseo"],
+  chatgpt: ["dataforseo", "openrouter"],
+  gemini: ["dataforseo", "openrouter"],
   perplexity: ["vendor_api", "openrouter"],
 });
 

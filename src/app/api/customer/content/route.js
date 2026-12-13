@@ -3,7 +3,7 @@ import { customerRouteContext } from "@/shared/supabase/customerRoute";
 import { getSupabaseAdmin } from "@/shared/supabase/admin";
 import { createContentJob, hasActiveContentJobForBrand } from "@/server/db/content";
 import { startContentJob } from "@/shared/content/contentWorker";
-import { keepAlive } from "@/server/keepAlive";
+import { runInBackground } from "@/server/background";
 import { PLAYBOOKS } from "@/shared/content/schemas";
 import { starterAgentsForWorkspace } from "@/shared/content/agents/model";
 export const dynamic = "force-dynamic";
@@ -54,7 +54,7 @@ export async function POST(request) {
     const job = await createContentJob({ brand: ctx.brand.brandKey, playbook, agent_id: agent?.id, agent_snapshot: agent, input: {
       query, brief, brand_name: ctx.brand.display_name, url: ctx.brand.website,
     } }, { client: admin });
-    keepAlive(() => startContentJob(job.id), { label: "customer-content" });
+    runInBackground({ kind: "content-job", jobId: job.id }, () => startContentJob(job.id), { label: "customer-content" });
     return json({ job_id: job.id, status: job.status }, 201);
   } catch { return json({ error: "Could not start content generation." }, 503); }
 }

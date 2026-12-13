@@ -469,6 +469,9 @@ function computeHeadlineFromSlices(engineSummaries) {
 
 import { computeHeadline, ENGINE_WEIGHTS } from "./enginePipeline.js";
 
+// Google AI Overview routes to DataForSEO by default; this file exercises Bright Data.
+process.env.ANSWER_ENGINE_ROUTES = "aio=brightdata";
+
 function slice(engine, shareOfAi, overrides = {}) {
   return {
     engine,

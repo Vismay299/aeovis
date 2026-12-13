@@ -480,8 +480,9 @@ export const VENDORS = vendorsWithChecks();
  * PASS/FAIL/UNCONFIGURED token to be miscounted as a vendor verdict.
  *
  * The key map MIRRORS ENGINE_REGISTRY.isConfigured deliberately. aio has no key
- * of its own there (it probes through Bright Data, which IS a vendor row), so
- * inventing one here would fail deployments the fleet would happily run.
+ * of its own there (it probes through DataForSEO or Bright Data, which ARE
+ * vendor rows), so inventing one here would fail deployments the fleet would
+ * happily run.
  */
 const OPENROUTER_ENGINES = new Set(["chatgpt", "gemini", "perplexity"]);
 
@@ -536,11 +537,11 @@ export function checkEngineAdvertising(env = process.env) {
 
   const advertised = deployedEngines(env);
   const unfunded = advertised.filter((name) => {
-    // aio probing through Bright Data is governed by the brightdata vendor check
-    // row (required). Treating an unconfigured Bright Data credential as an
-    // advertising mismatch would cause `check:secrets` to exit 1 on clean deployments
-    // holding no credentials, violating "UNCONFIGURED is not a failure: exit 0".
-    if (name === "aio" && routeOrder(name, env).includes("brightdata")) {
+    // aio's credential is governed by its SERP vendor row (dataforseo, or
+    // brightdata when routed there). Treating it as an advertising mismatch
+    // would make `check:secrets` exit 1 on clean deployments holding no
+    // credentials, violating "UNCONFIGURED is not a failure: exit 0".
+    if (name === "aio" && routeOrder(name, env).some((r) => r === "dataforseo" || r === "brightdata")) {
       return false;
     }
     return !checkRouteFunding(name, env);

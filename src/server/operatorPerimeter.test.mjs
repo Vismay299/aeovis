@@ -369,6 +369,8 @@ test("GUARD — every /api route on disk gets a decision, and only the intended 
       "/api/evidence/retention",
       "/api/gsc/worker",
       "/api/jobs/tick",
+      // Queue consumer only; refuses without CRON_SECRET.
+      "/api/internal/background",
       "/api/scan/worker",
       // R1.2.23 — the scan_runs retention cron. Carries its own cronAuth gate,
       // exactly like the four above.

@@ -6,7 +6,7 @@ import {
   getAgent,
 } from "@/server/db/content";
 import { startContentJob } from "@/shared/content/contentWorker";
-import { keepAlive } from "@/server/keepAlive";
+import { runInBackground } from "@/server/background";
 import { PLAYBOOKS } from "@/shared/content/schemas";
 
 export const dynamic = "force-dynamic";
@@ -107,7 +107,9 @@ export async function POST(request) {
       agent_snapshot: agent || null,
     });
 
-    keepAlive(() => startContentJob(job.id), { label: `[content-trigger] content job ${job.id}` });
+    runInBackground({ kind: "content-job", jobId: job.id }, () => startContentJob(job.id), {
+      label: `[content-trigger] content job ${job.id}`,
+    });
 
     return NextResponse.json(
       { job_id: job.id, status: job.status, progress_pct: job.progress_pct, agent: agent?.name || null },

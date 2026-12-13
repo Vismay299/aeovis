@@ -9,6 +9,9 @@ import {
 import { resolveEnabledEngines } from "../../shared/scoring/enginePipeline.js";
 import { resolveSerpGeo } from "../../shared/engines/serpGeo.js";
 
+// Google AI Overview routes to DataForSEO by default; this file exercises Bright Data.
+process.env.ANSWER_ENGINE_ROUTES = "aio=brightdata";
+
 /**
  * R3.4.4 — Worker honors per-brand prompt_target, engines and geo from the
  * brand's scan_schedules row, falling back to global env only when absent.

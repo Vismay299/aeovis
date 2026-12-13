@@ -9,17 +9,27 @@
  * /api/scan/[job_id]/status, and the daily crons. Those stay; this makes them
  * the backstop instead of the only guarantee.
  *
- * `waitUntil` from @vercel/functions registers the promise with the request
- * context, so the function stays alive until it settles (bounded by the
- * route's maxDuration). Off Vercel there is no context and the promise simply
- * runs, exactly as before — so local dev and tests are unchanged.
+ * On Cloudflare Workers (OpenNext), the request context's `ctx.waitUntil`
+ * registers the promise so the isolate stays alive until it settles. Cloudflare
+ * bounds that to ~30 s after the response is sent, so work longer than that
+ * must be chunked or moved to a queue. Off Cloudflare (local dev, tests) there
+ * is no context and the promise simply runs, exactly as before.
  *
  * The promise's rejection is always handled here (logged under `label`), so a
  * caller never needs its own `.catch` and a failure can never become an
  * unhandled rejection.
  */
 
-import { waitUntil as platformWaitUntil } from "@vercel/functions";
+// OpenNext stores the per-request Cloudflare context under this global symbol
+// (see @opennextjs/cloudflare getCloudflareContext). Reading it directly keeps
+// the adapter out of the import graph of tests and local dev.
+const CLOUDFLARE_CONTEXT = Symbol.for("__cloudflare-context__");
+
+/** @param {Promise<unknown>} promise */
+function platformWaitUntil(promise) {
+  const ctx = globalThis[CLOUDFLARE_CONTEXT]?.ctx;
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(promise);
+}
 
 /**
  * @param {Promise<unknown>|(() => Promise<unknown>)} work the post-response work

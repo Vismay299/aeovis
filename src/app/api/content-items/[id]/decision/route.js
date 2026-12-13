@@ -6,6 +6,7 @@ import {
 import { reviseContentItem } from "@/shared/content/contentWorker";
 import { runLearn } from "@/shared/content/steps/learn";
 import { keepAlive } from "@/server/keepAlive";
+import { runInBackground } from "@/server/background";
 import { decideItemStatus, jobStatusForItemStatus } from "@/shared/content/stages";
 
 export const dynamic = "force-dynamic";
@@ -127,7 +128,9 @@ export async function POST(request, { params }, deps = {}) {
     // 5. Changes requested → async revision pass with the human comment as
     //    the critique. Fire-and-forget; Studio polls the item list.
     if (verdict === "changes_requested") {
-      keepAlive(() => reviseContentItem(id, comment), { label: `[decision] revision of item ${id}` });
+      runInBackground({ kind: "content-revision", itemId: id, comment }, () => reviseContentItem(id, comment), {
+        label: `[decision] revision of item ${id}`,
+      });
     }
 
     return NextResponse.json({

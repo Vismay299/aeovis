@@ -18,6 +18,9 @@ import {
 import { OPENAI_PROVIDER } from "../../shared/engines/openai.js";
 import { PERPLEXITY_PROVIDER } from "../../shared/engines/perplexity.js";
 
+// Google AI Overview routes to DataForSEO by default; this file exercises Bright Data.
+process.env.ANSWER_ENGINE_ROUTES = "aio=brightdata";
+
 /**
  * R01-01/R01-02/R01-03/R01-14 — readiness is not the same question as "is a
  * variable set".

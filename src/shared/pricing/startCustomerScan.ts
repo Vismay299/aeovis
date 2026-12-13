@@ -7,6 +7,7 @@ import { createScanJob } from "../../server/db.js";
 import { repairWorkflowStore } from "../../server/db/repairWorkflow.js";
 import { DuplicateScanError } from "../../server/duplicateScan.js";
 import { keepAlive } from "../../server/keepAlive.js";
+import { runInBackground } from "../../server/background.js";
 import { runScanChunk } from "../../server/workers/scanWorker.js";
 import { AppError } from "../http/errors.ts";
 
@@ -122,9 +123,13 @@ export async function startCustomerScan(
     console.error(`[pricing] approval record failed ${jobId}:`, approvalErr);
   }
 
-  keepAliveFn(async () => {
-    await runScanChunkFn(jobId);
-  });
+  runInBackground(
+    { kind: "scan-chunk", jobId },
+    async () => {
+      await runScanChunkFn(jobId);
+    },
+    { hold: keepAliveFn },
+  );
 
   return {
     jobId,
