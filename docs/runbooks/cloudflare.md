@@ -1,5 +1,8 @@
 # Perceev on Cloudflare Workers
 
+> <!-- doc-status -->
+> **Status: LIVE.** Hosting runbook for the production and dev Workers.
+
 | | Worker | Domain | Database |
 | --- | --- | --- | --- |
 | Production | `perceev` | perceev.xyz (www redirects) | production Supabase |
