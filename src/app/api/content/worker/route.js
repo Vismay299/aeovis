@@ -13,7 +13,7 @@ import {
 import { acquireLease, newLeaseOwner } from "@/server/jobLease";
 import { startContentJob, CONTENT_WORKER_PATH } from "@/shared/content/contentWorker";
 import { createDailyBatchJobs, getDailyBatchSize } from "@/shared/content/dailyBatch";
-import { keepAlive } from "@/server/keepAlive";
+import { runInBackground } from "@/server/background";
 import { makeSelfContinue } from "@/server/selfContinue";
 
 // Side-effectful (spends real model budget) — must never run at build time.
@@ -229,7 +229,7 @@ export async function dispatchWithLease(jobId, label, deps = {}) {
   // `invocationStartMs` is this invocation's own clock, handed to the worker so
   // its chunk budget is measured against the function's remaining life rather
   // than against the moment this particular job happened to start (R3.1.14).
-  keepAlive(() => start(jobId, { leaseOwner: owner, invocationStartMs: deps.invocationStartMs }), {
+  runInBackground({ kind: "content-job", jobId, leaseOwner: owner }, () => start(jobId, { leaseOwner: owner, invocationStartMs: deps.invocationStartMs }), {
     label: `[content-cron] ${label} ${jobId}`,
     waitUntil: deps.waitUntil,
   });

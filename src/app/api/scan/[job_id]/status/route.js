@@ -3,7 +3,7 @@ import { supabase, getScanJob, HEARTBEAT_STALE_MS } from "@/server/db";
 import { normalizeRun } from "@/server/scanRuns";
 import { terminalOutcomeFromRecord } from "@/shared/scanOutcome";
 import { runScanChunk } from "@/server/workers/scanWorker";
-import { keepAlive } from "@/server/keepAlive";
+import { runInBackground } from "@/server/background";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -647,7 +647,9 @@ export async function GET(request, { params }) {
     // and achieved nothing.
     const verdict = decideRescue({ job, summary, historyKnown: history.known, nowMs });
     if (verdict.rescue) {
-      keepAlive(() => runScanChunk(job.id), { label: `[status-rescue] resume of job ${job.id}` });
+      runInBackground({ kind: "scan-chunk", jobId: job.id }, () => runScanChunk(job.id), {
+        label: `[status-rescue] resume of job ${job.id}`,
+      });
     } else if (verdict.reason === RESCUE_REASONS.HISTORY_UNKNOWN) {
       // The one refusal that is not a decision: we did not decline to rescue,
       // we could not tell whether to. Say it out loud on the server too — the

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { keepAlive } from "../keepAlive.js";
+import { backgroundQueue, runInBackground } from "../background.js";
 import { buildSelfContinueInit, resolveSelfContinueUrl, SELF_CONTINUE_HOLD_MS, makeSelfContinue } from "../selfContinue.js";
 import { runDuePeriodics } from "./periodic.ts";
 import type { PeriodicReport } from "./periodic.ts";
@@ -74,6 +75,11 @@ function defaultSelfContinue(jobId: string): unknown {
 
 /** The batch continue names no job, so it asks for a full tick. */
 function defaultSelfContinueTick(): unknown {
+  if (backgroundQueue()) {
+    return runInBackground({ kind: "jobs-tick" }, () => runTick({ startedAt: Date.now() }), {
+      label: "jobs-tick self-continue",
+    });
+  }
   const withJob = resolveSelfContinueUrl("/api/jobs/tick", "", process.env);
   if (!withJob) return { fired: false, reason: "no_url" };
   const url = new URL(withJob);

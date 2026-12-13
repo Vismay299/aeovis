@@ -103,7 +103,7 @@ test("the tracker polls the status route, which is what rescues a stalled scan",
   const source = await readFile(path.join(here, "useScanTracker.js"), "utf8");
   assert.match(source, /\/api\/scan\/\$\{encodeURIComponent\(jobId\)\}\/status/);
   const route = await readFile(path.join(here, "../../app/api/scan/[job_id]/status/route.js"), "utf8");
-  assert.match(route, /keepAlive\(\(\) => runScanChunk\(job\.id\)/, "status route must still rescue stalled chunks");
+  assert.match(route, /runInBackground\(\{ kind: "scan-chunk", jobId: job\.id \}, \(\) => runScanChunk\(job\.id\)/, "status route must still rescue stalled chunks");
 });
 
 async function renderCard(scan, props = {}) {
