@@ -6,12 +6,18 @@ import { GET as getOnboardingStateRoute } from "../../app/api/customer/onboardin
 import { POST as postOnboardingStepRoute } from "../../app/api/customer/onboarding/step/route.ts";
 import { POST as postOnboardingCompleteRoute } from "../../app/api/customer/onboarding/complete/route.ts";
 
-const fixtureScan = JSON.parse(
-  fs.readFileSync(
-    path.resolve(process.cwd(), "tests/fixtures/f27/free-scan-row.json"),
-    "utf-8",
+// The prefill only accepts scans from the last 30 days, so the fixture's fixed
+// date is replaced with a recent one; otherwise this file starts failing a month
+// after the fixture was written.
+const fixtureScan = {
+  ...JSON.parse(
+    fs.readFileSync(
+      path.resolve(process.cwd(), "tests/fixtures/f27/free-scan-row.json"),
+      "utf-8",
+    ),
   ),
-);
+  created_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+};
 
 function createMockAdmin(opts = {}) {
   const onboardingRow = opts.onboardingRow ?? null;
