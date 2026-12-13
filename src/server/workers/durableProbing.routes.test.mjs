@@ -12,6 +12,9 @@ import {
 } from "../db/probeDispatch.js";
 import { circuitIdentity } from "../../shared/engines/providerReadiness.js";
 
+// Google AI Overview routes to DataForSEO by default; this file exercises Bright Data.
+process.env.ANSWER_ENGINE_ROUTES = "aio=brightdata";
+
 function createMockStore({ circuits = [], claimHandler } = {}) {
   const rows = [];
   const blocked = [];

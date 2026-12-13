@@ -13,6 +13,9 @@ import {
   dependentEnginesByProvider,
 } from "../providerCircuit.js";
 
+// Google AI Overview routes to DataForSEO by default; this file exercises Bright Data.
+process.env.ANSWER_ENGINE_ROUTES = "aio=brightdata";
+
 /**
  * R02-17/R02-18 and the OFFLINE halves of R02-19/R02-20.
  *

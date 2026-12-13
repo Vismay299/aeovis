@@ -58,7 +58,9 @@ export const VENDORS = Object.freeze(
       legacy: { [LLM_ENV.apiKey.canonical]: [LLM_ENV.apiKey.legacy] },
       required: true,
     },
-    { key: "brightdata", env: ["BRIGHTDATA_API_KEY"], required: true },
+    // No longer an answer engine route by default (DataForSEO is). Still used
+    // for People Also Ask seeding, which falls back to autocomplete without it.
+    { key: "brightdata", env: ["BRIGHTDATA_API_KEY"], required: false },
     { key: "firecrawl", env: ["FIRECRAWL_API_KEY"], required: false },
     // These are answer engines behind the shared OpenRouter gateway. Their
     // model IDs choose the underlying provider; they do not need native vendor
@@ -81,7 +83,8 @@ export const VENDORS = Object.freeze(
     { key: "gsc", env: ["GSC_SERVICE_ACCOUNT_KEY"], required: false },
     { key: "gsc_oauth", env: ["GSC_GOOGLE_CLIENT_ID", "GSC_GOOGLE_CLIENT_SECRET", "GSC_OAUTH_REDIRECT_URI", "GSC_TOKEN_ENCRYPTION_KEY"], required: false },
     { key: "cron", env: ["CRON_SECRET"], required: true },
-    { key: "dataforseo", env: ["DATAFORSEO_API_KEY"], required: false },
+    // Default route for Google AI Overview, ChatGPT and Gemini answers.
+    { key: "dataforseo", env: ["DATAFORSEO_API_KEY"], required: true },
   ].map((v) => Object.freeze(v))
 );
 

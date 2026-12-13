@@ -15,6 +15,7 @@ import {
 } from "../../shared/engines/providerReadiness.js";
 import { classifyProviderFailure } from "../../shared/engines/providerFailure.js";
 import { routeOrder } from "../../shared/engines/engineRoutes.ts";
+import { effectiveEngineRoute } from "../../shared/engines/providerReadiness.js";
 
 export async function dispatchCanaries({
   engines,
@@ -48,7 +49,7 @@ export async function dispatchCanaries({
   const scope = `provider-canary:${slot}`;
   const outcomes = [];
   for (const name of engines) {
-    const effectiveRoute = route ?? routes?.[name] ?? routeOrder(name, env)[0];
+    const effectiveRoute = route ?? routes?.[name] ?? effectiveEngineRoute(name, env) ?? routeOrder(name, env)[0];
     const routeOpts = effectiveRoute ? { route: effectiveRoute } : {};
     const config = validateEngineConfig(name, env, routeOpts);
     const engine = registry.find((e) => e.name === name);

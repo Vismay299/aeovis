@@ -116,13 +116,13 @@ function parseVerdicts(stdout) {
   return rows;
 }
 
-test("check:secrets - only SERPAPI_KEY set: the SERP vendor is UNCONFIGURED, naming BRIGHTDATA_API_KEY", async () => {
+test("check:secrets - only SERPAPI_KEY set: the SERP vendor is UNCONFIGURED, naming DATAFORSEO_API_KEY", async () => {
   const { code, stdout } = await run(STALE);
   const rows = parseVerdicts(stdout);
-  assert.ok(rows.brightdata, `no brightdata row in:\n${stdout}`);
-  assert.equal(rows.brightdata.verdict, "UNCONFIGURED", "a superseded key is not a SERP credential");
-  assert.match(rows.brightdata.detail, /missing BRIGHTDATA_API_KEY/);
-  assert.equal(rows.brightdata.required, true, "SERP is required for a scan to run");
+  assert.ok(rows.dataforseo, `no dataforseo row in:\n${stdout}`);
+  assert.equal(rows.dataforseo.verdict, "UNCONFIGURED", "a superseded key is not a SERP credential");
+  assert.match(rows.dataforseo.detail, /missing DATAFORSEO_API_KEY/);
+  assert.equal(rows.dataforseo.required, true, "SERP is required for a scan to run");
   // Exit 0 because UNCONFIGURED is not a failure — but the stale key must not
   // have provoked a live call either, which a FAIL row would betray.
   assert.equal(code, 0, stdout);
@@ -160,10 +160,10 @@ test("check:secrets and /api/health AGREE on a deployment holding only SERPAPI_K
   }
 
   // And the specific claim R0.1.9 is about, from both sides at once.
-  assert.equal(rows.brightdata.verdict, "UNCONFIGURED");
+  assert.equal(rows.dataforseo.verdict, "UNCONFIGURED");
   const payload = buildHealthPayload({ db: { ok: true }, env: STALE, ticks: [], now: "2026-08-29T12:00:00.000Z" });
-  assert.equal(payload.vendors.brightdata.configured, false);
-  assert.ok(payload.missing_required.includes("brightdata"));
+  assert.equal(payload.vendors.dataforseo.configured, false);
+  assert.ok(payload.missing_required.includes("dataforseo"));
   assert.notEqual(payload.status, "ok");
 });
 
@@ -175,7 +175,7 @@ test("check:secrets and /api/health agree on every REQUIRED vendor name", async 
   const requiredFromScript = Object.entries(rows).filter(([, r]) => r.required).map(([n]) => n).sort();
   const requiredFromHealth = VENDORS.filter((v) => v.required).map((v) => v.key).sort();
   assert.deepEqual(requiredFromScript, requiredFromHealth);
-  assert.deepEqual(requiredFromScript, ["brightdata", "cron", "llm", "supabase"]);
+  assert.deepEqual(requiredFromScript, ["cron", "dataforseo", "llm", "supabase"]);
 });
 
 test("check:secrets - a shape-valid but unusable GSC key does NOT pass", async () => {

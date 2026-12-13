@@ -16,6 +16,9 @@ import {
 } from "../../shared/engines/providerReadiness.js";
 import { PROVIDER_FAILURE } from "../../shared/engines/providerFailure.js";
 
+// Google AI Overview routes to DataForSEO by default; this file exercises Bright Data.
+process.env.ANSWER_ENGINE_ROUTES = "aio=brightdata";
+
 /**
  * R01-04/R01-09/R01-10/R01-11/R01-12 — the canary itself, and the reads that
  * must never become one.

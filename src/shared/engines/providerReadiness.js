@@ -39,7 +39,7 @@ import { createHash } from "node:crypto";
 import { VENDORS, credentialStatus } from "../../server/vendorRegistry.js";
 import { resolveNodeEnv } from "../../server/operatorPerimeter.js";
 import { getLlmBaseUrl, getLlmProvider } from "../llmConfig.js";
-import { DATAFORSEO_APPROVED_ENGINES, getOpenRouterEngineModel, isOpenRouterEngineConfigured } from "./openRouterProbe.js";
+import { DATAFORSEO_APPROVED_ENGINES, DEFAULT_ROUTE_ORDER, getOpenRouterEngineModel, isOpenRouterEngineConfigured } from "./openRouterProbe.js";
 import { OPENAI_PROVIDER, getOpenAiModel } from "./openai.js";
 import { PERPLEXITY_PROVIDER, getPerplexityModel } from "./perplexity.js";
 import { resolveSerpGeo } from "./serpGeo.js";
@@ -178,11 +178,25 @@ export function credentialNamesFor(engine) {
 export function effectiveEngineRoute(engine, env, opts = {}) {
   if (opts.route) return opts.route;
   const raw = env?.ANSWER_ENGINE_ROUTES ?? process.env.ANSWER_ENGINE_ROUTES;
-  if (!raw) return undefined;
-  const match = raw.split(";").map((s) => s.trim()).find((s) => s.startsWith(`${engine}=`));
-  if (!match) return undefined;
+  const match = raw?.split(";").map((s) => s.trim()).find((s) => s.startsWith(`${engine}=`));
+  if (!match) return defaultEngineRoute(engine, env);
   const routes = match.split("=")[1]?.split(">").map((s) => s.trim()).filter(Boolean);
   return routes?.[0];
+}
+
+/**
+ * The route a scan freezes when ANSWER_ENGINE_ROUTES does not name the engine,
+ * for engines that default to DataForSEO: DataForSEO while it is usable,
+ * otherwise the first configured fallback. Readiness must name the same route
+ * the scan would take. Other engines keep the adapter's own selection.
+ */
+function defaultEngineRoute(engine, env) {
+  const order = DEFAULT_ROUTE_ORDER[engine];
+  if (order?.[0] !== "dataforseo") return undefined;
+  if (present(env, "DATAFORSEO_API_KEY") && !dataforseoRouteRefusal(engine, env)) return "dataforseo";
+  // With a fallback in the order, report it: its missing key or unsupported
+  // gateway is what actually stops the engine.
+  return order[1] ?? "dataforseo";
 }
 
 /** Is any one credential route for this engine fully configured? */

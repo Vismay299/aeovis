@@ -14,7 +14,7 @@ import {
   leaseSecondsFor,
   laneConcurrency,
 } from "./engineRoutes.ts";
-import { configVersion, circuitIdentity } from "./providerReadiness.js";
+import { configVersion, circuitIdentity, effectiveEngineRoute, validateEngineConfig } from "./providerReadiness.js";
 
 const FIXTURE_PATH = path.resolve("tests/fixtures/f02/config-versions-today.json");
 
@@ -166,4 +166,28 @@ test("budget, lease, and concurrency helpers", () => {
   assert.equal(laneConcurrency("perplexity", "dataforseo", { DATAFORSEO_SCAN_MODEL_CONCURRENCY: "5" }), 5);
   assert.equal(laneConcurrency("chatgpt", "dataforseo"), 1);
   assert.equal(laneConcurrency("chatgpt", "openrouter"), 1);
+});
+
+test("default routes: DataForSEO first, Bright Data out, and the off switch holds", async () => {
+  const env = { DATAFORSEO_API_KEY: "dfs_k", LLM_API_KEY: "or_k" };
+  assert.deepEqual(DEFAULT_ROUTE_ORDER.aio, ["dataforseo"]);
+  assert.deepEqual(DEFAULT_ROUTE_ORDER.chatgpt, ["dataforseo", "openrouter"]);
+  assert.deepEqual(DEFAULT_ROUTE_ORDER.gemini, ["dataforseo", "openrouter"]);
+
+  const on = { ...env, FEATURE_DATAFORSEO_ENGINES: "on" };
+  const off = { ...env, FEATURE_DATAFORSEO_ENGINES: "off" };
+  assert.equal(effectiveEngineRoute("aio", on), "dataforseo");
+  assert.equal(effectiveEngineRoute("chatgpt", on), "dataforseo");
+  assert.equal(effectiveEngineRoute("chatgpt", off), "openrouter");
+  assert.equal(effectiveEngineRoute("perplexity", on), undefined);
+
+  // AI Overview has no fallback: off must block it, never dispatch it.
+  assert.equal(validateEngineConfig("aio", off, { route: "dataforseo" }).ok, false);
+  const frozen = await resolveFrozenRoutes(["aio", "chatgpt"], {
+    env: off,
+    isFeatureEnabled: async () => false,
+    openCircuitKeys: new Set(),
+  });
+  assert.equal(frozen.chatgpt.route, "openrouter");
+  assert.equal(validateEngineConfig("aio", off, { route: frozen.aio.route }).reason, "feature_disabled");
 });

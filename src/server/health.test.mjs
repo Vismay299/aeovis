@@ -118,33 +118,33 @@ test("vendorFlags - one OpenRouter key configures OpenAI and Perplexity model en
 // ---------------------------------------------------------------------------
 
 test("buildHealthPayload - only SERPAPI_KEY set: the SERP vendor reads NOT configured", () => {
-  // Everything else configured, so brightdata is the only variable and the
+  // Everything else configured, so dataforseo is the only variable and the
   // verdict below cannot be caused by some other absent vendor.
-  const env = { ...FULL_ENV, BRIGHTDATA_API_KEY: "", SERPAPI_KEY: "stale-serpapi-key" };
+  const env = { ...FULL_ENV, DATAFORSEO_API_KEY: "", SERPAPI_KEY: "stale-serpapi-key" };
   const p = buildHealthPayload({ db: { ok: true }, env, ticks: [], now: NOW });
 
   assert.equal(
-    p.vendors.brightdata.configured,
+    p.vendors.dataforseo.configured,
     false,
     "a superseded SERPAPI_KEY is not a SERP credential"
   );
-  assert.deepEqual(p.vendors.brightdata.missing, ["BRIGHTDATA_API_KEY"], "name the fix, not just a red flag");
-  assert.deepEqual(p.missing_required, ["brightdata"]);
+  assert.deepEqual(p.vendors.dataforseo.missing, ["DATAFORSEO_API_KEY"], "name the fix, not just a red flag");
+  assert.deepEqual(p.missing_required, ["dataforseo"]);
 });
 
 test("buildHealthPayload - only SERPAPI_KEY set: the OVERALL verdict is degraded, never ok", () => {
   // The finding: a deployment that cannot run a SERP probe reported healthy.
-  const env = { ...FULL_ENV, BRIGHTDATA_API_KEY: "", SERPAPI_KEY: "stale-serpapi-key" };
+  const env = { ...FULL_ENV, DATAFORSEO_API_KEY: "", SERPAPI_KEY: "stale-serpapi-key" };
   const p = buildHealthPayload({ db: { ok: true }, env, ticks: [], now: NOW });
   assert.notEqual(p.status, "ok", "a deployment with no SERP provider must not render as healthy");
   assert.equal(p.status, "degraded");
 });
 
-test("buildHealthPayload - POSITIVE CONTROL: with BRIGHTDATA_API_KEY it is ok again", () => {
+test("buildHealthPayload - POSITIVE CONTROL: with DATAFORSEO_API_KEY it is ok again", () => {
   // Proves the two assertions above pin the CREDENTIAL and not the env shape:
-  // same payload call, brightdata restored, SERPAPI_KEY still absent.
+  // same payload call, dataforseo restored, SERPAPI_KEY still absent.
   const p = buildHealthPayload({ db: { ok: true }, env: FULL_ENV, ticks: [], now: NOW });
-  assert.equal(p.vendors.brightdata.configured, true);
+  assert.equal(p.vendors.dataforseo.configured, true);
   assert.equal(p.status, "ok");
   assert.deepEqual(p.missing_required, []);
 });
