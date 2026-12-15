@@ -58,7 +58,7 @@ test("F26-AC-15 - privacy policy contains Product analytics and error reports se
 
   // Policy page's own last updated date equals POLICY_VERSION
   assert.ok(
-    content.includes(`Last updated: {POLICY_VERSION}`) || content.includes(POLICY_VERSION),
+    content.includes("updated={POLICY_VERSION}") && !content.includes("Last updated:"),
     `Expected policy page last updated date to equal POLICY_VERSION (${POLICY_VERSION})`
   );
 });
