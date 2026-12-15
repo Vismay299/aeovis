@@ -21,8 +21,10 @@ type BackgroundTask = { kind: string; path?: string; [key: string]: unknown };
 
 // Cron expression (as written in wrangler.jsonc) -> route paths it runs.
 export const CRON_ROUTES: Record<string, string[]> = {
-  "0 0 * * *": ["/api/scan/worker"],
-  "30 0 * * *": ["/api/content/worker"],
+  // Every 10 minutes: rescue stalled scans and content jobs, and start due
+  // scheduled scans. This replaces the daily runs and the K3s cron jobs that
+  // used to do it from Zeabur (Vercel Hobby allowed only one cron a day).
+  "*/10 * * * *": ["/api/scan/worker", "/api/content/worker"],
   "0 1 * * *": ["/api/content/worker?batch=1"],
   "0 3 * * *": ["/api/evidence/retention"],
   "30 3 * * *": ["/api/scan-runs/retention"],

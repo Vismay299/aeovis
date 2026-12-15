@@ -37,7 +37,10 @@ and the crons pick them up.
 
 ## Scheduled work
 
-- Daily and weekly jobs: `triggers.crons` in `wrangler.jsonc`.
+- Cron jobs: `triggers.crons` in `wrangler.jsonc`, routed by `CRON_ROUTES` in
+  `cloudflare/worker.ts`. Every 10 minutes it sweeps stalled scans and content
+  jobs (`/api/scan/worker`, `/api/content/worker`); the rest are daily or weekly
+  (content batch, retention, Search Console).
 - The minute job tick: Supabase `pg_cron` (migration 043), using the Vault
   secrets `perceev_jobs_tick_url` and `perceev_cron_secret`. The second must
   match the Worker's `CRON_SECRET`.
