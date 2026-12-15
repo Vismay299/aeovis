@@ -14,8 +14,7 @@ export const metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage eyebrow="PRIVACY" title="Privacy Policy">
-      <p className="legal-page__updated">Last updated: {POLICY_VERSION}</p>
+    <LegalPage eyebrow="PRIVACY" title="Privacy Policy" updated={POLICY_VERSION}>
       <p>
         This policy explains how Perceev handles information when you use the Perceev website,
         customer workspace, and related services. For privacy questions or a data deletion
