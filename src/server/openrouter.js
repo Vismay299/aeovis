@@ -1,4 +1,5 @@
 import { LlmUnavailableError } from "../shared/llmErrors.js";
+import { captureAiGeneration } from "../shared/telemetry/aiGeneration.ts";
 import { LLM_ENV, getLlmApiKey, getLlmBaseUrl, getLlmModel, getLlmProvider } from "../shared/llmConfig.js";
 import { assertModelPriceable, isFreeModelId, isUnpricedModel, resolveCost } from "../shared/llmPricing.js";
 import {
@@ -116,6 +117,9 @@ export async function generateContent(prompt, options = {}, retries = 2) {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
+    // AI Observability: one `$ai_generation` per request attempt, fire and forget.
+    const attemptStartedAt = Date.now();
+    let generationCaptured = false;
     try {
       attempts++;
       const res = await fetch(url, {
@@ -167,6 +171,22 @@ export async function generateContent(prompt, options = {}, retries = 2) {
       const completionTokens = usage?.completion_tokens;
       const tokens =
         Number(usage?.total_tokens) || (Number(promptTokens) || 0) + (Number(completionTokens) || 0);
+      generationCaptured = true;
+      captureAiGeneration({
+        model,
+        provider,
+        baseUrl,
+        input: messages,
+        output: text,
+        inputTokens: Number.isFinite(Number(promptTokens)) ? Number(promptTokens) : null,
+        outputTokens: Number.isFinite(Number(completionTokens)) ? Number(completionTokens) : null,
+        latencyMs: Date.now() - attemptStartedAt,
+        costUsd: typeof usage?.cost === "number" ? usage.cost : null,
+        spanName: "utility_llm",
+        httpStatus: res.status,
+        temperature: body.temperature,
+        maxTokens: maxTokens || null,
+      });
       // Cost comes from exactly one named source — real spend echoed by the
       // gateway, the `:free` suffix, or the price table — and throws when none
       // of them applies. It used to be `Number(data?.usage?.cost) || 0`, which
@@ -190,6 +210,21 @@ export async function generateContent(prompt, options = {}, retries = 2) {
       return { text, model_used: model, tokens, cost, cost_source };
     } catch (e) {
       clearTimeout(timeoutId);
+      if (!generationCaptured) {
+        captureAiGeneration({
+          model,
+          provider,
+          baseUrl,
+          input: messages,
+          latencyMs: Date.now() - attemptStartedAt,
+          isError: true,
+          error: e?.name === "AbortError" ? "aborted" : `http_${e?.status ?? "error"}`,
+          httpStatus: typeof e?.status === "number" ? e.status : null,
+          spanName: "utility_llm",
+          temperature: body.temperature,
+          maxTokens: maxTokens || null,
+        });
+      }
       // A pricing refusal is not a transport failure. Retrying it would spend
       // three times over and then relabel it "exhausted_retries", burying the
       // actual cause — the whole point of R3.6.1 is that this one stays

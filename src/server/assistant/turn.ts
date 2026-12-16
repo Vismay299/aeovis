@@ -42,6 +42,7 @@ import { beginTurn, cancelRequested, finishTurn, heartbeat } from "./turns.ts";
 import { buildSystemPrompt } from "./prompt.ts";
 import { buildTemplatesBlock } from "../reports/promptBlock.ts";
 import { toToolError } from "../tools/errors.ts";
+import { captureAiGeneration, captureAiSpan } from "../../shared/telemetry/aiGeneration.ts";
 
 export const STEP_LIMIT_NOTICE = (n: number) =>
   "I stopped after " + n + " steps. Ask me to continue if you want me to go on.";
@@ -457,8 +458,51 @@ export async function runAssistantTurn(i: TurnInput, deps: TurnDeps = {}): Promi
       clearTimeout(deadlineTimer);
     };
 
+    // AI Observability: session = the chat, trace = this turn, one generation
+    // per model step and one span per tool run. Fire and forget.
+    let stepStartedAt = Date.now();
+    const recordStep = (step: StepResult<ToolSet>, reported: number | null) => {
+      const identity = { userId: i.ws.user.id, brandKey: i.ws.brandKey };
+      captureAiGeneration({
+        ...identity,
+        model: cfg.model,
+        provider: "openrouter",
+        baseUrl: (env.LLM_BASE_URL ?? "").trim() || null,
+        input: modelInput.messages.map((message) => ({ role: message.role, content: message.content })),
+        output:
+          step.text ||
+          step.toolCalls.map((call) => `[tool_call ${call.toolName}]`).join("\n"),
+        inputTokens: step.usage?.inputTokens ?? null,
+        outputTokens: step.usage?.outputTokens ?? null,
+        latencyMs: Date.now() - stepStartedAt,
+        costUsd: reported,
+        traceId: turnId,
+        sessionId: i.sessionId,
+        spanName: "assistant.turn",
+        stream: true,
+        maxTokens: cfg.maxOutputTokens,
+      });
+      for (const result of step.toolResults) {
+        const toolResult = result as { toolName?: string; input?: unknown; output?: unknown };
+        captureAiSpan({
+          ...identity,
+          name: toolResult.toolName ?? "tool",
+          traceId: turnId,
+          sessionId: i.sessionId,
+          inputState: toolResult.input,
+          outputState: toolResult.output,
+        });
+      }
+      stepStartedAt = Date.now();
+    };
+
     const onStepFinish = (step: StepResult<ToolSet>) => {
       const reported = openRouterCostUsd(step.providerMetadata);
+      try {
+        recordStep(step, reported);
+      } catch {
+        // Observability must never fail a step.
+      }
       let cost: number | null = reported;
       if (cost === null) {
         try {
@@ -516,6 +560,7 @@ export async function runAssistantTurn(i: TurnInput, deps: TurnDeps = {}): Promi
         if (compacted) {
           writer.write({ type: "data-notice", data: { code: "compacted", text: COMPACTED_NOTICE } });
         }
+        stepStartedAt = Date.now();
         const result = streamTextFn({
           model: deps.model ?? buildModel(cfg.model, env),
           system: modelInput.system,

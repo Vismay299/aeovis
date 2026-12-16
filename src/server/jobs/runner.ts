@@ -1,6 +1,7 @@
 import { AppError } from "../../shared/http/errors.ts";
 import { getJobDefinition } from "./registry.ts";
 import { reportServerError } from "../../shared/telemetry/reporters.ts";
+import { logServer } from "../../shared/telemetry/serverLogs.ts";
 import { runWithTelemetryContext } from "../../shared/telemetry/context.ts";
 import type { JobStore } from "./store.ts";
 import type { JobContext, JobRow, JobStatus, StepOptions } from "./types.ts";
@@ -187,6 +188,12 @@ export async function runJob(job: JobRow, env: RunEnv): Promise<RunOutcome> {
 
   const settle = async (outcome: RunOutcome, args: FinishArgs): Promise<RunOutcome> => {
     const written = await finish(args);
+    logServer(args.status === "failed" ? "error" : "info", "job_settled", {
+      job_kind: job.kind,
+      status: args.status,
+      outcome: written === "ok" ? outcome : "lost_lease",
+      error_code: args.errorCode ?? "",
+    });
     // A finish that threw left the row `running`, so this invocation did not
     // settle the job: the watchdog owns it now. Reporting `outcome` here would
     // count an unsettled job as completed.
