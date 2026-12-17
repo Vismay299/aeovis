@@ -365,12 +365,9 @@ try {
   await record("B05", "custom range validation prevents request when start is after end", async () => {
     const { context, page } = await openPortal(browser, origin);
     try {
-      let customRequests = 0;
+      let historyRequests = 0;
       await page.route(`**/api/customer/questions/${QUESTION_ID}/history*`, (route) => {
-        const url = new URL(route.request().url());
-        if (url.searchParams.get("from") === "2026-11-20T00:00:00.000Z") {
-          customRequests++;
-        }
+        historyRequests++;
         return json(route, 200, makeHistory());
       });
       await page.route(`**/api/customer/questions/${QUESTION_ID}/answers/*`, (route) =>
@@ -388,17 +385,22 @@ try {
       // Click Custom option
       await page.getByRole("option", { name: /Custom/i }).click();
 
-      // Fill Start date: 2026-11-20, End date: 2026-11-10
+      // Custom inherits the preset dates. Make one invalid edit so there's
+      // no valid intermediate range, regardless of today's date or time zone.
       const startInput = page.getByLabel("Period start date");
       const endInput = page.getByLabel("Period end date");
-      await startInput.fill("2026-11-20");
-      await endInput.fill("2026-11-10");
+      const dayAfterEnd = new Date(await endInput.inputValue());
+      dayAfterEnd.setUTCDate(dayAfterEnd.getUTCDate() + 1);
+      const invalidStart = dayAfterEnd.toISOString().slice(0, 10);
+      const beforeEdit = historyRequests;
+      assert.ok(beforeEdit > 0, "observed the initial history request");
+      await startInput.fill(invalidStart);
 
       // Check error text
       await page.getByText("Choose a start date on or before the end date.").waitFor({ timeout: 10000 });
 
       await page.waitForTimeout(500);
-      assert.equal(customRequests, 0, "no network request was sent for invalid custom range");
+      assert.equal(historyRequests, beforeEdit, "invalid custom range must not fetch history");
       return "Custom range validation displayed error and prevented network request.";
     } finally {
       await context.close();
