@@ -171,7 +171,25 @@ try {
         viewport: { width: 1440, height: 1000 },
       });
       try {
-        await setupPage(page);
+        const lines = [
+          { label: "Google AI Overview · 30 × $0.01 = $0.30", quantity: 30, unitUsd: 0.01, totalUsd: 0.3 },
+          { label: "ChatGPT · 30 × $0.12 = $3.60", quantity: 30, unitUsd: 0.12, totalUsd: 3.6 },
+        ];
+        await setupPage(page, {
+          quoteData: {
+            ...validQuote,
+            totalUsd: 3.9,
+            expectedUsd: null,
+            units: [
+              { key: "questions", label: "questions", count: 30 },
+              { key: "engines", label: "engines", count: 2 },
+              { key: "answers", label: "answers", count: 60 },
+            ],
+            lines,
+            monthly: null,
+            warnings: [],
+          },
+        });
 
         // 1. Overview header action
         await page.goto(new URL("/portal", origin).href, { waitUntil: "networkidle" });
@@ -181,6 +199,10 @@ try {
         await dialog.waitFor({ state: "visible", timeout: 10000 });
         const title = page.locator('[data-slot="dialog-title"]');
         assert.equal(await title.innerText(), "Run scan");
+        await dialog.getByText("Up to $3.90", { exact: true }).waitFor({ timeout: 10000 });
+        for (const line of lines) {
+          assert.ok(await dialog.getByText(line.label, { exact: true }).isVisible(), line.label);
+        }
         await page.locator('button:has-text("Cancel")').click();
         await dialog.waitFor({ state: "hidden", timeout: 5000 });
 

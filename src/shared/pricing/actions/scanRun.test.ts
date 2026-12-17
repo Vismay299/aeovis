@@ -134,6 +134,10 @@ test("30 prompts × aio + chatgpt quotes $3.90, not the old flat $60", async () 
   };
   const res = await estimateScanRun(ctx, { panelKey: "default" }, deps);
   assert.equal(res.totalUsd, 3.9);
+  assert.deepEqual(res.lines.map((line) => line.label), [
+    "Google AI Overview · 30 × $0.01 = $0.30",
+    "ChatGPT · 30 × $0.12 = $3.60",
+  ]);
 });
 
 test("an engine with no price keeps the $1 reserve so it fails safe", async () => {

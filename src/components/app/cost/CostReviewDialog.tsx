@@ -83,6 +83,7 @@ export function CostReviewDialog({
   // applying them to all quotes disabled Confirm for every non-scan action.
   const answersUnit = currentQuote?.units?.find((u) => u.key === "answers");
   const isScanQuote = Boolean(answersUnit);
+  const visibleLines = isScanQuote ? currentQuote?.lines : currentQuote?.lines?.slice(0, 1);
   const answers = answersUnit?.count ?? 0;
   const questions =
     currentQuote?.units?.find((u) => u.key === "questions")?.count ?? 0;
@@ -267,11 +268,11 @@ export function CostReviewDialog({
                     ) : unitSummary ? (
                       <p className="text-xs text-muted-foreground">{unitSummary}</p>
                     ) : null}
-                    {currentQuote.lines?.[0]?.label && (
-                      <p className="text-xs text-muted-foreground">
-                        {currentQuote.lines[0].label}
+                    {visibleLines?.map((line) => line.label && (
+                      <p key={line.label} className="text-xs text-muted-foreground">
+                        {line.label}
                       </p>
-                    )}
+                    ))}
                     <p className="text-xs text-muted-foreground pt-1">
                       {isScanQuote
                         ? "You are only charged the provider cost of answers collected. Unused reservation is released when the scan finishes."
