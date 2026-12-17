@@ -1,5 +1,6 @@
 import { classifyProviderFailure, sanitizeProviderText } from './providerFailure.js';
 import { normalizeUrl } from "../scoring/citations.js";
+import { captureAiGeneration } from "../telemetry/aiGeneration.ts";
 import {
   FAILURE_KIND,
   failureKindOf,
@@ -194,6 +195,7 @@ export async function probeChatGpt(query, options = {}) {
     try {
 
       attempts++;
+      const attemptStartedAt = Date.now();
       let res;
       res = await fetch(OPENAI_RESPONSES_URL, {
           method: "POST",
@@ -258,6 +260,20 @@ export async function probeChatGpt(query, options = {}) {
       }
 
       const text = textParts.join("\n").trim();
+
+      // AI Observability: this is a production LLM call (the answer-engine probe).
+      captureAiGeneration({
+        model: resJson.model || model,
+        provider: OPENAI_PROVIDER,
+        baseUrl: OPENAI_RESPONSES_URL,
+        input: [{ role: "user", content: query }],
+        output: text,
+        inputTokens: Number.isFinite(Number(resJson.usage?.input_tokens)) ? Number(resJson.usage.input_tokens) : null,
+        outputTokens: Number.isFinite(Number(resJson.usage?.output_tokens)) ? Number(resJson.usage.output_tokens) : null,
+        latencyMs: Date.now() - attemptStartedAt,
+        spanName: "engine_probe_chatgpt",
+        httpStatus: res.status,
+      });
 
       // Tokens x rate, keyed on the model that was ACTUALLY sent, plus the
       // per-call web_search fee priced in the same table. The Responses API

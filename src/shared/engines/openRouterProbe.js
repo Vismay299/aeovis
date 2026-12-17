@@ -1,6 +1,7 @@
 import { classifyProviderFailure, sanitizeProviderText } from './providerFailure.js';
 import { AppError } from "../http/appError.ts";
 import { normalizeUrl } from "../scoring/citations.js";
+import { captureAiGeneration } from "../telemetry/aiGeneration.ts";
 import { getLlmApiKey, getLlmBaseUrl, getLlmProvider } from "../llmConfig.js";
 import { assertModelPriceable, isUnpricedModel, resolveCost } from "../llmPricing.js";
 import {
@@ -236,6 +237,7 @@ export async function probeOpenRouterEngine({ engine, query, stats, model = getO
   for (let attempt = 0; attempt < attempts; attempt++) {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), Math.max(1,Math.min(TIMEOUT_MS,deadlineAt == null ? TIMEOUT_MS : deadlineAt-Date.now())));
+    const attemptStartedAt = Date.now();
     try {
       const response = await fetch(`${baseUrl}/chat/completions`, {
         method: "POST",
@@ -276,6 +278,20 @@ export async function probeOpenRouterEngine({ engine, query, stats, model = getO
       const message = data?.choices?.[0]?.message;
       if (!message) throw new Error("OpenRouter returned no answer message");
       const usage = data.usage || null;
+      // AI Observability: this is a production LLM call (the answer-engine probe).
+      captureAiGeneration({
+        model: data?.model || model,
+        provider: "openrouter",
+        baseUrl,
+        input: [{ role: "user", content: query }],
+        output: textFromMessage(message),
+        inputTokens: Number.isFinite(Number(usage?.prompt_tokens)) ? Number(usage.prompt_tokens) : null,
+        outputTokens: Number.isFinite(Number(usage?.completion_tokens)) ? Number(usage.completion_tokens) : null,
+        latencyMs: Date.now() - attemptStartedAt,
+        costUsd: typeof usage?.cost === "number" ? usage.cost : null,
+        spanName: `engine_probe_${engine}`,
+        httpStatus: response.status,
+      });
       const cost = measuredCost(model, usage);
       addStats(stats, usage, cost);
       const references = extractOpenRouterReferences(data);

@@ -1,5 +1,6 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { isUnpricedModel, resolveCost, MODEL_PRICES_ENV } from "./llmPricing.js";
+import { captureAiGeneration } from "./telemetry/aiGeneration.ts";
 
 /**
  * Gateway name for llmPricing's error messages. Google does not echo USD spend
@@ -129,6 +130,7 @@ export async function generateContent(prompt, options = {}, retries = 2) {
         // rung for the full deadline — the same leak, moved. The controller above
         // is the deadline, and the finally block does clear it.
         const requestOptions = { signal: controller.signal };
+        const attemptStartedAt = Date.now();
         const resultPromise = model.generateContent(prompt, requestOptions);
 
         const result = await Promise.race([
@@ -139,6 +141,24 @@ export async function generateContent(prompt, options = {}, retries = 2) {
         ]);
 
         const response = await result.response;
+
+        // AI Observability: one `$ai_generation` per answered rung, fire and
+        // forget. The text read is guarded so it can never change the outcome.
+        try {
+          captureAiGeneration({
+            model: modelName,
+            provider: "gemini",
+            input: [{ role: "user", content: prompt }],
+            output: response.text(),
+            inputTokens: response.usageMetadata?.promptTokenCount ?? null,
+            outputTokens: response.usageMetadata?.candidatesTokenCount ?? null,
+            latencyMs: Date.now() - attemptStartedAt,
+            spanName: "gemini_generate_content",
+            temperature: modelConfig.generationConfig.temperature ?? null,
+          });
+        } catch {
+          // Observability must never fail the call.
+        }
 
         // PRICING (R3.6.5). What used to live here was:
         //

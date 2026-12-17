@@ -2,6 +2,9 @@ export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { wireServerSinks } = await import("./shared/telemetry/wireServerSinks.ts");
   wireServerSinks();
+  // Fire-and-forget: boot never waits on PostHog log delivery.
+  const { logServer } = await import("./shared/telemetry/serverLogs.ts");
+  logServer("info", "server_started", { runtime: "nodejs" });
 }
 
 export async function onRequestError(
