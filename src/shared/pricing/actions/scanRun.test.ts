@@ -91,10 +91,8 @@ test("one unconfigured engine is excluded from quote observations", async () => 
   assert.equal(res.totalUsd, 18.0);
 });
 
-test("reserve defaults to 1 when SCAN_PROBE_RESERVATION_USD is not set", async () => {
-  const ctx = fakeContext({
-    env: {},
-  });
+test("with no override each engine reserves its own price: 10 prompts × chatgpt $0.12 + aio $0.01", async () => {
+  const ctx = fakeContext({ env: {} });
   const deps: ScanQuoteDeps = {
     listPanels: async () => [
       {
@@ -112,8 +110,73 @@ test("reserve defaults to 1 when SCAN_PROBE_RESERVATION_USD is not set", async (
   };
 
   const res = await estimateScanRun(ctx, { panelKey: "default" }, deps);
-  assert.equal(res.totalUsd, 20.0);
+  assert.equal(res.totalUsd, 1.3);
+  assert.deepEqual(
+    res.lines.map((l) => [l.unitUsd, l.quantity, l.totalUsd]),
+    [
+      [0.12, 10, 1.2],
+      [0.01, 10, 0.1],
+    ],
+  );
+});
+
+test("30 prompts × aio + chatgpt quotes $3.90, not the old flat $60", async () => {
+  const ctx = fakeContext({ env: {} });
+  const deps: ScanQuoteDeps = {
+    listPanels: async () => [
+      {
+        artifact_key: "default",
+        state: "approved",
+        payload: { prompts: Array.from({ length: 30 }, (_, i) => ({ text: `Q${i}` })) },
+      },
+    ],
+    resolveEngines: () => ({ configured: ["aio", "chatgpt"], requested: ["aio", "chatgpt"] }),
+  };
+  const res = await estimateScanRun(ctx, { panelKey: "default" }, deps);
+  assert.equal(res.totalUsd, 3.9);
+  assert.deepEqual(res.lines.map((line) => line.label), [
+    "Google AI Overview · 30 × $0.01 = $0.30",
+    "ChatGPT · 30 × $0.12 = $3.60",
+  ]);
+});
+
+test("an engine with no price keeps the $1 reserve so it fails safe", async () => {
+  const ctx = fakeContext({ env: {} });
+  const deps: ScanQuoteDeps = {
+    listPanels: async () => [
+      {
+        artifact_key: "default",
+        state: "approved",
+        payload: {
+          prompts: Array.from({ length: 10 }, (_, i) => ({ text: `Q${i}` })),
+        },
+      },
+    ],
+    resolveEngines: () => ({ configured: ["newengine"], requested: ["newengine"] }),
+  };
+  const res = await estimateScanRun(ctx, { panelKey: "default" }, deps);
+  assert.equal(res.totalUsd, 10.0);
   assert.equal(res.lines[0].unitUsd, 1.0);
+});
+
+test("SCAN_PROBE_RESERVATION_USD still overrides every engine", async () => {
+  const ctx = fakeContext({ env: { SCAN_PROBE_RESERVATION_USD: "0.5" } });
+  const deps: ScanQuoteDeps = {
+    listPanels: async () => [
+      {
+        artifact_key: "default",
+        state: "approved",
+        payload: {
+          prompts: Array.from({ length: 10 }, (_, i) => ({ text: `Q${i}` })),
+        },
+      },
+    ],
+    resolveEngines: () => ({ configured: ["chatgpt", "aio"], requested: ["chatgpt", "aio"] }),
+  };
+  const res = await estimateScanRun(ctx, { panelKey: "default" }, deps);
+  assert.equal(res.totalUsd, 10.0);
+  assert.equal(res.lines.length, 1);
+  assert.equal(res.lines[0].unitUsd, 0.5);
 });
 
 test("0.333333 × 7 exact via micros", async () => {
@@ -355,7 +418,8 @@ test("blocked over_scan_limit above the $1,000 spend maximum even with no SCAN_M
     listPanels: async () => [{ artifact_key: "default", state: "approved", payload: { prompts } }],
     resolveEngines: () => ({ configured: ["chatgpt", "gemini", "perplexity", "aio"], requested: [] }),
   };
-  const res = await estimateScanRun(fakeContext(), { panelKey: "default" }, deps);
+  // A $1 override keeps this at 300 × 4 × $1: the point is the hard $1,000 spend maximum.
+  const res = await estimateScanRun(fakeContext({ env: { SCAN_PROBE_RESERVATION_USD: "1" } }), { panelKey: "default" }, deps);
   assert.equal(res.totalUsd, 1200);
   assert.equal(res.blocked?.code, "over_scan_limit");
   assert.match(res.blocked!.message, /\$1,000(\.00)? per-scan limit/);
