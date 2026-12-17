@@ -13,7 +13,26 @@ const EMPTY: TelemetryContext = { userId: null, brandKey: null };
  * Kept for narrow fallbacks only.
  */
 export function enterTelemetryContext(ctx: TelemetryContext): void {
-  storage.enterWith(ctx);
+  tryEnterContext(storage, ctx);
+}
+
+/**
+ * Cloudflare Workers (workerd) ships AsyncLocalStorage without `enterWith`: it
+ * throws "enterWith() is not implemented". This is only a telemetry fallback, so
+ * a runtime that cannot do it must not fail the request (every workspace route
+ * calls it through requireWorkspace). Callers on such a runtime pass `userId` and
+ * `brandKey` explicitly. Returns whether the identity was bound.
+ */
+export function tryEnterContext(
+  target: { enterWith(ctx: TelemetryContext): void },
+  ctx: TelemetryContext,
+): boolean {
+  try {
+    target.enterWith(ctx);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Run fn inside an isolated telemetry context (preferred for jobs and handlers). */

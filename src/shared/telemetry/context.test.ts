@@ -4,6 +4,7 @@ import {
   currentTelemetryContext,
   enterTelemetryContext,
   runWithTelemetryContext,
+  tryEnterContext,
 } from "./context.ts";
 
 test("runWithTelemetryContext isolates concurrent identities (no crossover)", async () => {
@@ -45,6 +46,17 @@ test("nested runWithTelemetryContext restores outer identity", async () => {
     });
     assert.equal(currentTelemetryContext().userId, "outer");
   });
+});
+
+test("a runtime without enterWith (Cloudflare Workers) does not fail the request", () => {
+  const workerd = {
+    enterWith(): void {
+      throw new Error("asyncLocalStorage.enterWith() is not implemented");
+    },
+  };
+  assert.equal(tryEnterContext(workerd, { userId: "u", brandKey: "b" }), false);
+  const supported = { enterWith(): void {} };
+  assert.equal(tryEnterContext(supported, { userId: "u", brandKey: "b" }), true);
 });
 
 test("enterTelemetryContext is a fallback (documented), still readable", () => {
