@@ -17,6 +17,7 @@ import { dispatchBudget } from "../workers/durableProbing.js";
 import { probeDataforseoModel } from "../../shared/engines/dataforseo.ts";
 import { probeOpenRouterEngine } from "../../shared/engines/openRouterProbe.js";
 import { captureServerEvent } from "../../shared/telemetry/server.ts";
+import { getSupabaseAdmin } from "../../shared/supabase/admin.js";
 
 export const EXPLORE_RUN_JOB_KIND = "explore.run";
 
@@ -85,8 +86,9 @@ export async function runExploreJob(
   const nowFn = deps?.now ?? (() => new Date());
   const runId = ctx.payload.runId;
 
-  const admin = deps?.admin ?? (ctx as any).admin;
-  const store = deps?.store ?? createExploreStore(admin);
+  const admin = deps?.admin;
+  const store = deps?.store ?? (admin && createExploreStore(admin));
+  if (!store) throw new Error("Prompt Explorer database is unavailable");
   const dispatchStore = deps?.dispatchStore ?? createProbeDispatchStore(admin);
 
   // Step 1: Prepare (DB_STEP)
@@ -100,8 +102,8 @@ export async function runExploreJob(
       return { brandKey: ctx.brandKey, idsToAsk: [], alreadyFinished: true };
     }
 
-    if (run.status === "queued") {
-      await store.updateRun(ctx.brandKey, runId, { status: "running" });
+    if (run.status === "queued" || !run.job_id) {
+      await store.updateRun(ctx.brandKey, runId, { status: "running", job_id: run.job_id ?? ctx.jobId });
     }
 
     const rowsToSeed: any[] = [];
@@ -354,7 +356,9 @@ export function registerExploreJob(): void {
       EXPLORE_RUN_JOB_KIND,
       async (ctx) => {
         const parsed = exploreJobPayloadSchema.parse(ctx.payload);
-        return runExploreJob({ ...ctx, payload: parsed });
+        const admin = getSupabaseAdmin();
+        if (!admin) throw new Error("Prompt Explorer database is unavailable");
+        return runExploreJob({ ...ctx, payload: parsed }, { admin });
       },
       {
         payloadSchema: exploreJobPayloadSchema,

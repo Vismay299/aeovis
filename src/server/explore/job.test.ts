@@ -37,7 +37,7 @@ describe("src/server/explore/job.ts", () => {
     assert.equal(def.pollAfterSeconds, 3);
   });
 
-  it("declares ask step with billed: true and retries: 0 (F11-AC-10)", async () => {
+  it("recovers a missing job link and runs ask as billed with no retries (F11-AC-10)", async () => {
     const store = createMemoryExploreStore();
     const ctx = makeContext();
 
@@ -45,7 +45,7 @@ describe("src/server/explore/job.ts", () => {
       id: runId,
       brand_key: brandKey,
       created_by: "user-1",
-      job_id: "job-123",
+      job_id: null,
       prompt: "test",
       prompt_hash: "a".repeat(64),
       models: ["chatgpt"],
@@ -86,6 +86,7 @@ describe("src/server/explore/job.ts", () => {
       now: () => now,
     });
 
+    assert.equal((await store.getRun(brandKey, runId))?.job_id, ctx.jobId);
     const askStep = ctx.stepsRun.find((s: any) => s.name === "ask");
     assert.ok(askStep);
     assert.equal(askStep.opts.billed, true);

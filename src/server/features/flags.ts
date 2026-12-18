@@ -4,11 +4,34 @@ import { resolveNodeEnv } from "../operatorPerimeter.js";
 import { FEATURES } from "./names.ts";
 import type { FeatureName } from "./names.ts";
 
+type ControlRow = { feature: string; enabled: boolean; mode: string; brand_allowlist: string[] | null };
+
 export type FeatureFlagDeps = {
   env?: Record<string, string | undefined>;
   admin?: SupabaseClient | null;
   now?: () => number;
+  loadControls?: () => Promise<ControlRow[] | null>;
 };
+
+async function readControls(admin: SupabaseClient, features: readonly string[]): Promise<ControlRow[] | null> {
+  const { data, error } = await admin
+    .from("paid_feature_controls")
+    .select("feature, enabled, mode, brand_allowlist")
+    .in("feature", features as string[]);
+  return error ? null : data ?? [];
+}
+
+// Request-local: the sidebar evaluates all its flags concurrently. Only a
+// cache miss on an enabled, metered flag should start a controls query.
+export function batchFeatureControls(admin: SupabaseClient, names: readonly FeatureName[]) {
+  let pending: Promise<ControlRow[] | null> | undefined;
+  return () => {
+    if (pending) return pending;
+    const features = [...new Set(names.flatMap(name => Array.from<string>(FEATURES[name].spend)))];
+    pending = readControls(admin, features);
+    return pending;
+  };
+}
 
 const CACHE_MS = 30_000;
 const CACHE_LIMIT = 5_000;
@@ -66,17 +89,8 @@ async function spendControlsAllow(
   const admin = deps && "admin" in deps ? deps.admin : getSupabaseAdmin();
   if (!admin) return null;
   try {
-    const { data, error } = await admin
-      .from("paid_feature_controls")
-      .select("feature, enabled, mode, brand_allowlist")
-      .in("feature", spendFeatures as string[]);
-    if (error) return null;
-    const rows = (data ?? []) as Array<{
-      feature: string;
-      enabled: boolean;
-      mode: string;
-      brand_allowlist: string[] | null;
-    }>;
+    const rows = await (deps?.loadControls?.() ?? readControls(admin, spendFeatures));
+    if (!rows) return null;
     return spendFeatures.every((feature) => {
       const row = rows.find((candidate) => candidate.feature === feature);
       if (!row || row.enabled !== true) return false;

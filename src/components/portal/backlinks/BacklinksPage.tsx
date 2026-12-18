@@ -200,7 +200,7 @@ export function BacklinksPage({ brandKey: propBrandKey }: { brandKey?: string })
     tab: searchState.tab ?? "backlinks",
     view: searchState.view,
     includeSpam: searchState.includeSpam,
-    rows: pageData.rowsQuery.data?.rows ?? [],
+    rows: pageData.rowsQuery.isEnabled ? pageData.rowsQuery.data?.rows ?? [] : [],
     isLive,
   });
 

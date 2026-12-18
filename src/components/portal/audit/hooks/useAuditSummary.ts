@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchJson } from "@/shared/query/fetchJson";
 import { keys } from "@/shared/query/keys";
 import type { IssueCategory, IssueScope, IssueSeverity } from "@/shared/audit-issues";
+import type { CrawlCounts } from "../coverage";
 
 export type AuditIssueGroup = {
   issueType: string;
@@ -39,16 +40,15 @@ export type AuditSummary = {
     crawlCompleted: boolean;
     lighthouse: boolean;
     renderJavaScript: boolean;
+    renderAttempts?: number;
     sitePlatform: string | null;
     createdAt: string;
     completedAt: string | null;
   };
-  stats: {
+  stats: CrawlCounts & {
     averageResponseMs: number | null;
-    pagesBlocked: number;
-    pagesRateLimited: number;
+    pagesRendered?: number;
     pagesAbandoned: number;
-    pagesUnread: number;
     lighthouse: {
       tests: number;
       failed: number;

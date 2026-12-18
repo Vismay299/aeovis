@@ -6,6 +6,7 @@ import {
   type RequireWorkspaceDeps,
 } from "../../../../../server/workspace/requireWorkspace.ts";
 import { requireApprovedPrice } from "../../../../../shared/pricing/pricedActions.ts";
+import "../../../../../shared/pricing/actions/domain.ts";
 import { parseResearchTargetOrThrow } from "../../../../../server/research/target.ts";
 import {
   isLabsLocationCode,

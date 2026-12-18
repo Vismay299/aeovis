@@ -43,22 +43,21 @@ export function ResultsView({
   brandKey,
   auditId,
   summary,
-  canRender,
   isOwner,
   crawlerAccessEnabled,
 }: {
   brandKey: string;
   auditId: string;
   summary: UseQueryResult<AuditSummary>;
-  canRender: boolean;
   isOwner: boolean;
   crawlerAccessEnabled: boolean;
 }) {
   const [state, setState] = useUrlSearchState(VIEW_SCHEMA, VIEW_DEFAULTS);
-  const view: View = VIEWS.has(state.view ?? "")
+  const performanceCount = summary.data?.stats.lighthouse.tests ?? 0;
+  const view: View = VIEWS.has(state.view ?? "") && (state.view !== "performance" || performanceCount > 0)
     ? (state.view as View)
     : "issues";
-  const performance = useAuditPerformance(auditId, true);
+  const performance = useAuditPerformance(auditId, view === "performance");
   const exportRows = useExportRows();
   const perfRows = performance.data?.rows ?? [];
 
@@ -129,7 +128,6 @@ export function ResultsView({
           <div className="space-y-4">
             <AuditBanners
               summary={data}
-              canRender={canRender}
               brandKey={brandKey}
               host={host}
               isOwner={isOwner}
@@ -156,9 +154,9 @@ export function ResultsView({
                 <TabsTrigger value="pages">
                   {`Pages (${data.audit.pagesCrawled.toLocaleString("en-US")})`}
                 </TabsTrigger>
-                {perfRows.length > 0 ? (
+                {performanceCount > 0 ? (
                   <TabsTrigger value="performance">
-                    {`Performance (${perfRows.length.toLocaleString("en-US")})`}
+                    {`Performance (${performanceCount.toLocaleString("en-US")})`}
                   </TabsTrigger>
                 ) : null}
                 <TabsTrigger value="ai">AI access</TabsTrigger>

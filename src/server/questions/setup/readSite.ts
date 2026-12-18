@@ -194,7 +194,7 @@ export async function readPageFirecrawl(
       value: r,
       actualUsd: null,
       provider: "firecrawl",
-      endpoint: "v1/scrape",
+      endpoint: "v2/scrape",
       billed,
     };
   });

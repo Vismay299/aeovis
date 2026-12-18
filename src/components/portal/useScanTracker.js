@@ -109,11 +109,12 @@ export function useScanTracker({ brandKey, jobs, onFinished, onUnauthorized, pri
   }, [state.notifySeq]);
 
   const confirmStart = useCallback(
-    async (maxUsd) => {
+    async (maxUsd, aioOnly = false) => {
       const requestedFor = brandKey;
       dispatch({ type: "startRequested" });
       try {
         const bodyPayload = { brand_key: requestedFor };
+        if (aioOnly === true) bodyPayload.aioOnly = true;
         if (maxUsd !== undefined) bodyPayload.maxUsd = maxUsd;
         const response = await fetch("/api/customer/scan", {
           method: "POST",

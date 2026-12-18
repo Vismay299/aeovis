@@ -19,8 +19,9 @@ export const scanRunInput = z.strictObject({
   // The scan worker only ever runs the "default" panel (scanWorker.js), so pricing any other
   // panel would quote a scan that never runs.
   panelKey: z.literal("default").default("default"),
+  aioOnly: z.literal(true).optional(),
   scheduleInterval: z.enum(["daily", "weekly", "monthly"]).optional(),
-});
+}).refine(input => !(input.aioOnly && input.scheduleInterval), "Engine selection is for one-time scans only.");
 
 export type ScanQuoteDeps = {
   listPanels?: (brandKey: string, kind: string) => Promise<any[]>;
@@ -102,9 +103,10 @@ export async function estimateScanRun(
   }
 
   // 2. Engines
-  const { configured } = deps?.resolveEngines
+  const { configured: available } = deps?.resolveEngines
     ? deps.resolveEngines(schedule, ctx.env)
     : resolveScanEngineNames(schedule, ctx.env);
+  const configured = input.aioOnly ? available.filter(name => name === "aio") : available;
 
   if (configured.length === 0 && !blocked) {
     blocked = {
@@ -261,7 +263,13 @@ export async function estimateScanRun(
     };
   }
 
+  const canRunAioOnly = !input.scheduleInterval && !input.aioOnly &&
+    blocked?.code === "over_scan_limit" && available.length > 1 && available.includes("aio") &&
+    prompts * toMicros(engineReserveUsd("aio", ctx.env as any)) <=
+      toMicros(Math.min(b.scanCap ?? MAX_ESTIMATE_USD, MAX_ESTIMATE_USD));
   return {
+    ...(canRunAioOnly ? { canRunAioOnly: true } : {}),
+    ...(input.aioOnly ? { aioOnly: true } : {}),
     totalUsd,
     expectedUsd,
     units,

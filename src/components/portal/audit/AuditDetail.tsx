@@ -32,6 +32,7 @@ import { ProgressCard } from "./ProgressCard";
 import { CrawlFeed } from "./CrawlFeed";
 import { ResultsView } from "./results/ResultsView";
 import { StatusBadge, formatAuditDateTime, hostOf } from "./shared";
+import { renderingLabel } from "./coverage";
 import { trackAuditEvent } from "./telemetry";
 import type { AuditStatusResponse } from "./hooks/useAuditStatus";
 
@@ -154,7 +155,7 @@ export function AuditDetail({
   const errorCopy = audit.errorCode
     ? AUDIT_ERROR_COPY[audit.errorCode] ?? AUDIT_ERROR_COPY.unknown
     : null;
-  const showResults = !active && audit.pagesCrawled > 0;
+  const showResults = !active && (audit.pagesCrawled > 0 || audit.status === "completed" || audit.status === "partial");
 
   return (
     <div className="space-y-4">
@@ -164,13 +165,17 @@ export function AuditDetail({
         <h1 className="text-2xl font-semibold tracking-tight">
           {hostOf(audit.startUrl)}
         </h1>
-        {!active ? <StatusBadge status={audit.status} /> : null}
+        {!active ? (
+          <StatusBadge status={audit.status} attempted={audit.pagesCrawled} counts={summary.data?.stats} />
+        ) : null}
       </div>
       <p className="text-sm text-muted-foreground">
         {`Site audit · Started ${formatAuditDateTime(
           audit.startedAt ?? audit.createdAt,
         )}`}
-        {audit.renderJavaScript ? " · JavaScript rendered" : null}
+        {audit.renderJavaScript
+          ? ` · ${renderingLabel(summary.data?.stats.pagesRendered, summary.data?.audit.renderAttempts)}`
+          : null}
       </p>
 
       {active ? (
@@ -256,7 +261,6 @@ export function AuditDetail({
           brandKey={brandKey}
           auditId={auditId}
           summary={summary}
-          canRender={features?.site_audit_render === true}
           isOwner={isOwner}
           crawlerAccessEnabled={crawlerAccessEnabled}
         />

@@ -23,7 +23,7 @@ export interface RenderPageOptions {
 
 export type RenderedPage = { html: string; status: number | null };
 
-const FIRECRAWL_ENDPOINT = "https://api.firecrawl.dev/v1/scrape";
+const FIRECRAWL_ENDPOINT = "https://api.firecrawl.dev/v2/scrape";
 const FIRECRAWL_TIMEOUT_MS = 35_000;
 const FIRECRAWL_BODY_TIMEOUT_MS = 30_000;
 const FIRECRAWL_WAIT_MS = 1000;
@@ -97,6 +97,9 @@ export async function renderPage(url: string, options: RenderPageOptions): Promi
         url,
         formats: ["rawHtml"],
         onlyMainContent: false,
+        // An audit must observe the current page, even on a repeat run.
+        maxAge: 0,
+        proxy: "basic",
         waitFor: FIRECRAWL_WAIT_MS,
         timeout: FIRECRAWL_BODY_TIMEOUT_MS,
       }),

@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { register } from "node:module";
 import { AppError } from "../../shared/http/appError.ts";
 import { SpendRefused } from "../../shared/spend/errors.ts";
-import "../../shared/pricing/actions/index.ts";
 
 register(new URL("../customerRoutes.test.hooks.mjs", import.meta.url));
 

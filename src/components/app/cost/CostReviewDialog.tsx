@@ -207,8 +207,7 @@ export function CostReviewDialog({
                 <Alert variant="destructive">
                   <AlertDescription className="space-y-2">
                     <p>{currentQuote.blocked?.message}</p>
-                    {currentQuote.blocked?.code === "panel_not_approved" &&
-                      (blockedAction ?? (
+                    {blockedAction ?? (currentQuote.blocked?.code === "panel_not_approved" && (
                         <Button
                           variant="outline"
                           size="sm"

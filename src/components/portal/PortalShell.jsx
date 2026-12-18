@@ -24,7 +24,6 @@ import { setTelemetryIdentity, resetTelemetry } from "@/shared/telemetry/client"
 import { ConsentBanner } from "@/components/app/telemetry/ConsentBanner";
 import { useScanTracker } from "./useScanTracker";
 import { ScanStatusIsland } from "./ScanStatusIsland";
-import { prefetchPriceQuote } from "@/components/app/cost/usePriceQuote";
 import { ScanCostReview } from "./ScanCostReview";
 import { AppShell } from "@/components/app/shell/AppShell";
 import { PageFrame } from "@/components/app/PageFrame";
@@ -73,7 +72,7 @@ const SAMPLE_WORKSPACE = Object.freeze({
  * @property {number | null} percent
  * @property {{ label: string } | null} stage
  * @property {() => void} start
- * @property {(maxUsd?: number) => Promise<void>} confirmStart
+ * @property {(maxUsd?: number, aioOnly?: boolean) => Promise<void>} confirmStart
  * @property {() => void} cancelReview
  * @property {{ open: boolean, priceChanged: { approvedMaxUsd: number, quote: import("@/shared/pricing").PriceQuote } | null, error: string | null }} review
  * @property {() => void} dismiss
@@ -216,13 +215,6 @@ export default function PortalShell({ children, sample = false }) {
         router.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
         return;
       }
-      const { error: inviteError } = await supabase.rpc("accept_customer_team_invites");
-      if (!live) return;
-      if (inviteError) {
-        setBootError("We could not check your workspace invitations. Please refresh the page.");
-        setPhase("error");
-        return;
-      }
       const loadMemberships = (brandColumns) => supabase
         .from("customer_brand_memberships")
         .select(`brand_key, role, customer_brands!inner(${brandColumns})`)
@@ -230,7 +222,25 @@ export default function PortalShell({ children, sample = false }) {
         .eq("customer_brands.is_active", true)
         .order("brand_key");
       const brandColumns = "brand_key, display_name, website, is_active";
-      let membershipResult = await loadMemberships(`${brandColumns}, telemetry_id`);
+      // Existing members need just one round trip after authentication. If an
+      // invite was accepted, the concurrent read may predate the new access.
+      const [invites, initialMemberships, onboardingRowResult] = await Promise.all([
+        supabase.rpc("accept_customer_team_invites"),
+        loadMemberships(`${brandColumns}, telemetry_id`),
+        supabase.from("user_onboarding")
+          .select("completed_at, brand_key")
+          .eq("user_id", signedIn.id)
+          .maybeSingle(),
+      ]);
+      if (!live) return;
+      if (invites.error) {
+        setBootError("We could not check your workspace invitations. Please refresh the page.");
+        setPhase("error");
+        return;
+      }
+      let membershipResult = invites.data > 0
+        ? await loadMemberships(`${brandColumns}, telemetry_id`)
+        : initialMemberships;
       // telemetry_id arrives with migration 165. Until it is applied, sign-in must
       // still work: retry without it and run analytics with no workspace group.
       if (live && membershipResult.error) membershipResult = await loadMemberships(brandColumns);
@@ -250,12 +260,6 @@ export default function PortalShell({ children, sample = false }) {
       // Existing customers and invitees with no onboarding row stay on their
       // requested page. Only accounts that may need onboarding read the F27
       // state route; a failed check keeps the portal available.
-      const onboardingRowResult = await supabase
-        .from("user_onboarding")
-        .select("completed_at, brand_key")
-        .eq("user_id", signedIn.id)
-        .maybeSingle();
-      if (!live) return;
       const onboardingRow = onboardingRowResult.error ? null : onboardingRowResult.data;
       const shouldCheckOnboarding =
         assigned.length === 0 || Boolean(onboardingRow && !onboardingRow.completed_at);
@@ -351,16 +355,6 @@ export default function PortalShell({ children, sample = false }) {
 
   const features = featuresQuery.data?.features ?? null;
   const priceReview = Boolean(features?.price_review);
-
-  useEffect(() => {
-    if (brandKey && priceReview) {
-      prefetchPriceQuote(queryClient, {
-        brandKey,
-        action: "ai_visibility.scan.run",
-        input: { panelKey: "default" },
-      });
-    }
-  }, [brandKey, priceReview, queryClient]);
 
   const scan = useScanTracker({
     brandKey,

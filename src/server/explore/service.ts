@@ -31,6 +31,7 @@ import { quote, requireApprovedPrice, recordApproval, type PricingContext } from
 import type { PriceQuote } from "../../shared/pricing.ts";
 import { reserveSpend, releaseSpend } from "../../shared/spend/index.ts";
 import { enqueueJob } from "../jobs/index.ts";
+import { EXPLORE_RUN_JOB_KIND, registerExploreJob } from "./job.ts";
 import { hashIdentity } from "../db/probeDispatch.js";
 import { captureServerEvent } from "../../shared/telemetry/server.ts";
 import { addWorkspaceQuestion } from "../questions/workspaceQuestions.ts";
@@ -158,25 +159,8 @@ export async function startExploreRun(
     approvedMaxUsd = approval.approvedMaxUsd;
   }
 
-  // 5. Spend hold reservation
+  // 5. Resolve routes and reuse before reserving any spend.
   const runId = crypto.randomUUID();
-  let holdId: string | null = null;
-
-  if (q.totalUsd > 0) {
-    const reserveFn = deps?.reserveSpend ?? reserveSpend;
-    const hold = await reserveFn({
-      brandKey: params.brandKey,
-      feature: "ai_visibility.explore",
-      estimateUsd: q.totalUsd,
-      maxUsd: approvedMaxUsd,
-      idempotencyKey: `explore:${runId}`,
-      ttlSeconds: 1800,
-      subject: { kind: "explore_run", id: runId },
-    });
-    holdId = hold.holdId;
-  }
-
-  // 6. Build plan and insert explore_runs row
   const routeDecisions = deps?.resolveRoutes
     ? await deps.resolveRoutes({
         models: input.models,
@@ -238,38 +222,7 @@ export async function startExploreRun(
     (entry) => entry.route !== null && !entry.skipped && !entry.reusedFrom,
   );
 
-  if (!needsAsking) {
-    await store.createRun({
-      id: runId,
-      brand_key: params.brandKey,
-      created_by: params.userId,
-      job_id: null,
-      prompt: input.prompt,
-      prompt_hash: promptHash,
-      models: input.models,
-      web_search: input.webSearch,
-      country: input.country,
-      highlight_brand: input.highlightBrand,
-      status: "completed",
-      plan,
-      quote: q,
-      approved_max_usd: approvedMaxUsd,
-      hold_id: holdId,
-      question_id: null,
-      created_at: now.toISOString(),
-      finished_at: now.toISOString(),
-    });
-
-    return {
-      runId,
-      jobId: null,
-      status: "completed",
-      pollAfterSeconds: null,
-    };
-  }
-
-  // 7. Enqueue job
-  await store.createRun({
+  const row = {
     id: runId,
     brand_key: params.brandKey,
     created_by: params.userId,
@@ -280,21 +233,42 @@ export async function startExploreRun(
     web_search: input.webSearch,
     country: input.country,
     highlight_brand: input.highlightBrand,
-    status: "queued",
     plan,
     quote: q,
     approved_max_usd: approvedMaxUsd,
-    hold_id: holdId,
     question_id: null,
     created_at: now.toISOString(),
-    finished_at: null,
-  });
+  };
+  if (!needsAsking) {
+    await store.createRun({ ...row, status: "completed", hold_id: null, finished_at: now.toISOString() });
+    return { runId, jobId: null, status: "completed", pollAfterSeconds: null };
+  }
 
-  let jobId: string | null = null;
+  // 6. This request can run in a different isolate from the job tick.
+  registerExploreJob();
+  let holdId: string | null = null;
+  if (q.totalUsd > 0) {
+    const hold = await (deps?.reserveSpend ?? reserveSpend)({
+      brandKey: params.brandKey,
+      feature: "ai_visibility.explore",
+      estimateUsd: q.totalUsd,
+      maxUsd: approvedMaxUsd,
+      idempotencyKey: `explore:${runId}`,
+      ttlSeconds: 1800,
+      subject: { kind: "explore_run", id: runId },
+    });
+    holdId = hold.holdId;
+  }
+
+  // 7. Only undo this attempt until the queue has accepted the job.
+  let created = false;
+  let jobId: string;
   const enqueueFn = deps?.enqueueJob ?? enqueueJob;
   try {
+    await store.createRun({ ...row, status: "queued", hold_id: holdId, finished_at: null });
+    created = true;
     const job = await enqueueFn(
-      "explore.run",
+      EXPLORE_RUN_JOB_KIND,
       { runId },
       {
         brandKey: params.brandKey,
@@ -304,25 +278,30 @@ export async function startExploreRun(
       },
     );
     jobId = job.jobId;
-    await store.updateRun(params.brandKey, runId, { job_id: jobId });
   } catch (err: any) {
-    if (err?.code === "job_already_running") {
-      if (holdId) {
-        const releaseFn = deps?.releaseSpend ?? releaseSpend;
-        try {
-          await releaseFn(holdId, "explore_already_running");
-        } catch {}
-      }
-      await store.deleteRun(params.brandKey, runId);
+    const conflict = err?.code === "job_already_running";
+    if (holdId) {
+      try {
+        await (deps?.releaseSpend ?? releaseSpend)(holdId, conflict ? "explore_already_running" : "explore_start_failed");
+      } catch { console.warn("[explore] hold release failed", { runId }); }
+    }
+    if (created) {
+      try { await store.deleteRun(params.brandKey, runId); }
+      catch { console.warn("[explore] start rollback failed", { runId }); }
+    }
+    if (conflict) {
       throw new AppError(
         409,
         "explore_already_running",
         "Your previous question is still being answered.",
-        { details: { activeRunId: runId } },
       );
     }
     throw err;
   }
+
+  // The worker can also fill in the link during prepare.
+  try { await store.updateRun(params.brandKey, runId, { job_id: jobId }); }
+  catch { console.warn("[explore] job link failed", { runId, jobId }); }
 
   // 8. Record approval
   if (approvedMaxUsd > 0) {

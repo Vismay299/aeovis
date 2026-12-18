@@ -26,6 +26,8 @@ export type PricingContext = {
 };
 
 export type PricedActionEstimateResult = {
+  canRunAioOnly?: boolean;
+  aioOnly?: boolean;
   totalUsd: number;
   expectedUsd: number | null;
   units: Array<{ key: string; label: string; count: number }>;

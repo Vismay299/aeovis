@@ -6,13 +6,14 @@
 
 // F18 phase 4 — small presentational helpers shared by the audit screens:
 // status/severity/HTTP badges, score and number formatting, date formatting
-// and the bot-protection advice copy.
+// and the audit outcome.
 
 import type { ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { AuditStatus } from "@/shared/audit";
 import type { IssueSeverity } from "@/shared/audit-issues";
+import { auditOutcome, type CrawlCounts } from "./coverage";
 
 type BadgeVariant =
   | "default"
@@ -27,12 +28,16 @@ type BadgeVariant =
   | "link";
 
 const STATUS_META: Record<
-  AuditStatus,
+  ReturnType<typeof auditOutcome>,
   { label: string; variant: BadgeVariant }
 > = {
   queued: { label: "Queued", variant: "outline" },
   running: { label: "Running", variant: "info" },
   completed: { label: "Done", variant: "success" },
+  finished: { label: "Finished", variant: "secondary" },
+  unread: { label: "No pages read", variant: "destructive" },
+  blocked: { label: "Access blocked", variant: "destructive" },
+  rate_limited: { label: "Rate limited", variant: "warning" },
   partial: { label: "Partial", variant: "warning" },
   failed: { label: "Failed", variant: "destructive" },
   cancelled: { label: "Cancelled", variant: "secondary" },
@@ -40,12 +45,16 @@ const STATUS_META: Record<
 
 export function StatusBadge({
   status,
+  attempted,
+  counts,
   className,
 }: {
   status: AuditStatus;
+  attempted: number;
+  counts?: CrawlCounts;
   className?: string;
 }) {
-  const meta = STATUS_META[status] ?? STATUS_META.queued;
+  const meta = STATUS_META[auditOutcome(status, attempted, counts)] ?? STATUS_META.queued;
   return (
     <Badge variant={meta.variant} className={className}>
       {status === "running" ? (
@@ -194,26 +203,6 @@ export function pathOf(url: string | null | undefined): string {
   } catch {
     return url;
   }
-}
-
-/** The advice shown when a site's bot protection blocks the crawler. */
-export function BotProtectionAdvice({
-  rendered,
-  canRender,
-}: {
-  rendered: boolean;
-  canRender: boolean;
-}) {
-  const base =
-    'Allow the PerceevAudit user agent in your firewall or bot-protection settings (on Cloudflare: a WAF custom rule that skips bot protection when the user agent contains "PerceevAudit"), then run the audit again.';
-  return (
-    <>
-      {rendered ? `Rendering couldn't get past it. ${base}` : base}
-      {!rendered && canRender
-        ? " Or turn on Render JavaScript and run it again."
-        : null}
-    </>
-  );
 }
 
 export function DetailRow({

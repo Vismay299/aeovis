@@ -33,9 +33,9 @@ export function KeywordResearchPage() {
   const locationLabel = LOCATION_OPTIONS.find((loc) => loc.code === c.params.loc)?.label ?? "your selected country";
   const options = { resultLimit: c.params.kLimit, mode: c.params.mode, clickstream: c.params.cs, groupKeywords: c.params.grp };
   const searchInput = {
-    brand_key: c.brandKey,
     keyword: c.params.q,
     locationCode: c.params.loc,
+    ...(c.params.locName ? { locationName: c.params.locName } : {}),
     languageCode: c.location?.languageCode ?? "en",
     resultLimit: c.params.kLimit,
     mode: c.params.mode,
@@ -64,9 +64,9 @@ export function KeywordResearchPage() {
   const isCacheMiss = Boolean(c.params.q && !c.liveMode && c.research.data?.notCached);
   const isLoadingCache = Boolean(c.params.q && c.research.isPending);
   const retryUnavailable = c.research.error && isApiError(c.research.error) && ["unknown_location", "research_invalid"].includes(c.research.error.code);
-  const requestSearch = (maxUsd: number) => {
-    trackKeywordResearch("keywords:search", { locationCode: c.locationPref });
-    c.runSearch(maxUsd);
+  const requestSearch = (maxUsd: number, seedSerpUsd?: number) => {
+    trackKeywordResearch("keywords:search", { locationCode: c.params.loc });
+    c.runSearch(maxUsd, seedSerpUsd);
   };
   const requestSerp = (maxUsd: number) => {
     trackKeywordResearch("keywords:serp", {});
@@ -80,13 +80,13 @@ export function KeywordResearchPage() {
 
   return <PageFrame className="min-w-0 overflow-x-hidden">
     <PageHeader title="Keyword Research" description="Discover keyword ideas, search demand, and ranking opportunities." backLink={c.params.q ? <BackButton onClick={() => { c.setParams({ q: "" }); c.setDraft(""); }}>Recent searches</BackButton> : undefined} />
-    <KeywordResearchSearchBar brandKey={c.brandKey} draft={c.draft} onDraftChange={c.setDraft} locationCode={c.locationPref} onLocationChange={(code) => { c.setLocationPref(code); c.setAreaDraft(undefined); c.setParams({ loc: code, locName: "" }); }} locationName={c.areaDraft} onLocationNameChange={c.setAreaDraft} localVolumeUsd={c.localVolumeUsd} options={options} onOptionsChange={(next) => c.setParams({ kLimit: next.resultLimit, mode: next.mode, cs: next.clickstream, grp: next.groupKeywords })} onRun={requestSearch} pending={c.research.isFetching && c.liveMode} warnings={c.researchQuote.data?.warnings ?? []} priceChanged={c.priceChanged} onClosePriceReview={() => c.setPriceChanged(null)} />
+    <KeywordResearchSearchBar brandKey={c.brandKey} draft={c.draft} onDraftChange={c.setDraft} locationCode={c.params.loc} onLocationChange={(code) => { c.setLocationPref(code); c.setAreaDraft(undefined); c.setParams({ loc: code, locName: "" }); }} locationName={c.areaDraft} onLocationNameChange={c.setAreaDraft} localVolumeUsd={c.localVolumeUsd} options={options} onOptionsChange={(next) => c.setParams({ kLimit: next.resultLimit, mode: next.mode, cs: next.clickstream, grp: next.groupKeywords })} onRun={requestSearch} pending={c.research.isFetching && c.liveMode} warnings={c.researchQuote.data?.warnings ?? []} priceChanged={c.priceChanged} onClosePriceReview={() => c.setPriceChanged(null)} />
 
     {!c.params.q ? <RecentSearches items={c.history.history} loaded={c.history.isLoaded} onRemove={c.history.removeHistoryItem} renderLink={(item, props) => <button {...props} onClick={() => { c.setDraft(item.keyword); c.setParams({ q: item.keyword, loc: item.locationCode, locName: item.locationName ?? "" }, { replace: false }); }}>{props.children}</button>} getTitle={(item) => item.keyword} getSubtitle={(item) => item.locationName ?? (LOCATION_OPTIONS.find((loc) => loc.code === item.locationCode)?.label ?? "Country")} emptyTitle="Enter a keyword to get started" emptyDescription="Search for any keyword to see volume, difficulty, CPC, and related keyword ideas." /> : null}
 
     {c.params.q && (isLoadingCache || (c.research.isFetching && c.liveMode)) ? <KeywordResearchLoadingState /> : null}
     {c.params.q && c.research.isError ? <ErrorState title="Keyword data could not be loaded" message={c.research.error instanceof Error ? c.research.error.message : "Keyword data is unavailable right now. Please retry."} onRetry={retryUnavailable ? undefined : c.retryResearch} /> : null}
-    {isCacheMiss ? <KeywordNotLoadedCard brandKey={c.brandKey} keyword={c.params.q} input={searchInput} onRun={requestSearch} pending={c.research.isFetching} /> : null}
+    {isCacheMiss && c.draft === c.params.q && (c.areaDraft ?? "") === c.params.locName ? <KeywordNotLoadedCard brandKey={c.brandKey} keyword={c.params.q} input={searchInput} onRun={requestSearch} pending={c.research.isFetching} /> : null}
     {c.params.q && !isLoadingCache && !isCacheMiss && !c.research.isError && c.research.data && c.rows.length === 0 ? <KeywordResearchEmptyState title="Not enough keyword data for this query yet" description={`We could not find keyword opportunities for “${c.params.q}” in ${locationLabel}.`} /> : null}
 
     {c.params.q && c.rows.length > 0 ? <>

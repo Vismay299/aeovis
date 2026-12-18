@@ -12,9 +12,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { MetricsTable } from "@/components/app/MetricsTable";
 import type { AuditSummary } from "../hooks/useAuditSummary";
 import { formatMs, formatScore, scoreClass } from "../shared";
+import { pagesRead } from "../coverage";
 
 export function StatsStrip({ summary }: { summary: AuditSummary }) {
   const { audit, stats, issueGroups } = summary;
+  const read = pagesRead(audit.pagesCrawled, stats);
   const totalIssues = issueGroups.reduce((sum, group) => sum + group.rows, 0);
   const critical = issueGroups
     .filter((group) => group.severity === "critical")
@@ -25,11 +27,16 @@ export function StatsStrip({ summary }: { summary: AuditSummary }) {
 
   const rows: { label: string; value: React.ReactNode }[] = [
     {
-      label: "Pages crawled",
+      label: "Pages read",
       value: (
         <span>
-          {audit.pagesCrawled.toLocaleString("en-US")}
-          {audit.pagesSeen > audit.pagesCrawled ? (
+          {read.toLocaleString("en-US")}
+          {read < audit.pagesCrawled ? (
+            <span className="text-xs text-muted-foreground">
+              {` of ${audit.pagesCrawled.toLocaleString("en-US")} attempted`}
+            </span>
+          ) : null}
+          {read === audit.pagesCrawled && audit.pagesSeen > audit.pagesCrawled ? (
             <span className="text-xs text-muted-foreground">
               {` of ${audit.pagesSeen.toLocaleString("en-US")} found`}
             </span>

@@ -76,7 +76,28 @@ test("tenant Scans renders a runnable mock inside the tenant page rather than li
   assert.match(html, /Run mock scan/);
   assert.match(html, /Test the scan and report workflow for trace/);
   assert.match(html, /Simulation only/);
+  assert.doesNotMatch(html, /across Google AI Overviews, ChatGPT, Gemini and Perplexity/);
   assert.doesNotMatch(html, /href="\/demo"/);
+});
+
+test("mock scan introduction, totals and cards agree with the simulated engines", async () => {
+  const ui = await primitives();
+  const result = {
+    prompt_count: 30, answer_count: 60, results: [],
+    scan: { engines: { aio: { visibility_pct: 25 }, chatgpt: { visibility_pct: 30 } } },
+  };
+  const mock = await compileJsx(path.join(here, "scans/MockScanPanel.jsx"), {
+    modules: new Map([
+      ["react", { ...React, useState: (initial) => React.useState(initial === null ? result : initial) }],
+      ["../ui", ui], ["./reportData", reportData],
+    ]),
+    autoNull: ["lucide-react"],
+  });
+  const html = renderToHtml(mock.default);
+  assert.match(html, /Google AI Overviews.*ChatGPT/);
+  assert.match(html, /30 example questions · 60 simulated answers · 2 engines/);
+  assert.equal(html.match(/Simulated visibility/g)?.length, 2);
+  assert.doesNotMatch(html, /Gemini|Perplexity|4 engines/);
 });
 
 test("a selected FAQ agent shows its output format rather than the base article pipeline", async () => {

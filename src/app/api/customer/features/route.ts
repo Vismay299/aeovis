@@ -8,8 +8,8 @@
  */
 
 import { AppError, jsonOk, toErrorResponse } from "../../../../shared/http/errors.ts";
-import { isFeatureEnabled } from "../../../../server/features/flags.ts";
-import { readClientFeatures } from "../../../../server/features/clientFeatures.ts";
+import { batchFeatureControls, isFeatureEnabled } from "../../../../server/features/flags.ts";
+import { CLIENT_FEATURES, readClientFeatures } from "../../../../server/features/clientFeatures.ts";
 import type { ReadClientFeaturesDeps } from "../../../../server/features/clientFeatures.ts";
 import { requireWorkspace } from "../../../../server/workspace/requireWorkspace.ts";
 import type { RequireWorkspaceDeps } from "../../../../server/workspace/requireWorkspace.ts";
@@ -51,6 +51,7 @@ export async function GET(
     // The flag evaluation reads `paid_feature_controls` for a flag that spends,
     // so the workspace's own admin client is handed to it. A caller that
     // supplied its own evaluator keeps it.
+    const loadControls = batchFeatureControls(workspace.admin, deps?.clientFeatureDeps?.names ?? CLIENT_FEATURES);
     const clientFeatureDeps: ReadClientFeaturesDeps = {
       ...deps?.clientFeatureDeps,
       isEnabled:
@@ -59,6 +60,7 @@ export async function GET(
           (deps?.isFeatureEnabled ?? isFeatureEnabled)(name, brandKey, {
             env: deps?.env ?? process.env,
             admin: workspace.admin,
+            loadControls,
           })),
     };
 

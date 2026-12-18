@@ -8,7 +8,7 @@ import { useCallback, useRef, type ComponentProps } from "react";
 import Link from "next/link";
 import { useQueryClient, type FetchQueryOptions } from "@tanstack/react-query";
 
-export type PrefetchLinkProps = ComponentProps<typeof Link> & {
+export type PrefetchLinkProps = Omit<ComponentProps<typeof Link>, "prefetch"> & {
   prefetch?: () => FetchQueryOptions<any, any, any, any>;
 };
 
@@ -53,6 +53,7 @@ export function PrefetchLink({
   return (
     <Link
       {...props}
+      prefetch={false}
       onMouseEnter={handleMouseEnter}
       onFocus={handleFocus}
       onTouchStart={handleTouchStart}

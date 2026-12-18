@@ -554,7 +554,7 @@ describe("questions.setup job runner (F08-AC-13, F08-AC-14)", () => {
             },
             actualUsd: null,
             provider: "firecrawl",
-            endpoint: "v1/scrape",
+            endpoint: "v2/scrape",
             billed: true,
           }));
           return {

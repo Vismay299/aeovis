@@ -108,6 +108,24 @@ export function freezeDispatch({
   };
 }
 
+// New checkpoints must freeze the adapter and its identity together. A dispatch
+// without routes is deliberately treated as a legacy checkpoint on resume.
+export async function freezeRoutedDispatch({ engines, stats, env = process.env, now = Date.now, store }) {
+  let openCircuitKeys = new Set();
+  if (typeof store?.circuits === "function") {
+    try {
+      const circuits = await store.circuits();
+      openCircuitKeys = new Set(
+        circuits.filter(c => c.open_until && Date.parse(c.open_until) > now()).map(c => c.circuit_key),
+      );
+    } catch {
+      // The database still checks circuit state at claim time.
+    }
+  }
+  const routes = await resolveFrozenRoutes(engines, { env, openCircuitKeys });
+  return freezeDispatch({ engines, stats, env, now, routes });
+}
+
 // Full matrix frozen before the first claim. Existing raw rows are adopted as
 // historical attempts, never silently reclassified as a successful collection.
 export async function runDurableProbing({
@@ -128,26 +146,12 @@ export async function runDurableProbing({
   const names = cp.engines || engines.map((e) => e.name);
 
   if (!cp.dispatch) {
-    let openCircuitKeys = new Set();
-    if (store && typeof store.circuits === "function") {
-      try {
-        const circuits = await store.circuits();
-        openCircuitKeys = new Set(
-          circuits
-            .filter((c) => c.open_until && Date.parse(c.open_until) > now())
-            .map((c) => c.circuit_key),
-        );
-      } catch {
-        // ignore circuit read failures
-      }
-    }
-    const routes = await resolveFrozenRoutes(names, { env, openCircuitKeys });
-    cp.dispatch = freezeDispatch({
+    cp.dispatch = await freezeRoutedDispatch({
       engines: names,
       stats: cp.stats,
       env,
       now,
-      routes,
+      store,
     });
     cp.dispatch.sourcing_cost = Math.max(
       0,
@@ -440,7 +444,7 @@ export async function runDurableProbing({
               rows: lane,
               cp,
               store,
-              budget,
+              budget: { ...budget, reserve: engineReserveUsd(engineName, env) },
               now,
               env,
               chunkStartMs,

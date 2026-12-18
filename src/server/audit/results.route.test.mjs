@@ -10,6 +10,7 @@ import { GET as lighthouseDetailGet } from "../../app/api/customer/audit/[auditI
 import { GET as lighthouseExportGet } from "../../app/api/customer/audit/[auditId]/lighthouse/[resultId]/export/route.ts";
 import { AppError } from "../../shared/http/appError.ts";
 import { getAuditFeed, getAuditSummary, listAuditIssues, listAuditPages, getLighthouseDetail } from "./results.ts";
+import { listAudits } from "./service.ts";
 
 const auditId = "6f1d2c3b-0a4e-4b8f-9c1d-2e3f4a5b6c7d";
 const workspace = { user: { id: "user-1", email: "owner@example.com" }, brandKey: "brand-1", role: "owner", brand: {}, admin: {} };
@@ -94,6 +95,86 @@ function createMemoryAuditAdmin() {
   };
   return { admin, audit, pages, issues, lighthouse };
 }
+
+test("blocked counts include pages beyond the first PostgREST response", async () => {
+  const { admin, audit, pages } = createMemoryAuditAdmin();
+  audit.pages_crawled = 1001;
+  const page = pages[0];
+  pages.length = 0;
+  for (let i = 0; i < audit.pages_crawled; i++) {
+    pages.push({ ...page, id: String(i), fetch_class: "blocked", status_code: 403 });
+  }
+  const summary = await getAuditSummary(admin, "brand-1", auditId);
+  assert.equal(summary.stats.pagesBlocked, 1001);
+  assert.equal(summary.flags.siteBlocked, true);
+});
+
+test("site blocking requires explicit denials, not an exhausted one-page crawl", async () => {
+  const { admin, audit, pages } = createMemoryAuditAdmin();
+  audit.pages_crawled = 1;
+  audit.render_javascript = true;
+  audit.render_attempts = 0;
+  pages.length = 1;
+  for (const [status, kind, expected] of [
+    [0, "error", false], [200, "ok", false], [429, "rate_limited", false], [403, "blocked", true],
+  ]) {
+    Object.assign(pages[0], { status_code: status, fetch_class: kind });
+    const summary = await getAuditSummary(admin, "brand-1", auditId);
+    assert.equal(summary.flags.siteBlocked, expected, kind);
+    assert.equal(summary.stats.pagesUnread, kind === "error" ? 1 : 0);
+    assert.equal(summary.audit.renderAttempts, 0);
+    assert.equal(summary.flags.unreadRendered, false);
+  }
+  audit.status = "partial";
+  assert.equal((await getAuditSummary(admin, "brand-1", auditId)).flags.siteBlocked, true);
+  pages.push({ ...pages[0], id: "rendered", fetch_class: "ok", status_code: 200, rendered: true });
+  audit.render_attempts = 1;
+  const mixed = await getAuditSummary(admin, "brand-1", auditId);
+  assert.equal(mixed.flags.siteBlocked, false);
+  assert.equal(mixed.stats.pagesBlocked, 1);
+  assert.equal(mixed.stats.pagesRendered, 1);
+  pages.length = 0;
+  assert.equal((await getAuditSummary(admin, "brand-1", auditId)).flags.siteBlocked, false);
+});
+
+test("audit list embeds per-audit counts without sequential RPCs or losing empty rows", async () => {
+  let requests = 0;
+  const admin = {
+    from(table) {
+      assert.equal(table, "site_audits");
+      requests++;
+      const filters = {};
+      return {
+        select(columns) { this.columns = columns; return this; },
+        eq(field, value) { filters[field] = value; return this; },
+        order() { return this; },
+        gte() { return { data: [{ pages_crawled: 1, status: "completed" }] }; },
+        limit() {
+          assert.equal(filters.brand_key, "history-test");
+          assert.equal(filters["blocked.fetch_class"], "blocked");
+          assert.equal(filters["unread.fetch_class"], "error");
+          assert.equal(filters["warning.severity"], "warning");
+          assert.match(this.columns, /blocked:site_audit_pages\(count\)/);
+          assert.match(this.columns, /warning:site_audit_issues\(count\)/);
+          return { data: [
+            { status: "completed", pages_crawled: 1, unread: [{ count: 1 }], warning: [{ count: 2 }] },
+            { status: "partial", pages_crawled: 1, blocked: [{ count: 1 }] },
+            { status: "queued", pages_crawled: 0 },
+          ] };
+        },
+      };
+    },
+  };
+  const { audits, capabilities } = await listAudits(admin, "history-test", 25, {
+    FEATURE_SITE_AUDIT_LIGHTHOUSE: "off", FEATURE_SITE_AUDIT_RENDER: "off",
+  });
+  assert.equal(requests, 2, "one list and one monthly usage request");
+  assert.equal(capabilities.monthlyPagesUsed, 1);
+  assert.deepEqual(audits[0].issueCounts, { critical: 0, warning: 2, info: 0 });
+  assert.equal(audits[0].pagesUnread, 1);
+  assert.deepEqual(audits.map(a => a.siteBlocked), [false, true, false]);
+  assert.equal(audits[2].issueCounts, null);
+});
 
 test("status route lazily reconciles and returns no-store status", async () => {
   let reconciled = 0;
