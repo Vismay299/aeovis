@@ -40,7 +40,7 @@ if (!(await waitForServer(1000))) {
   }
 }
 const onlyIndex = process.argv.indexOf("--only");
-const requested = onlyIndex >= 0 ? process.argv[onlyIndex + 1] : "B1-B24";
+const requested = onlyIndex >= 0 ? process.argv[onlyIndex + 1] : "B1-B25";
 const selectedScenarios = new Set();
 for (const selection of requested.split(",")) {
   const range = selection.match(/^B(\d+)-B(\d+)$/);
@@ -56,7 +56,7 @@ const quote = {
   units: [{ key: "keywords", label: "keywords", count: 150 }],
   lines: [
     { label: "Keyword ideas", quantity: 1, unitUsd: 0.06, totalUsd: 0.06 },
-    { label: "SERP analysis", quantity: 1, unitUsd: 0.0155, totalUsd: 0.0155 },
+    { label: "Top 20 Google results for “oversized t shirt”", quantity: 1, unitUsd: 0.0155, totalUsd: 0.0155 },
   ], monthly: null, warnings: [], blocked: null, priceVersion: "v1",
   quotedAt: "2026-11-10T12:00:00.000Z",
   inputsHash: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
@@ -976,6 +976,33 @@ try {
     } finally { await existing.context.close(); }
 
     return "the button hid with curation off and the created/existing toasts showed";
+  });
+
+  await record("B25", "changing country after a priced search keeps research and SERP cache-only until Search", async () => {
+    const { context, page, researchRequests, serpRequests } = await openResearch(
+      { cacheMiss: false }, "/portal/keywords?q=oversized+t+shirt&loc=2840",
+    );
+    try {
+      const search = page.locator("#keyword-research-submit");
+      const paidMarkets = (requests) => requests.filter((request) => !request.cacheOnly).map((request) => request.locationCode);
+      await search.click();
+      await until(() => paidMarkets(serpRequests).includes(2840), "the approved US seed SERP did not run");
+      const country = page.getByRole("combobox", { name: "Country" });
+      await country.fill("India");
+      await page.getByRole("option", { name: "India", exact: true }).click();
+      await until(() => serpRequests.some((request) => request.locationCode === 2356), "India's cache was not checked");
+      for (const requests of [researchRequests, serpRequests]) {
+        assert.deepEqual(paidMarkets(requests), [2840], "switching country must not buy data");
+        const india = requests.find((request) => request.locationCode === 2356);
+        assert.equal(india?.cacheOnly, true);
+        assert.equal(india.maxUsd, undefined);
+      }
+      await search.click();
+      await until(() => paidMarkets(serpRequests).includes(2356), "the approved India seed SERP did not run");
+      assert.deepEqual(paidMarkets(researchRequests), [2840, 2356]);
+      assert.deepEqual(paidMarkets(serpRequests), [2840, 2356]);
+      return "US and India research and SERP requests each required the corresponding Search click";
+    } finally { await context.close(); }
   });
 } finally {
   await browser.close();

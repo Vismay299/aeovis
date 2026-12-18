@@ -163,6 +163,18 @@ test("resolveSerpGeo() with no override and no env returns the default ('in')", 
 
 const JOB = { brand: "Acme", url: "acme.com", industry: "saas", competitors: "RivalA" };
 
+test("one-time AIO approval cannot widen to the scheduled engine set", async () => {
+  const deps = sourcingDepsWithSchedule({ engines: "chatgpt,aio", prompt_target: 60 });
+  deps.probeDispatchStore = { circuits: async () => [] };
+  deps.env = { ANSWER_ENGINE_ROUTES: "aio=dataforseo", DATAFORSEO_API_KEY: "placeholder", FEATURE_DATAFORSEO_ENGINES: "on" };
+  const selected = await runSourcingPhase({ ...JOB, price_quote: { aioOnly: true } }, deps, createChunkTally());
+  assert.deepEqual(selected.engines, ["aio"]);
+  assert.equal(selected.dispatch.routes.aio.route, "dataforseo");
+  assert.deepEqual(Object.keys(selected.dispatch.identities), ["aio"]);
+  const regular = await runSourcingPhase(JOB, deps, createChunkTally());
+  assert.deepEqual(regular.engines, ["chatgpt", "aio"]);
+});
+
 function fullPool(n = 10) {
   return Array.from({ length: n }, (_, i) => ({
     text: `unbranded seed ${i}`,
@@ -529,7 +541,7 @@ test("runProbingPhase — checkpoint.geo='in' overrides SERP_GEO env", async () 
       updateScanJob: async () => ({}),
       getCompletedPairsForJob: async () => new Set(),
       upsertPromptResults: async () => {},
-      resolveEnabledEngines: () => [
+      resolveEnabledEngines: ({ engines }) => engines !== "aio" ? [] : [
         {
           name: "aio",
           concurrency: 1,

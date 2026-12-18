@@ -10,6 +10,8 @@ const trackRoute = await import("../../app/api/customer/explore/[runId]/track/ro
 
 const { createMemoryExploreStore } = await import("./memoryStore.ts");
 const { AppError } = await import("../../shared/http/errors.ts");
+const { enqueueJob } = await import("../jobs/enqueue.ts");
+const { getJobDefinition } = await import("../jobs/registry.ts");
 
 const BRAND_KEY = "acme";
 const OTHER_BRAND_KEY = "other";
@@ -114,6 +116,78 @@ function makeDeps(over = {}) {
     ...over,
   };
 }
+
+function startPrompt(deps) {
+  return exploreRoute.POST(new Request("https://app.test/api/customer/explore", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ prompt: "test prompt", models: ["chatgpt"], maxUsd: 0.10 }),
+  }), {}, deps);
+}
+
+test("cold explorer POST registers a runnable handler without importing the tick route", async (t) => {
+  let queued;
+  const deps = makeDeps({
+    enqueueJob: (kind, payload, input) => enqueueJob(kind, payload, input, {
+      store: { enqueue: async (row) => { queued = row; return { jobId: "job-1", deduped: false }; } },
+      selfContinue: () => {},
+    }),
+    recordApproval: async () => {},
+  });
+  const response = await startPrompt(deps);
+  assert.equal(response.status, 202);
+  const { runId } = await response.json();
+  assert.equal(queued.kind, "explore.run");
+  assert.deepEqual(queued.payload, { runId });
+  assert.equal(deps.store.runs.get(runId).job_id, "job-1");
+
+  // A real runner context supplies no database client. Simulate a finished run
+  // so the registered handler exercises its own DB lookup without a provider call.
+  const filters = {};
+  globalThis.customerRouteFixture = { admin: {
+    from(table) {
+      assert.equal(table, "explore_runs");
+      return {
+        select() { return this; },
+        eq(key, value) { filters[key] = value; return this; },
+        async maybeSingle() { return { data: { status: "completed" }, error: null }; },
+      };
+    },
+  } };
+  t.after(() => { delete globalThis.customerRouteFixture; });
+  const result = await getJobDefinition(queued.kind).handler({
+    jobId: "job-1", brandKey: BRAND_KEY, payload: queued.payload,
+    step: { do: (_name, _config, action) => action() },
+  });
+  assert.equal(result.status, "completed");
+  assert.deepEqual(filters, { id: runId, brand_key: BRAND_KEY });
+});
+
+test("explorer cleans up paid starts only until the queue accepts the job", async (t) => {
+  for (const failure of ["plan", "insert", "enqueue", "link"]) {
+    await t.test(failure, async () => {
+      const holds = [];
+      const released = [];
+      const fail = async () => { throw new AppError(503, "start_failed", "Temporary failure"); };
+      const deps = makeDeps({
+        reserveSpend: async () => { holds.push("hold-1"); return { holdId: "hold-1" }; },
+        releaseSpend: async (id) => { released.push(id); },
+        recordApproval: async () => {},
+      });
+      if (failure === "plan") deps.store.findReusable = fail;
+      if (failure === "insert") deps.store.createRun = fail;
+      if (failure === "enqueue") deps.enqueueJob = fail;
+      if (failure === "link") deps.store.updateRun = fail;
+      const response = await startPrompt(deps);
+      const accepted = failure === "link";
+      assert.equal(response.status, accepted ? 202 : 503);
+      assert.deepEqual(holds, failure === "plan" ? [] : ["hold-1"]);
+      assert.deepEqual(released, accepted ? [] : holds);
+      assert.equal(deps.store.runs.size, accepted ? 1 : 0);
+      if (accepted) assert.equal((await response.json()).jobId, "job-1");
+    });
+  }
+});
 
 test("POST /api/customer/explore: input validation (F11-AC-08)", async (t) => {
   await t.test("invalid json body returns 400 invalid_json", async () => {

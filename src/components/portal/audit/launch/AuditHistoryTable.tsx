@@ -24,13 +24,14 @@ import { DataTable, useDataTable } from "@/components/app/table/DataTable";
 import type { AuditListRow } from "../hooks/useAuditList";
 import type { LaunchController } from "./useLaunchController";
 import { StatusBadge, formatAuditDate, hostOf } from "../shared";
+import { pagesRead } from "../coverage";
 
 const ACTIVE = new Set(["queued", "running"]);
 
 function pagesLabel(row: AuditListRow): string {
-  return ACTIVE.has(row.status)
-    ? `${row.pagesCrawled} of ${row.pagesTotal}`
-    : String(row.pagesCrawled);
+  if (ACTIVE.has(row.status)) return `${row.pagesCrawled} of ${row.pagesTotal}`;
+  const read = pagesRead(row.pagesCrawled, row);
+  return read < row.pagesCrawled ? `${read} of ${row.pagesCrawled} read` : String(row.pagesCrawled);
 }
 
 export function AuditHistoryTable({
@@ -114,7 +115,13 @@ export function AuditHistoryTable({
     {
       accessorKey: "status",
       header: "Status",
-      cell: ({ row }) => <StatusBadge status={row.original.status} />,
+      cell: ({ row }) => (
+        <StatusBadge
+          status={row.original.status}
+          attempted={row.original.pagesCrawled}
+          counts={row.original}
+        />
+      ),
     },
     {
       id: "pages",

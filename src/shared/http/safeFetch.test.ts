@@ -16,6 +16,39 @@ function textResponse(text: string, status = 200, headers: Record<string, string
   return new Response(text, { status, headers });
 }
 
+test("Worker transport keeps per-hop DNS checks, manual redirects and the response cap", async () => {
+  const originals = Object.getOwnPropertyDescriptors(globalThis);
+  const requests: string[] = [];
+  const lookup = lookupFor({
+    "example.com": ["93.184.216.34"],
+    "mixed.example.com": ["93.184.216.34", "127.0.0.1"],
+  });
+  try {
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: { userAgent: "Cloudflare-Workers" } });
+    Object.defineProperty(globalThis, "WebSocketPair", { configurable: true, value: class {} });
+    globalThis.fetch = async (input, init) => {
+      requests.push(String(input));
+      assert.equal(init?.redirect, "manual");
+      assert.ok(init?.signal);
+      if (String(input).endsWith("/redirect")) {
+        return textResponse("", 302, { location: "https://mixed.example.com/" });
+      }
+      return textResponse("example");
+    };
+    const result = await safeFetch("https://example.com/", { maxBytes: 4, truncate: true }, { lookup });
+    assert.equal(result.text(), "exam");
+    assert.equal(result.truncated, true);
+    await assert.rejects(safeFetch("https://example.com/redirect", {}, { lookup }), { code: "url_blocked" });
+    await assert.rejects(safeFetch("https://169.254.169.254/", {}, { lookup }), { code: "url_blocked" });
+    assert.deepEqual(requests, ["https://example.com/", "https://example.com/redirect"]);
+  } finally {
+    for (const name of ["navigator", "WebSocketPair", "fetch"]) {
+      if (originals[name]) Object.defineProperty(globalThis, name, originals[name]);
+      else Reflect.deleteProperty(globalThis, name);
+    }
+  }
+});
+
 test("hostPolicy: normalises brackets, zone ids and trailing dots", () => {
   assert.equal(normalizeHost("[::1]"), "::1");
   assert.equal(normalizeHost("Example.COM."), "example.com");

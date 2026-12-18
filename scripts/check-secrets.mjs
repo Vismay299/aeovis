@@ -272,7 +272,7 @@ export const VENDOR_CHECKS = {
   },
 
   async firecrawl() {
-    const res = await get("https://api.firecrawl.dev/v1/scrape", {
+    const res = await get("https://api.firecrawl.dev/v2/scrape", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${env("FIRECRAWL_API_KEY")}`,

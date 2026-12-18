@@ -83,7 +83,7 @@ import {
 import { deriveScanOutcome, buildScorePlan, BLOCK_REASONS } from "../../shared/scanOutcome.js";
 import { SURFACE_POLICY_VERSION, METRIC_IDS } from "../../shared/scoring/metricContract.js";
 import { createProbeDispatchStore } from "../db/probeDispatch.js";
-import { runDurableProbing, freezeDispatch } from "./durableProbing.js";
+import { runDurableProbing, freezeRoutedDispatch } from "./durableProbing.js";
 import { configVersion } from "../../shared/engines/providerReadiness.js";
 
 const MAX_SOURCING_ATTEMPTS = 3;
@@ -1470,7 +1470,9 @@ export async function runSourcingPhase(job, deps = {}, tally = {}) {
   }
 
   const promptTarget = deps.promptTarget || resolvePromptTarget(schedule?.prompt_target);
-  const enginesConfig = schedule?.engines || undefined;
+  // A single-run selection is part of the server-approved quote. Never widen it
+  // to the schedule or environment defaults when the job is picked up.
+  const enginesConfig = job.price_quote?.aioOnly === true ? "aio" : schedule?.engines || undefined;
   let approvedPanel = job.panel_snapshot || null;
   if (!approvedPanel && supabase && !deps.sourceUnbrandedQueries) {
     const panels=await repairWorkflowStore().list(promptKey,"panel");
@@ -1689,7 +1691,8 @@ export async function runSourcingPhase(job, deps = {}, tally = {}) {
     // Freeze selected accounts/models during sourcing, before any possible
     // configuration rotation between sourcing and the first probe chunk.
     ...((supabase && !deps.resolveEnabledEngines) || deps.probeDispatchStore ? {
-      dispatch: freezeDispatch({
+      dispatch: await freezeRoutedDispatch({
+        store: deps.probeDispatchStore || createProbeDispatchStore(),
         engines: frozenEngineNames,
         stats,
         env: deps.env || process.env,
@@ -1753,7 +1756,7 @@ export async function runProbingPhase(jobId, checkpoint, deps = {}, chunkStartMs
   const brandAliases = getBrandAliases(brand, url);
   const brandDomain = extractBrandDomain(url);
 
-  const allEngineDefs = resolveEngines({ allowFallback: false });
+  const allEngineDefs = resolveEngines({ engines: checkpoint.engines?.join(","), allowFallback: false });
   const frozenNames = checkpoint.engines && checkpoint.engines.length ? checkpoint.engines : null;
   const filtered = frozenNames ? allEngineDefs.filter((e) => frozenNames.includes(e.name)) : allEngineDefs;
 
@@ -2194,7 +2197,7 @@ export async function runFinalizePhase(jobId, checkpoint, deps = {}, tally = {})
   });
   const brandDomain = extractBrandDomain(url);
 
-  const allEngineDefs = resolveEngines({ allowFallback: false });
+  const allEngineDefs = resolveEngines({ engines: checkpoint.engines?.join(","), allowFallback: false });
   let engineNames = checkpoint.engines && checkpoint.engines.length ? checkpoint.engines : allEngineDefs.map((e) => e.name);
 
   // R3.2.5 — the engine-set verdict this scan is finalized under, recomputed

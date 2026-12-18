@@ -4,6 +4,7 @@ import { GET, POST } from "../../app/api/customer/audit/route.ts";
 import { AppError } from "../../shared/http/appError.ts";
 import { SpendRefused } from "../../shared/spend/errors.ts";
 import { SsrfBlockedError } from "../ssrfGuard.js";
+import { enqueueJob } from "../jobs/enqueue.ts";
 
 const auditId = "6f1d2c3b-0a4e-4b8f-9c1d-2e3f4a5b6c7d";
 const jobId = "0c2a4b1e-8d1f-4f35-9b5e-2e0c6f1a7d90";
@@ -46,6 +47,9 @@ function createMemoryAuditAdmin(options = {}) {
           }
         }
         if (q.operation === "update") {
+          if (options.failUpdate && Object.hasOwn(q.patch, options.failUpdate)) {
+            return { data: [], error: new Error("write failed") };
+          }
           const touched = rows.filter(matches);
           for (const row of touched) Object.assign(row, q.patch);
           state.calls.push(["update", table, { ...q.patch }]);
@@ -85,7 +89,7 @@ function createMemoryAuditAdmin(options = {}) {
 }
 
 function actualStartDeps(options = {}) {
-  const { admin, state } = createMemoryAuditAdmin({ audits: options.audits, createResult: options.createResult });
+  const { admin, state } = createMemoryAuditAdmin(options);
   const featureCalls = [];
   const spendCalls = [];
   const released = [];
@@ -128,6 +132,20 @@ function actualStartDeps(options = {}) {
   });
   return { admin, state, featureCalls, spendCalls, released, enqueued, env, startDeps, depsForRoute };
 }
+
+test("cold audit POST enqueues through the real registry without importing the tick route", async () => {
+  const fixture = actualStartDeps();
+  let queued;
+  fixture.startDeps.enqueueJob = (kind, payload, input) => enqueueJob(kind, payload, input, {
+    store: { enqueue: async (row) => { queued = row; return { jobId, deduped: false }; } },
+    selfContinue: () => {},
+  });
+  const response = await POST(request(), undefined, fixture.depsForRoute);
+  assert.equal(response.status, 202);
+  assert.equal(queued.kind, "site_audit.run");
+  assert.deepEqual(queued.payload, { auditId });
+  assert.equal(fixture.state.audits.get(auditId).job_id, jobId);
+});
 
 test("POST /api/customer/audit returns the 202 queue contract", async () => {
   const response = await POST(request({ maxPages: 50, lighthouse: true, maxUsd: 0.35 }), undefined, deps());
@@ -215,16 +233,35 @@ test("actual start service uses the priced action approval and writes its approv
   assert.equal(accepted.enqueued[0][2].singleActiveKey, "site_audit:brand-1");
 });
 
-test("actual paid start orders row creation, spend hold, enqueue and durable update", async () => {
+test("paid start persists spend limits before enqueue and links the accepted job", async () => {
   const paid = actualStartDeps({ renderConfigured: true });
   const response = await POST(request({ renderJavaScript: true, maxUsd: 0.25 }), undefined, paid.depsForRoute);
   assert.equal(response.status, 202);
   const calls = paid.state.calls.map((call) => call[0] === "rpc" ? "create" : call[0]);
   assert.ok(calls.indexOf("create") < calls.indexOf("reserve"));
-  assert.ok(calls.indexOf("reserve") < calls.indexOf("enqueue"));
-  assert.ok(calls.indexOf("enqueue") < calls.indexOf("update"));
-  assert.ok(calls.indexOf("update") < calls.indexOf("approval"));
+  assert.ok(calls.indexOf("reserve") < calls.indexOf("update"));
+  assert.ok(calls.indexOf("update") < calls.indexOf("enqueue"));
+  assert.ok(calls.indexOf("enqueue") < calls.lastIndexOf("update"));
+  assert.ok(calls.lastIndexOf("update") < calls.indexOf("approval"));
   assert.equal(paid.state.audits.get(auditId).render_hold_id, "hold-1");
+  assert.equal(paid.state.audits.get(auditId).job_id, jobId);
+});
+
+test("a failed audit write releases the hold only before queue acceptance", async () => {
+  const start = (fixture) => POST(request({ renderJavaScript: true, maxUsd: 0.25 }), undefined, fixture.depsForRoute);
+  const before = actualStartDeps({ renderConfigured: true, failUpdate: "render_hold_id" });
+  assert.equal((await start(before)).status, 503);
+  assert.equal(before.enqueued.length, 0);
+  assert.deepEqual(before.released, [["hold-1", "audit_start_failed"]]);
+  assert.equal(before.state.audits.size, 0);
+
+  const after = actualStartDeps({ renderConfigured: true, failUpdate: "job_id" });
+  const response = await start(after);
+  assert.equal(response.status, 202);
+  assert.equal((await response.json()).jobId, jobId);
+  assert.equal(after.enqueued.length, 1);
+  assert.deepEqual(after.released, []);
+  assert.equal(after.state.audits.get(auditId).render_hold_id, "hold-1");
 });
 
 test("actual start service maps active/capacity refusals and cleans up paid start failures", async () => {

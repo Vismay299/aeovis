@@ -28,7 +28,7 @@ import { generateUnbrandedPrompts, sanitizeWebsiteSnippet } from "../shared/scor
  */
 
 const PUBLIC = async () => ["93.184.216.34"];
-const FIRECRAWL = "https://api.firecrawl.dev/v1/scrape";
+const FIRECRAWL = "https://api.firecrawl.dev/v2/scrape";
 const KEY = "fc_test_key_not_a_real_credential";
 
 function htmlResponse(body, status = 200) {

@@ -35,12 +35,18 @@ export function isAuditActive(audit: { status: string } | undefined): boolean {
   return audit?.status === "queued" || audit?.status === "running";
 }
 
-export function useAuditStatus(auditId: string, brandKey: string) {
-  const queryClient = useQueryClient();
-  return useServerPacedQuery<AuditStatusResponse>({
+export function auditStatusOptions(auditId: string) {
+  return {
     queryKey: keys.siteAudit(auditId),
     queryFn: () =>
       fetchJson<AuditStatusResponse>(`/api/customer/audit/${auditId}`),
+  };
+}
+
+export function useAuditStatus(auditId: string, brandKey: string) {
+  const queryClient = useQueryClient();
+  return useServerPacedQuery<AuditStatusResponse>({
+    ...auditStatusOptions(auditId),
     enabled: Boolean(auditId),
     isActive: (audit) => isAuditActive(audit),
     pollAfterSeconds: (audit) => audit.pollAfterSeconds,

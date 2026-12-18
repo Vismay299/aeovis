@@ -16,6 +16,12 @@ async function ownedAudit(admin: any, brandKey: string, auditId: string, columns
 
 export { ownedAudit as getOwnedAudit };
 
+// The frontier can be exhausted after a single successful page, a transport
+// failure, or a robots exclusion. Only explicit access denials count here.
+export function allPagesBlocked(status: string, total: number, blocked: number): boolean {
+  return (status === "completed" || status === "partial") && blocked > 0 && blocked === total;
+}
+
 export async function getAuditFeed(admin: any, brandKey: string, auditId: string, limit: number): Promise<any> {
   const audit = await ownedAudit(admin, brandKey, auditId, "id,status");
   const { data, error } = await admin.from("site_audit_pages").select("url,status_code,title,crawled_at")
@@ -29,17 +35,32 @@ export async function getAuditFeed(admin: any, brandKey: string, auditId: string
 
 export async function getAuditSummary(admin: any, brandKey: string, auditId: string): Promise<any> {
   const audit = await ownedAudit(admin, brandKey, auditId,
-    "id,status,start_url,pages_crawled,pages_seen,pages_total,max_pages,crawl_completed,run_lighthouse,render_javascript,site_platform,created_at,completed_at,pages_abandoned,link_graph_complete,discovery_truncated,ai_access,robots_status,llms_txt",
+    "id,status,start_url,pages_crawled,pages_seen,pages_total,max_pages,crawl_completed,run_lighthouse,render_javascript,render_attempts,site_platform,created_at,completed_at,pages_abandoned,link_graph_complete,discovery_truncated,ai_access,robots_status,llms_txt",
   );
+  const pageSize = 1000;
+  const readPages = (offset: number) => admin.from("site_audit_pages")
+    .select("id,fetch_class,response_time_ms,rendered", offset === 0 ? { count: "exact" } : {})
+    .eq("audit_id", auditId).eq("brand_key", brandKey)
+    .order("id").range(offset, offset + pageSize - 1);
   const [groupRes, pagesRes, lighthouseRes] = await Promise.all([
     admin.rpc("site_audit_issue_summary", { p_audit_id: auditId }),
-    admin.from("site_audit_pages").select("id,fetch_class,response_time_ms,rendered", { count: "exact" }).eq("audit_id", auditId).eq("brand_key", brandKey),
+    readPages(0),
     admin.from("site_audit_lighthouse").select("performance_score,accessibility_score,best_practices_score,seo_score,error_message").eq("audit_id", auditId).eq("brand_key", brandKey),
   ]);
   if (groupRes.error) throw groupRes.error;
   if (pagesRes.error) throw pagesRes.error;
   if (lighthouseRes.error) throw lighthouseRes.error;
   const pages = pagesRes.data ?? [];
+  // PostgREST caps each response. Never treat unseen failures as pages read.
+  if (pagesRes.count > pages.length) {
+    const remaining = Math.ceil((pagesRes.count - pages.length) / pageSize);
+    const batches = await Promise.all(Array.from({ length: remaining }, (_, i) => readPages(pages.length + i * pageSize)));
+    for (const batch of batches) {
+      if (batch.error) throw batch.error;
+      pages.push(...batch.data);
+    }
+    if (pages.length !== pagesRes.count) throw new AppError(503, "audit_unavailable", "Reload the audit to refresh its page counts.");
+  }
   const groups: any[] = (groupRes.data ?? []).map((row: any) => {
     const descriptor = AUDIT_ISSUE_TYPES[row.issue_type as keyof typeof AUDIT_ISSUE_TYPES];
     return {
@@ -61,17 +82,19 @@ export async function getAuditSummary(admin: any, brandKey: string, auditId: str
   const hasShells = (issueTypeCounts.get("javascript-rendering-suspected") ?? 0) > 0;
   const rateLimited = pages.filter((row: any) => row.fetch_class === "rate_limited").length;
   const errorPages = pages.filter((row: any) => row.fetch_class === "error").length;
-  const siteBlocked = audit.status === "completed" && Number(audit.pages_crawled ?? 0) <= 1 && !hasShells && rateLimited === 0;
+  const blocked = pages.filter((row: any) => row.fetch_class === "blocked").length;
+  const siteBlocked = allPagesBlocked(audit.status, pagesRes.count ?? pages.length, blocked);
   return {
     audit: {
       id: audit.id, startUrl: audit.start_url, status: audit.status, pagesCrawled: audit.pages_crawled,
       pagesSeen: audit.pages_seen ?? audit.pages_total, maxPages: audit.max_pages, crawlCompleted: Boolean(audit.crawl_completed),
-      lighthouse: audit.run_lighthouse, renderJavaScript: audit.render_javascript, sitePlatform: audit.site_platform,
+      lighthouse: audit.run_lighthouse, renderJavaScript: audit.render_javascript, renderAttempts: audit.render_attempts ?? 0, sitePlatform: audit.site_platform,
       createdAt: audit.created_at, completedAt: audit.completed_at,
     },
     stats: {
       averageResponseMs: okPages.length ? okPages.reduce((sum: number, row: any) => sum + row.response_time_ms, 0) / okPages.length : null,
-      pagesBlocked: pages.filter((row: any) => row.fetch_class === "blocked").length,
+      pagesBlocked: blocked,
+      pagesRendered: pages.filter((row: any) => row.rendered === true).length,
       pagesRateLimited: rateLimited,
       pagesAbandoned: Number(audit.pages_abandoned ?? 0),
       pagesUnread: errorPages,
@@ -90,7 +113,7 @@ export async function getAuditSummary(admin: any, brandKey: string, auditId: str
       siteBlocked,
       crawlStopped: (issueTypeCounts.get("crawl-rate-limited") ?? 0) > 0,
       hasShells,
-      unreadRendered: Boolean(audit.render_javascript) && errorPages > 0,
+      unreadRendered: Number(audit.render_attempts) > 0 && errorPages > 0,
       linkGraphComplete: Boolean(audit.link_graph_complete),
       discoveryTruncated: Boolean(audit.discovery_truncated),
     },

@@ -359,6 +359,41 @@ try {
   );
 
   await record(
+    "F09-B03A",
+    "Reviewing the single-engine alternative requests a new quote and pins the approval to that run.",
+    async () => {
+      const { context, page } = await openPortal(browser, origin, { viewport: { width: 1440, height: 1000 } });
+      try {
+        await setupPage(page);
+        await page.route("**/api/customer/price/estimate*", route => {
+          const input = route.request().postDataJSON().input;
+          return route.fulfill({ json: input.aioOnly
+            ? { ...validQuote, totalUsd: 0.30, aioOnly: true }
+            : { ...blockedQuote, canRunAioOnly: true, blocked: { code: "over_scan_limit", message: "Above limit" } }
+          });
+        });
+        let submitted;
+        await page.route("**/api/customer/scan", route => {
+          submitted = route.request().postDataJSON();
+          return route.fulfill({ status: 201, json: { job_id: "0c2a4b1e-8d1f-4f35-9b5e-2e0c6f1a7d90", status: "pending" } });
+        });
+        await page.goto(new URL("/portal", origin).href, { waitUntil: "networkidle" });
+        await page.locator('button:has-text("Run scan")').first().click();
+        const dialog = page.locator('[data-slot="dialog-content"]');
+        await dialog.getByText("Review Google AI Overview only").click();
+        await dialog.getByText("Run scan with Google AI Overview only").waitFor();
+        await dialog.locator('button:has-text("Run scan")').click();
+        await dialog.waitFor({ state: "hidden", timeout: 5000 });
+        assert.equal(submitted.aioOnly, true);
+        assert.equal(submitted.maxUsd, 0.3);
+        return "New quote approved for AIO only.";
+      } finally {
+        await context.close();
+      }
+    },
+  );
+
+  await record(
     "F09-B04",
     "Confirming sends maxUsd equal to displayed totalUsd and closes on success (AC-14).",
     async () => {

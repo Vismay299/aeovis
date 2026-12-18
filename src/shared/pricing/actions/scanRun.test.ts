@@ -34,6 +34,31 @@ function make30PromptsPanel() {
   ];
 }
 
+test("one-time AIO quote preserves 30 prompts and cannot enable an unavailable engine", async () => {
+  const ctx = fakeContext({ env: { SCAN_MAX_COST_PER_SCAN: "1" } });
+  const deps: ScanQuoteDeps = {
+    listPanels: async () => make30PromptsPanel(),
+    resolveEngines: () => ({ configured: ["aio", "chatgpt"], requested: ["aio", "chatgpt"] }),
+  };
+  const full = await estimateScanRun(ctx, { panelKey: "default" }, deps);
+  assert.equal(full.blocked?.code, "over_scan_limit");
+  assert.equal(full.canRunAioOnly, true);
+  const selection = scanRunInput.parse({ aioOnly: true });
+  const single = await estimateScanRun(ctx, selection, deps);
+  assert.equal(single.aioOnly, true);
+  assert.equal(single.blocked, null);
+  assert.equal(single.totalUsd, 0.3);
+  assert.deepEqual(single.units.map(u => u.count), [30, 1, 30]);
+  assert.equal(scanRunInput.safeParse({ aioOnly: true, scheduleInterval: "weekly" }).success, false);
+  const weekly = await estimateScanRun(ctx, { panelKey: "default", scheduleInterval: "weekly" }, deps);
+  assert.equal(weekly.canRunAioOnly, undefined);
+  ctx.env.SCAN_PROBE_RESERVATION_USD = "0.12";
+  assert.equal((await estimateScanRun(ctx, { panelKey: "default" }, deps)).canRunAioOnly, undefined);
+  assert.equal((await estimateScanRun(ctx, selection, deps)).blocked?.code, "over_scan_limit");
+  deps.resolveEngines = () => ({ configured: ["chatgpt"], requested: ["chatgpt"] });
+  assert.equal((await estimateScanRun(ctx, selection, deps)).blocked?.code, "no_engines");
+});
+
 test("reserve 0.2 × 30 prompts (incl. 2 diagnostics) × 4 configured engines = 24.0 exactly", async () => {
   const ctx = fakeContext({
     env: { SCAN_PROBE_RESERVATION_USD: "0.2" },

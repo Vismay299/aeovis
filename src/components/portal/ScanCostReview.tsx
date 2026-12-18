@@ -4,14 +4,26 @@ import * as React from "react";
 import { usePortal } from "./PortalShell";
 import { usePriceQuote } from "@/components/app/cost/usePriceQuote";
 import { CostReviewDialog } from "@/components/app/cost/CostReviewDialog";
+import { Button } from "@/components/ui/button";
 
 export function ScanCostReview() {
+  const { brandKey, scan } = usePortal();
+  if (!scan?.review?.open) return null;
+  return <OpenScanReview key={brandKey} />;
+}
+
+function OpenScanReview() {
+  const [aioOnly, setAioOnly] = React.useState(false);
+  return <ScanQuote key={String(aioOnly)} aioOnly={aioOnly} selectAio={() => setAioOnly(true)} />;
+}
+
+function ScanQuote({ aioOnly, selectAio }: { aioOnly: boolean; selectAio: () => void }) {
   const { brandKey, scan } = usePortal();
   const quote = usePriceQuote(
     {
       brandKey,
       action: "ai_visibility.scan.run",
-      input: { panelKey: "default" },
+      input: { panelKey: "default", ...(aioOnly ? { aioOnly: true } : {}) },
     },
     { enabled: Boolean(brandKey && scan?.review?.open) },
   );
@@ -21,14 +33,19 @@ export function ScanCostReview() {
   return (
     <CostReviewDialog
       open={Boolean(scan.review.open)}
-      title="Run scan"
+      title={aioOnly ? "Run scan with Google AI Overview only" : "Run scan"}
       confirmLabel="Run scan"
       pendingLabel="Starting…"
       quote={quote}
       pending={Boolean(scan.starting)}
       priceChanged={scan.review.priceChanged}
       error={scan.review.error}
-      onConfirm={scan.confirmStart}
+      blockedAction={!aioOnly && quote.data?.canRunAioOnly === true ? (
+        <Button type="button" variant="outline" size="sm" onClick={selectAio}>
+          Review Google AI Overview only
+        </Button>
+      ) : undefined}
+      onConfirm={(maxUsd) => scan.confirmStart(maxUsd, aioOnly)}
       onClose={scan.cancelReview}
     />
   );

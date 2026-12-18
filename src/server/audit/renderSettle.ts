@@ -65,7 +65,7 @@ export async function settleRenderHold(
   await settle(holdId, [
     {
       provider: "firecrawl",
-      endpoint: "/v1/scrape",
+      endpoint: "/v2/scrape",
       units: billed,
       actualUsd,
       costSource: "price_table",
