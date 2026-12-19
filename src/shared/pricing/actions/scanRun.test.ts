@@ -35,7 +35,8 @@ function make30PromptsPanel() {
 }
 
 test("one-time AIO quote preserves 30 prompts and cannot enable an unavailable engine", async () => {
-  const ctx = fakeContext({ env: { SCAN_MAX_COST_PER_SCAN: "1" } });
+  // 30 × 2 engines × $0.0036 = $0.216 is over the $0.20 cap; AIO alone ($0.108) fits.
+  const ctx = fakeContext({ env: { SCAN_MAX_COST_PER_SCAN: "0.2" } });
   const deps: ScanQuoteDeps = {
     listPanels: async () => make30PromptsPanel(),
     resolveEngines: () => ({ configured: ["aio", "chatgpt"], requested: ["aio", "chatgpt"] }),
@@ -47,7 +48,7 @@ test("one-time AIO quote preserves 30 prompts and cannot enable an unavailable e
   const single = await estimateScanRun(ctx, selection, deps);
   assert.equal(single.aioOnly, true);
   assert.equal(single.blocked, null);
-  assert.equal(single.totalUsd, 0.3);
+  assert.equal(single.totalUsd, 0.108);
   assert.deepEqual(single.units.map(u => u.count), [30, 1, 30]);
   assert.equal(scanRunInput.safeParse({ aioOnly: true, scheduleInterval: "weekly" }).success, false);
   const weekly = await estimateScanRun(ctx, { panelKey: "default", scheduleInterval: "weekly" }, deps);
@@ -116,7 +117,7 @@ test("one unconfigured engine is excluded from quote observations", async () => 
   assert.equal(res.totalUsd, 18.0);
 });
 
-test("with no override each engine reserves its own price: 10 prompts × chatgpt $0.12 + aio $0.01", async () => {
+test("with no override each engine reserves its own price: 10 prompts × chatgpt $0.0036 + perplexity $0.06", async () => {
   const ctx = fakeContext({ env: {} });
   const deps: ScanQuoteDeps = {
     listPanels: async () => [
@@ -129,23 +130,23 @@ test("with no override each engine reserves its own price: 10 prompts × chatgpt
       },
     ],
     resolveEngines: () => ({
-      configured: ["chatgpt", "aio"],
-      requested: ["chatgpt", "aio"],
+      configured: ["chatgpt", "perplexity"],
+      requested: ["chatgpt", "perplexity"],
     }),
   };
 
   const res = await estimateScanRun(ctx, { panelKey: "default" }, deps);
-  assert.equal(res.totalUsd, 1.3);
+  assert.equal(res.totalUsd, 0.636);
   assert.deepEqual(
     res.lines.map((l) => [l.unitUsd, l.quantity, l.totalUsd]),
     [
-      [0.12, 10, 1.2],
-      [0.01, 10, 0.1],
+      [0.0036, 10, 0.036],
+      [0.06, 10, 0.6],
     ],
   );
 });
 
-test("30 prompts × aio + chatgpt quotes $3.90, not the old flat $60", async () => {
+test("30 prompts × aio + chatgpt + gemini quotes $0.324 at DataForSEO's price, not the old $8.40", async () => {
   const ctx = fakeContext({ env: {} });
   const deps: ScanQuoteDeps = {
     listPanels: async () => [
@@ -155,13 +156,13 @@ test("30 prompts × aio + chatgpt quotes $3.90, not the old flat $60", async () 
         payload: { prompts: Array.from({ length: 30 }, (_, i) => ({ text: `Q${i}` })) },
       },
     ],
-    resolveEngines: () => ({ configured: ["aio", "chatgpt"], requested: ["aio", "chatgpt"] }),
+    resolveEngines: () => ({ configured: ["aio", "chatgpt", "gemini"], requested: ["aio", "chatgpt", "gemini"] }),
   };
   const res = await estimateScanRun(ctx, { panelKey: "default" }, deps);
-  assert.equal(res.totalUsd, 3.9);
-  assert.deepEqual(res.lines.map((line) => line.label), [
-    "Google AI Overview · 30 × $0.01 = $0.30",
-    "ChatGPT · 30 × $0.12 = $3.60",
+  // $0.0012 per queued DataForSEO answer, reserved for all 3 attempts.
+  assert.equal(res.totalUsd, 0.324);
+  assert.deepEqual(res.lines.map((line) => [line.label, line.quantity]), [
+    ["Answers reserved at $0.0036 each", 90],
   ]);
 });
 

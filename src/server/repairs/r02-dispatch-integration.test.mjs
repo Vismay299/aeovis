@@ -213,8 +213,8 @@ test("R01-12 runtime health reads durable canaries without dispatch", async () =
     canaries: async () => {
       reads++;
       return {
-        chatgpt: {
-          config_version: dispatchIdentity("chatgpt", env).config_version,
+        perplexity: {
+          config_version: dispatchIdentity("perplexity", env).config_version,
           observed_at: now,
           outcome: "valid",
         },
@@ -223,7 +223,7 @@ test("R01-12 runtime health reads durable canaries without dispatch", async () =
   };
   for (let i = 0; i < 100; i++) {
     const report = await readProviderReadiness({ store, env, now });
-    assert.equal(report.engines.chatgpt.readiness, "ready");
+    assert.equal(report.engines.perplexity.readiness, "ready");
     assert.equal(report.provider_requests, 0);
   }
   assert.equal(reads, 100);
@@ -231,7 +231,7 @@ test("R01-12 runtime health reads durable canaries without dispatch", async () =
 
 test("P0 canaries refuse missing budgets and shared duplicate claims before calling a provider", async () => {
   await assert.rejects(
-    dispatchCanaries({ store: {}, engines: ["chatgpt"] }),
+    dispatchCanaries({ store: {}, engines: ["perplexity"] }),
     /requires/,
   );
   let calls = 0;
@@ -240,7 +240,7 @@ test("P0 canaries refuse missing budgets and shared duplicate claims before call
     LLM_BASE_URL: "https://openrouter.ai/api/v1",
   };
   const result = await dispatchCanaries({
-    engines: ["chatgpt"],
+    engines: ["perplexity"],
     slot: "fixture-slot",
     maxRequests: 1,
     maxSpendUsd: 1,
@@ -252,7 +252,7 @@ test("P0 canaries refuse missing budgets and shared duplicate claims before call
     },
     registry: [
       {
-        name: "chatgpt",
+        name: "perplexity",
         probe: async () => {
           calls++;
         },
@@ -391,10 +391,10 @@ test("P0 a failed account circuit overrides an earlier valid readiness canary wi
     LLM_BASE_URL: "https://openrouter.ai/api/v1",
   };
   const now = new Date().toISOString();
-  const identity = dispatchIdentity("chatgpt", env);
+  const identity = dispatchIdentity("perplexity", env);
   const store = {
     canaries: async () => ({
-      chatgpt: {
+      perplexity: {
         config_version: identity.config_version,
         observed_at: now,
         outcome: "valid",
@@ -409,12 +409,11 @@ test("P0 a failed account circuit overrides an earlier valid readiness canary wi
     ],
   };
   const report = await readProviderReadiness({ store, env, now });
-  assert.equal(report.engines.chatgpt.readiness, "blocked");
-  assert.equal(report.engines.gemini.readiness, "blocked");
-  assert.equal(report.engines.chatgpt.current, false);
+  assert.equal(report.engines.perplexity.readiness, "blocked");
+  assert.equal(report.engines.perplexity.current, false);
   assert.equal(report.provider_requests, 0);
-  assert.ok(!report.summary.ready.includes("chatgpt"));
-  assert.equal(report.engines.chatgpt.operator_action, "repair_credentials");
+  assert.ok(!report.summary.ready.includes("perplexity"));
+  assert.equal(report.engines.perplexity.operator_action, "repair_credentials");
 });
 
 test("P0 Google canary retains the actual transport request ID on a validated no-AIO observation", async () => {
@@ -459,7 +458,14 @@ test("P0 Google canary retains the actual transport request ID on a validated no
 });
 
 test("P0 dispatch runs one lane per engine so a slow engine cannot starve the rest of a chunk", async () => {
-  const env = { LLM_API_KEY: fake, LLM_BASE_URL: "https://openrouter.ai/api/v1" };
+  // ChatGPT and Gemini are configured by DataForSEO now; the probes below are stubs,
+  // so the key only has to make both engines pass the configuration check.
+  const env = {
+    LLM_API_KEY: fake,
+    LLM_BASE_URL: "https://openrouter.ai/api/v1",
+    DATAFORSEO_API_KEY: fake,
+    FEATURE_DATAFORSEO_ENGINES: "on",
+  };
   await withEnv(env, async () => {
     const engines = ["chatgpt", "gemini"], rows = [], calls = { chatgpt: [], gemini: [] };
     let clock = 1_000_000;

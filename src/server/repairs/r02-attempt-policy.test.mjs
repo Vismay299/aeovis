@@ -137,7 +137,7 @@ test("R02-02 — classifier → retry policy → canary: a contradictory permane
   const env = { LLM_API_KEY: FAKE, LLM_BASE_URL: "https://openrouter.ai/api/v1" };
   const run = (probe, policy) =>
     runCanary({
-      engine: "chatgpt",
+      engine: "perplexity",
       env,
       probe,
       now: () => clock.at,
@@ -342,7 +342,7 @@ test("R02-21 — a possibly-billed failed request keeps the charge unknown, and 
 test("R02-21 — a canary that failed after dispatch reports an unknown charge, end to end", async () => {
   const clock = { at: NOW_MS };
   const result = await runCanary({
-    engine: "chatgpt",
+    engine: "perplexity",
     env: { LLM_API_KEY: FAKE, LLM_BASE_URL: "https://openrouter.ai/api/v1" },
     probe: async () => {
       throw Object.assign(new Error("socket hang up"), { name: "TypeError" });

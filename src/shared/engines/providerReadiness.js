@@ -39,7 +39,7 @@ import { createHash } from "node:crypto";
 import { VENDORS, credentialStatus } from "../../server/vendorRegistry.js";
 import { resolveNodeEnv } from "../../server/operatorPerimeter.js";
 import { getLlmBaseUrl, getLlmProvider } from "../llmConfig.js";
-import { DATAFORSEO_APPROVED_ENGINES, DEFAULT_ROUTE_ORDER, getOpenRouterEngineModel, isOpenRouterEngineConfigured } from "./openRouterProbe.js";
+import { DATAFORSEO_APPROVED_ENGINES, DEFAULT_ROUTE_ORDER, allowedAnswerRoutes, getOpenRouterEngineModel, isOpenRouterEngineConfigured } from "./openRouterProbe.js";
 import { OPENAI_PROVIDER, getOpenAiModel } from "./openai.js";
 import { PERPLEXITY_PROVIDER, getPerplexityModel } from "./perplexity.js";
 import { resolveSerpGeo } from "./serpGeo.js";
@@ -175,13 +175,27 @@ export function credentialNamesFor(engine) {
   );
 }
 
+/**
+ * The variables that would fix a missing credential for the route this engine
+ * would really take. routeSatisfied judges the effective route, so the fix it
+ * names must be for that route too: an engine that answers only from DataForSEO
+ * is fixed by DATAFORSEO_API_KEY, not by its old native or gateway keys.
+ */
+function missingCredentialNames(engine, env, opts = {}) {
+  const route = opts.route ?? effectiveEngineRoute(engine, env, opts);
+  return route === "dataforseo" ? ["DATAFORSEO_API_KEY"] : credentialNamesFor(engine);
+}
+
 export function effectiveEngineRoute(engine, env, opts = {}) {
   if (opts.route) return opts.route;
   const raw = env?.ANSWER_ENGINE_ROUTES ?? process.env.ANSWER_ENGINE_ROUTES;
   const match = raw?.split(";").map((s) => s.trim()).find((s) => s.startsWith(`${engine}=`));
   if (!match) return defaultEngineRoute(engine, env);
-  const routes = match.split("=")[1]?.split(">").map((s) => s.trim()).filter(Boolean);
-  return routes?.[0];
+  const routes = match.split("=")[1]?.split(">").map((s) => s.trim()).filter(Boolean) ?? [];
+  // Readiness must name the route a scan would really take, and routeOrder drops
+  // routes an engine may not answer from (ALLOWED_ANSWER_ROUTES).
+  const allowed = allowedAnswerRoutes(engine, routes);
+  return allowed.length ? allowed[0] : defaultEngineRoute(engine, env) ?? DEFAULT_ROUTE_ORDER[engine]?.[0];
 }
 
 /**
@@ -457,7 +471,7 @@ export function validateEngineConfig(engine, env = {}, opts = {}) {
     };
   }
   if (!routeSatisfied(engine, env)) {
-    const names = credentialNamesFor(engine);
+    const names = missingCredentialNames(engine, env, opts);
     return {
       ok: false,
       configured: false,
@@ -563,7 +577,7 @@ export function planEngineCanary(engine, env = {}, opts = {}) {
   }
 
   if (!routeSatisfied(engine, env)) {
-    const names = credentialNamesFor(engine);
+    const names = missingCredentialNames(engine, env, opts);
     return {
       ...empty,
       refusal: {

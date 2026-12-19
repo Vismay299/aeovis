@@ -29,10 +29,39 @@ const MODEL_ENV = Object.freeze({
 
 export const DEFAULT_ROUTE_ORDER = Object.freeze({
   aio: ["dataforseo"],
-  chatgpt: ["dataforseo", "openrouter"],
-  gemini: ["dataforseo", "openrouter"],
+  chatgpt: ["dataforseo"],
+  gemini: ["dataforseo"],
   perplexity: ["vendor_api", "openrouter"],
 });
+
+/**
+ * The routes each engine may collect a measured answer from. Measured answers for
+ * AI Overviews, ChatGPT and Gemini come only from DataForSEO (owner decision,
+ * 19 December 2026). An OpenRouter or direct-API answer is a different surface
+ * from the logged-out consumer app the scraper captures, so mixing them makes
+ * trends noisy, and each one costs 50-100x a queued scraper answer. Bright Data
+ * stays allowed for AI Overviews as the runbook's emergency override.
+ * Perplexity keeps its current routes until DataForSEO LLM Responses is checked
+ * for it. ANSWER_ENGINE_ROUTES can reorder routes within this list; a route
+ * outside it is ignored rather than refused, so an old override left in a
+ * deployment's environment cannot stop scans.
+ */
+export const ALLOWED_ANSWER_ROUTES = Object.freeze({
+  aio: Object.freeze(["dataforseo", "brightdata"]),
+  chatgpt: Object.freeze(["dataforseo"]),
+  gemini: Object.freeze(["dataforseo"]),
+  perplexity: Object.freeze(["dataforseo", "vendor_api", "openrouter"]),
+});
+
+/**
+ * `routes` with every route this engine may not answer from removed.
+ * @param {string} engine
+ * @param {readonly string[]} routes
+ */
+export function allowedAnswerRoutes(engine, routes) {
+  const allowed = ALLOWED_ANSWER_ROUTES[engine];
+  return allowed ? routes.filter((route) => allowed.includes(route)) : [...routes];
+}
 
 export const DATAFORSEO_APPROVED_ENGINES = Object.freeze(["aio", "chatgpt", "gemini"]);
 
@@ -70,7 +99,8 @@ export function parseAnswerEngineRoutes(raw) {
 export function routeOrder(engine, env = process.env) {
   const raw = env?.ANSWER_ENGINE_ROUTES ?? process.env.ANSWER_ENGINE_ROUTES;
   const parsed = parseAnswerEngineRoutes(raw);
-  return parsed[engine] ?? DEFAULT_ROUTE_ORDER[engine] ?? [];
+  const requested = parsed[engine] ? allowedAnswerRoutes(engine, parsed[engine]) : [];
+  return requested.length ? requested : [...(DEFAULT_ROUTE_ORDER[engine] ?? [])];
 }
 
 function routeVariablePresent(env, name) {
