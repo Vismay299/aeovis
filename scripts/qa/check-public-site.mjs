@@ -30,7 +30,7 @@ for (const page of getPublicUrlInventory()) assert.ok(sitemap.includes(`<loc>${p
 const aliasUrl = new URL("/demo?source=alias-check", origin);
 const { request } = await import(aliasUrl.protocol === "https:" ? "node:https" : "node:http");
 const alias = await new Promise((resolve, reject) => {
-  const req = request(aliasUrl, { headers: { host: "www.perceev.com" }, signal: AbortSignal.timeout(10_000) }, (response) => {
+  const req = request(aliasUrl, { headers: { host: "www.perceev.xyz" }, signal: AbortSignal.timeout(10_000) }, (response) => {
     response.resume();
     resolve({ status: response.statusCode, location: response.headers.location });
   });
@@ -38,5 +38,5 @@ const alias = await new Promise((resolve, reject) => {
   req.end();
 });
 assert.equal(alias.status, 308);
-assert.equal(alias.location, "https://perceev.com/demo?source=alias-check");
+assert.equal(alias.location, "https://perceev.xyz/demo?source=alias-check");
 console.log("Public-site HTTP checks passed: canonical HTML, bare/nested private headers, robots, sitemap and alias redirect.");

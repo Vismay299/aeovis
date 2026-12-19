@@ -7,19 +7,23 @@ const root = path.resolve(import.meta.dirname, "../..");
 
 test("first server paint is light and dark mode is confined to app paths", async () => {
   const themeModule = await import("../shared/theme/theme.ts");
+  const publicSite = await import("./publicSite.mjs");
   const nullComp = () => null;
   const stubModule = { default: nullComp, SurfaceSync: nullComp, AppToaster: nullComp, __esModule: true };
-  const { default: Layout } = await compileJsx(path.join(root, "src/app/layout.js"), {
+  const compiledLayout = await compileJsx(path.join(root, "src/app/layout.js"), {
     modules: new Map([
       ["@/components/app/theme/SurfaceSync", stubModule],
       ["@/components/app/AppToaster", stubModule],
       ["@/shared/theme/theme", themeModule],
       ["@/shared/theme/palette", await import("../shared/theme/palette.ts")],
+      ["@/server/publicSite.mjs", publicSite],
       ["@/components/app/motion/NavigationProgress", stubModule],
       ["@/components/app/theme/PaletteSwitcher", stubModule],
     ]),
     autoNull: ["./globals.css", "@/components/design-system/primitives.css", "@/components/portal/portal.css"],
   });
+  const { default: Layout } = compiledLayout;
+  assert.equal(compiledLayout.metadata.metadataBase.href, new URL(publicSite.PREFERRED_PRODUCTION_ORIGIN).href);
   const html = renderToHtml(Layout, { children: "Workspace" });
   assert.match(html, /<html[^>]*data-theme="light"/);
 

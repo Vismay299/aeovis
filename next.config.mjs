@@ -47,8 +47,8 @@ const nextConfig = {
     productionBrowserSourceMaps: process.env.POSTHOG_SOURCEMAPS === "true",
     async redirects() {
         return [
-            { source: "/:path*", has: [{ type: "host", value: "www.perceev.com" }],
-                destination: "https://perceev.com/:path*", permanent: true },
+            { source: "/:path*", has: [{ type: "host", value: "www.perceev.xyz" }],
+                destination: "https://perceev.xyz/:path*", permanent: true },
             // The redesign was previewed at /landing-2 before it became the home page.
             { source: "/landing-2", destination: "/", permanent: false },
         ];
