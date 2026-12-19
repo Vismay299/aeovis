@@ -422,9 +422,11 @@ try {
       },
       chunkStartMs: Date.now(),
       budgetMs: 150_000,
+      // ChatGPT answers come only from DataForSEO now, so the fixture needs
+      // that route enabled; the injected probe stands in for the provider.
       env: {
-        LLM_API_KEY: "EXAMPLE-NOT-A-REAL-CREDENTIAL",
-        LLM_BASE_URL: "https://openrouter.ai/api/v1",
+        FEATURE_DATAFORSEO_ENGINES: "on",
+        DATAFORSEO_API_KEY: "EXAMPLE-NOT-A-REAL-CREDENTIAL",
       },
     };
     let updates = 0;
