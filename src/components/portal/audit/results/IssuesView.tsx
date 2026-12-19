@@ -24,6 +24,7 @@ import { useAuditIssues } from "../hooks/useAuditIssues";
 import { QueryError } from "@/components/app/QueryState";
 import { IssueDetails } from "./IssueDetails";
 import { pathOf } from "../shared";
+import { pageCount, pagesRead } from "../coverage";
 
 type IssueFilter = "all" | "ai" | "technical";
 
@@ -44,7 +45,7 @@ export function IssuesView({
   const [filter, setFilter] = useState<IssueFilter>("all");
   const [expanded, setExpanded] = useState<string | null>(null);
   const issues = useAuditIssues(auditId, expanded ?? "", 0, expanded != null);
-  const crawled = summary.audit.pagesCrawled;
+  const read = pagesRead(summary.audit.pagesCrawled, summary.stats);
 
   const groups = summary.issueGroups
     .filter((group) => {
@@ -66,8 +67,10 @@ export function IssuesView({
     return (
       <EmptyState
         variant="plain"
-        title="No issues found."
-        description={`We checked ${crawled} pages and found nothing to fix.`}
+        title={read ? "No issues found." : "No page checks available"}
+        description={read
+          ? `We found no issues on the ${pageCount(read)} we could read.`
+          : "We need page content to check for issues."}
       />
     );
   }
@@ -145,7 +148,7 @@ export function IssuesView({
                         <span className="block text-xs text-muted-foreground">
                           {group.scope === "site"
                             ? "Site-wide"
-                            : `${group.pages} of ${crawled} pages`}
+                            : `${group.pages} of ${summary.audit.pagesCrawled} pages`}
                         </span>
                       </span>
                       <ChevronDown

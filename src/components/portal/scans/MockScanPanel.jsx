@@ -8,6 +8,7 @@ import { engineLabel } from "./reportData";
 /** Same isolated scan/report workflow in the public demo and customer workspace. */
 export default function MockScanPanel({ brandKey, brandName = "Italica", onUnauthorized }) {
   const [result, setResult] = useState(null);
+  const engines = Object.entries(result?.scan?.engines ?? {});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const request = useRef(null);
@@ -38,16 +39,17 @@ export default function MockScanPanel({ brandKey, brandName = "Italica", onUnaut
     >
       <div className="space-y-4">
         <Banner title="Simulation only">
-          30 example questions across Google AI Overviews, ChatGPT, Gemini and Perplexity. Answers and citations are invented fixtures, not a measurement of {brandName}. No provider calls, credits or saved scan history.
+          {engines.length > 0 ? `This preview simulates ${new Intl.ListFormat("en").format(engines.map(([key]) => engineLabel(key)))}. ` : null}
+          Example questions, answers and citations are fictional. They do not measure {brandName}. No provider calls, credits or saved scan history.
         </Banner>
         {error ? <Banner tone="error">{error}</Banner> : null}
         {result ? (
           <section aria-label="Mock scan results" className="space-y-4 pt-2">
             <Banner tone="success" title="Mock scan complete">
-              {result.prompt_count} example questions · {result.answer_count} simulated answers · 4 engines
+              {result.prompt_count} example questions · {result.answer_count} simulated answers · {engines.length} {new Intl.PluralRules("en").select(engines.length) === "one" ? "engine" : "engines"}
             </Banner>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {Object.entries(result.scan.engines || {}).map(([key, engine]) => (
+              {engines.map(([key, engine]) => (
                 <Stat
                   key={key}
                   label={engineLabel(key)}

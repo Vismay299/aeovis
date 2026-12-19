@@ -36,7 +36,10 @@ test("renderedPage: Firecrawl rawHtml replaces the body for an ok page", async (
     usage: u,
     fetchImpl: (async (input: any, init: any) => {
       calls += 1;
+      assert.equal(String(input), "https://api.firecrawl.dev/v2/scrape");
       const body = JSON.parse(String(init?.body ?? "{}"));
+      assert.equal(body.maxAge, 0);
+      assert.equal(body.proxy, "basic");
       assert.deepEqual(body.formats, ["rawHtml"]);
       assert.equal(body.onlyMainContent, false);
       assert.equal(body.waitFor, 1000);

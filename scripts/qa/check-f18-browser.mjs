@@ -20,8 +20,10 @@
  *   B11 lighthouse detail renders scores and filters by category
  *   B12 render switch shows the estimate; disabled copy when not configured
  *   B13 two same-host audits compare in chronological order with coverage and URL details
+ *   B14 a fetch failure is not a verified block or a successful render
+ *   B15 an access denial uses evidence-specific guidance
  *
- * Output: "F18 browser: 13/13 passed" on pass.
+ * Output: "F18 browser: 15/15 passed" on pass.
  */
 
 import assert from "node:assert/strict";
@@ -61,7 +63,7 @@ assert.ok(
 const port = parseInt(origin.port || "3328", 10);
 const base = origin.href.replace(/\/$/, "");
 
-let requested = ["B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08", "B09", "B10", "B11", "B12", "B13"];
+let requested = ["B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08", "B09", "B10", "B11", "B12", "B13", "B14", "B15"];
 for (let i = 0; i < process.argv.length; i++) {
   if (process.argv[i].startsWith("--only=")) {
     requested = process.argv[i].split("=")[1].split(",").map((s) => s.trim());
@@ -640,6 +642,37 @@ scenario("B10", async (page) => {
   assert.ok(await noHorizontalScroll(), "pages has no horizontal scroll");
 });
 
+scenario("B14", async (page) => {
+  const requests = [];
+  page.on("request", (request) => requests.push(new URL(request.url())));
+  await gotoLaunch(page);
+  await page.getByText("No pages read", { exact: true }).waitFor();
+  await page.getByText("0 of 1 read", { exact: true }).waitFor();
+  await gotoDetail(page, COMPLETED_ID);
+  await page.getByText("We couldn't read 1 page.", { exact: true }).waitFor();
+  await page.getByText("No pages read", { exact: true }).waitFor();
+  await page.getByText(/JavaScript rendering did not run/).waitFor();
+  const text = await page.locator("main").innerText();
+  assert.doesNotMatch(text, /bot protection|JavaScript rendered|No issues found|\bDone\b/i);
+  assert.equal(requests.some((url) => url.pathname.endsWith("/performance")), false);
+  await Promise.all([
+    page.waitForRequest((req) => {
+      const url = new URL(req.url());
+      return url.pathname.endsWith("/pages") && url.searchParams.get("fetchClass") === "error";
+    }),
+    page.getByRole("link", { name: "View failed requests" }).click(),
+  ]);
+});
+
+scenario("B15", async (page) => {
+  await gotoDetail(page, COMPLETED_ID);
+  await page.getByText("Access blocked", { exact: true }).waitFor();
+  await page.getByText("The site denied access to 1 page.", { exact: true }).waitFor();
+  const text = await page.locator("main").innerText();
+  assert.match(text, /access logs/);
+  assert.doesNotMatch(text, /couldn't read 1 page|skip.*bot protection|\bDone\b/i);
+});
+
 const passed = [];
 const failed = [];
 
@@ -652,6 +685,19 @@ for (const { id, run } of scenarios) {
   });
 
   const auditOptions = {};
+  if (id === "B14" || id === "B15") {
+    const blocked = id === "B15";
+    const counts = { pagesUnread: blocked ? 0 : 1, pagesBlocked: blocked ? 1 : 0, pagesRateLimited: 0 };
+    const status = { ...fixture("audit-status-completed.json"), status: blocked ? "partial" : "completed", pagesCrawled: 1, pagesTotal: 1, renderJavaScript: !blocked };
+    const list = fixture("audit-list.json");
+    list.audits = [{ ...list.audits[1], ...status, ...counts }];
+    const summary = fixture("audit-summary-completed.json");
+    summary.audit = { ...summary.audit, ...status, pagesSeen: 1, renderAttempts: 0 };
+    summary.stats = { ...summary.stats, ...counts, pagesRendered: 0, averageResponseMs: null };
+    summary.flags.siteBlocked = blocked;
+    summary.issueGroups = [];
+    Object.assign(auditOptions, { status, list, summary });
+  }
   if (id === "B04") {
     let cancelled = false;
     let cancelRequested = false;

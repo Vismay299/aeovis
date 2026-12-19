@@ -498,8 +498,15 @@ export async function finalizeAudit(
 ): Promise<{ status: "completed" | "partial" | "cancelled" }> {
   const currentAudit = (await store.getAudit(audit.id)) ?? audit;
   const isCancelled = crawlOutcome.cancelled || !!currentAudit.cancel_requested_at;
+  const [blockedCount, rateLimitedCount, errorCount] = await Promise.all([
+    store.countPagesByFetchClass(audit.id, "blocked"),
+    store.countPagesByFetchClass(audit.id, "rate_limited"),
+    store.countPagesByFetchClass(audit.id, "error"),
+  ]);
+  const allUnread = currentAudit.pages_crawled > 0 &&
+    blockedCount + rateLimitedCount + errorCount === currentAudit.pages_crawled;
   const isPartial =
-    !isCancelled && (crawlOutcome.rateLimited || (currentAudit.pages_abandoned ?? 0) > 0);
+    !isCancelled && (allUnread || crawlOutcome.rateLimited || (currentAudit.pages_abandoned ?? 0) > 0);
 
   const status = isCancelled ? "cancelled" : isPartial ? "partial" : "completed";
   const completedAt = new Date().toISOString();
@@ -512,9 +519,6 @@ export async function finalizeAudit(
     crawl_completed: crawlOutcome.crawlCompleted,
     completed_at: completedAt,
   });
-
-  const blockedCount = await store.countPagesByFetchClass(audit.id, "blocked");
-  const rateLimitedCount = await store.countPagesByFetchClass(audit.id, "rate_limited");
 
   await captureAuditEvent("site_audit:complete", {
     status,

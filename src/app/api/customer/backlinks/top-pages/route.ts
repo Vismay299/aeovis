@@ -6,6 +6,7 @@ import {
   type RequireWorkspaceDeps,
 } from "../../../../../server/workspace/requireWorkspace.ts";
 import { requireApprovedPrice } from "../../../../../shared/pricing/pricedActions.ts";
+import "../../../../../shared/pricing/actions/backlinks.ts";
 import {
   backlinksBrandQuery,
   topPagesRequestBody,

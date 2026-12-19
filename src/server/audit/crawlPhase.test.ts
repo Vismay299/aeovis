@@ -223,6 +223,25 @@ test("crawlPhase: checkpoint failure stops chunk and throws db_error", async () 
   );
 });
 
+test("crawlPhase: a network failure on the only page finalizes as partial", async () => {
+  const store = createMemoryAuditStore();
+  const auditId = "00000000-0000-4000-8000-000000000044";
+  const audit = makeAudit(auditId);
+  store.seedAudit(audit);
+  await store.seedStart(auditId, audit.start_url);
+  await runCrawlChunk({
+    auditId, chunkNo: 1, jobId: "job-1", store,
+    deps: {
+      initialIntervalMs: 0,
+      safeFetch: async () => { throw new Error("No HTTP response"); },
+      lookup: async () => ["93.184.216.34"],
+    },
+  });
+  assert.equal(await store.countPagesByFetchClass(auditId, "error"), 1);
+  const final = await finalizeAudit(audit, { rateLimited: false, crawlCompleted: true, cancelled: false }, store, "job-1");
+  assert.equal(final.status, "partial");
+});
+
 test("crawlPhase: repeated 429s trigger rateLimited stop", async () => {
   const store = createMemoryAuditStore();
   const auditId = "00000000-0000-4000-8000-000000000005";

@@ -211,7 +211,15 @@ export function useBacklinksPageData({
     overviewQuery.data?.status === "not_cached";
 
   const overviewData: BacklinksOverview | null =
-    overviewQuery.data?.status === "ok" ? overviewQuery.data : null;
+    overviewQuery.isSuccess && overviewQuery.data.status === "ok" ? overviewQuery.data : null;
+
+  // The page is billed separately and can't be displayed if the overview
+  // fails. Wait for success, even when a refetch still has stale data.
+  const tabReady =
+    targetReady &&
+    overviewQuery.fetchStatus === "idle" &&
+    overviewData !== null &&
+    liveReady(pageMaxUsd);
 
   const rowsSort = toSort<BacklinksRowsSortField>(
     sort,
@@ -244,13 +252,7 @@ export function useBacklinksPageData({
 
   const rowsQuery = useQuery({
     queryKey: keys.backlinksTab(brandKey, "backlinks", rowsInputKey),
-    enabled:
-      targetReady &&
-      tab === "backlinks" &&
-      !rowsFilterError &&
-      !isNotCached &&
-      (isLive || overviewData != null) &&
-      liveReady(pageMaxUsd),
+    enabled: tabReady && tab === "backlinks" && !rowsFilterError,
     ...paidQueryOptions(isLive),
     staleTime: BACKLINKS_QUERY_STALE_TIME_MS,
     placeholderData: rowsFilterError ? undefined : keepSameTarget,
@@ -298,13 +300,7 @@ export function useBacklinksPageData({
 
   const referringDomainsQuery = useQuery({
     queryKey: keys.backlinksTab(brandKey, "domains", domainsInputKey),
-    enabled:
-      targetReady &&
-      tab === "domains" &&
-      scope !== "subfolder" &&
-      !isNotCached &&
-      (isLive || overviewData != null) &&
-      liveReady(pageMaxUsd),
+    enabled: tabReady && tab === "domains" && scope !== "subfolder",
     ...paidQueryOptions(isLive),
     staleTime: BACKLINKS_QUERY_STALE_TIME_MS,
     placeholderData: keepSameTarget,
@@ -353,12 +349,7 @@ export function useBacklinksPageData({
 
   const topPagesQuery = useQuery({
     queryKey: keys.backlinksTab(brandKey, "pages", pagesInputKey),
-    enabled:
-      targetReady &&
-      tab === "pages" &&
-      !isNotCached &&
-      (isLive || overviewData != null) &&
-      liveReady(pageMaxUsd),
+    enabled: tabReady && tab === "pages",
     ...paidQueryOptions(isLive),
     staleTime: BACKLINKS_QUERY_STALE_TIME_MS,
     placeholderData: keepSameTarget,

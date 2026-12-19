@@ -7,8 +7,9 @@ import { definePricedAction, type PricingContext, type PricedActionEstimateResul
 import { formatUsd } from "../../pricing.ts";
 import { toMicros, fromMicros } from "../../spend/money.ts";
 import { scheduledChecksPerMonth, type AiScheduleInterval } from "../../ai-visibility-pricing.ts";
-import { dispatchBudget } from "../../../server/workers/durableProbing.js";
+import { dispatchBudget, engineReserveUsd } from "../../../server/workers/durableProbing.js";
 import { resolveEnabledEngines } from "../../scoring/enginePipeline.js";
+import { ENGINE_LABELS, formatEngineList } from "../../engines/deployedEngines.js";
 import { repairWorkflowStore } from "../../../server/db/repairWorkflow.js";
 import { getScanSchedule } from "../../../server/db/analytics.js";
 import { probeDaySpendToday } from "../probeDaySpend.ts";
@@ -18,8 +19,9 @@ export const scanRunInput = z.strictObject({
   // The scan worker only ever runs the "default" panel (scanWorker.js), so pricing any other
   // panel would quote a scan that never runs.
   panelKey: z.literal("default").default("default"),
+  aioOnly: z.literal(true).optional(),
   scheduleInterval: z.enum(["daily", "weekly", "monthly"]).optional(),
-});
+}).refine(input => !(input.aioOnly && input.scheduleInterval), "Engine selection is for one-time scans only.");
 
 export type ScanQuoteDeps = {
   listPanels?: (brandKey: string, kind: string) => Promise<any[]>;
@@ -101,9 +103,10 @@ export async function estimateScanRun(
   }
 
   // 2. Engines
-  const { configured } = deps?.resolveEngines
+  const { configured: available } = deps?.resolveEngines
     ? deps.resolveEngines(schedule, ctx.env)
     : resolveScanEngineNames(schedule, ctx.env);
+  const configured = input.aioOnly ? available.filter(name => name === "aio") : available;
 
   if (configured.length === 0 && !blocked) {
     blocked = {
@@ -112,21 +115,33 @@ export async function estimateScanRun(
     };
   }
 
-  // 3. Reservation
+  // 3. Reservation: one line per distinct per-answer reserve. Each engine reserves its own
+  // amount; an operator override (SCAN_PROBE_RESERVATION_USD) makes every engine the same.
   const b = dispatchBudget(ctx.env as any);
-  const reserveUsd = b.reserve ?? 1;
   const observations = prompts * configured.length;
-  const totalMicros = observations * toMicros(reserveUsd);
+  const enginesAt = new Map<number, string[]>();
+  for (const engine of configured) {
+    const unit = engineReserveUsd(engine, ctx.env as any);
+    const name = ENGINE_LABELS[engine as keyof typeof ENGINE_LABELS] ?? engine;
+    enginesAt.set(unit, [...(enginesAt.get(unit) ?? []), name]);
+  }
+  if (enginesAt.size === 0) enginesAt.set(b.reserve ?? 1, []);
+  let totalMicros = 0;
+  const lines = [...enginesAt.entries()].map(([unit, names]) => {
+    const quantity = prompts * names.length;
+    const lineMicros = quantity * toMicros(unit);
+    totalMicros += lineMicros;
+    const subtotal = fromMicros(lineMicros);
+    return {
+      label: enginesAt.size === 1
+        ? `Answers reserved at ${formatUsd(unit)} each`
+        : `${formatEngineList(names)} · ${quantity} × ${formatUsd(unit)} = ${formatUsd(subtotal)}`,
+      quantity,
+      unitUsd: unit,
+      totalUsd: subtotal,
+    };
+  });
   const totalUsd = fromMicros(totalMicros);
-
-  const lines = [
-    {
-      label: `Answers reserved at ${formatUsd(reserveUsd)} each`,
-      quantity: observations,
-      unitUsd: reserveUsd,
-      totalUsd,
-    },
-  ];
 
   const units = [
     { key: "questions", label: "questions", count: prompts },
@@ -248,7 +263,13 @@ export async function estimateScanRun(
     };
   }
 
+  const canRunAioOnly = !input.scheduleInterval && !input.aioOnly &&
+    blocked?.code === "over_scan_limit" && available.length > 1 && available.includes("aio") &&
+    prompts * toMicros(engineReserveUsd("aio", ctx.env as any)) <=
+      toMicros(Math.min(b.scanCap ?? MAX_ESTIMATE_USD, MAX_ESTIMATE_USD));
   return {
+    ...(canRunAioOnly ? { canRunAioOnly: true } : {}),
+    ...(input.aioOnly ? { aioOnly: true } : {}),
     totalUsd,
     expectedUsd,
     units,

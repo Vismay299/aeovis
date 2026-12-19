@@ -108,7 +108,7 @@ type Transport = {
   close: () => void;
 };
 
-// Connection pinning closes the TOCTOU gap documented in ssrfGuard.js: every
+// In Node, pinning closes the TOCTOU gap documented in ssrfGuard.js: every
 // hop builds an undici Agent whose connector rewrites the connection hostname
 // to the address assertPublicUrl vetted, instead of re-resolving the name. A
 // resolver that later answers a private address cannot redirect the
@@ -116,13 +116,24 @@ type Transport = {
 // handshake with the original SNI servername. The injected fetchImpl test
 // seam deliberately bypasses the pin: no test double resolves DNS, so there
 // is nothing to pin, and production never passes fetchImpl.
-function pinTransport(
+function transportForHop(
   vetted: { hostname: string; addresses: string[]; url: URL },
   fetchImpl?: typeof fetch
 ): Transport {
   if (fetchImpl) {
     return {
       fetch: (url, init) => fetchImpl(url, init as RequestInit),
+      close: () => undefined,
+    };
+  }
+  // Workers cannot dial arbitrary origins with node:net + node:tls (notably
+  // Cloudflare IPs). Our Worker has global_fetch_strictly_public enabled.
+  // Use its public-only HTTP egress after vetting *all* DNS answers. Redirects
+  // stay manual so every destination goes through the same checks. Never fall
+  // back to an unpinned fetch on Node, even when a connection fails.
+  if (globalThis.navigator?.userAgent === "Cloudflare-Workers" && "WebSocketPair" in globalThis) {
+    return {
+      fetch: (url, init) => globalThis.fetch(url, init as RequestInit),
       close: () => undefined,
     };
   }
@@ -349,7 +360,7 @@ export async function safeFetch(
       toAppError(err);
     }
 
-    const transport = pinTransport(vetted!, deps.fetchImpl);
+    const transport = transportForHop(vetted!, deps.fetchImpl);
     try {
       const response = await transport.fetch(vetted!.url.toString(), {
         ...fetchInit,

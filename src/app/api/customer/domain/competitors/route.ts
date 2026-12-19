@@ -1,6 +1,7 @@
 import { AppError } from "../../../../../shared/http/appError.ts";
 import { toErrorResponse } from "../../../../../shared/http/errors.ts";
 import { isFeatureEnabled } from "../../../../../server/features/flags.ts";
+import "../../../../../shared/pricing/actions/domain.ts";
 import {
   requireWorkspace,
   type RequireWorkspaceDeps,

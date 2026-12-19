@@ -147,6 +147,36 @@ test("an unknown query field answers 400 invalid_request", async () => {
   assert.equal(body.code, "invalid_request");
 });
 
+test("a cold sidebar batches paid controls, enforces allowlists and retries failed reads", async () => {
+  const reads = [];
+  const admin = {
+    from(table) {
+      assert.equal(table, "paid_feature_controls");
+      return {
+        select() { return this; },
+        async in(column, keys) {
+          reads.push([column, keys]);
+          if (reads.length === 1) return { error: { message: "unavailable" } };
+          return { data: [
+            { feature: "domain.research", enabled: true, mode: "allowlist", brand_allowlist: [BRAND_A] },
+            { feature: "backlinks.research", enabled: true, mode: "allowlist", brand_allowlist: [BRAND_B] },
+          ] };
+        },
+      };
+    },
+  };
+  const options = deps({
+    getSupabaseAdmin: () => admin,
+    env: { FEATURE_DOMAIN_RESEARCH: "on", FEATURE_BACKLINKS: "on" },
+    clientFeatureDeps: { names: ["domain_research", "backlinks"] },
+  });
+  const load = async () => (await (await ROUTE.GET(request(`brand_key=${BRAND_A}`), undefined, options)).json()).features;
+  assert.deepEqual(await load(), { domain_research: false, backlinks: false });
+  assert.deepEqual(await load(), { domain_research: true, backlinks: false });
+  assert.deepEqual(await load(), { domain_research: true, backlinks: false });
+  assert.deepEqual(reads, Array(2).fill(["feature", ["domain.research", "backlinks.research"]]));
+});
+
 test("a missing brand_key answers 400 invalid_request", async () => {
   const response = await ROUTE.GET(request(`x=1`), undefined, deps());
 

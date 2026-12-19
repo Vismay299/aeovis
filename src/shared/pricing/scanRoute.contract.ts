@@ -3,6 +3,7 @@ import { defineRouteContract } from "../http/routeContract.ts";
 import type { RouteContract } from "../http/routeContract.ts";
 
 export const scanRouteBody = z.looseObject({
+  aioOnly: z.literal(true).optional(),
   brand_key: z.string().min(1).max(200).optional(),
   panel_key: z.string().min(1).max(80).optional(),
   industry: z.string().max(200).optional(),
@@ -19,6 +20,7 @@ export const scanRouteResponse = z.looseObject({
 });
 
 export const scanRouteContractBody = z.strictObject({
+  aioOnly: z.literal(true).optional(),
   brand_key: z.string().min(1).max(200).optional(),
   panel_key: z.string().min(1).max(80).optional(),
   industry: z.string().max(200).optional(),

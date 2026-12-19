@@ -197,7 +197,7 @@ export async function scrapeSite(url, deps = {}) {
     degrade(SCRAPE_REASON.FIRECRAWL_NOT_CONFIGURED, "FIRECRAWL_API_KEY is not set");
   } else {
     try {
-      const response = await doFetch("https://api.firecrawl.dev/v1/scrape", {
+      const response = await doFetch("https://api.firecrawl.dev/v2/scrape", {
         method: "POST",
         headers: {
           "Authorization": `Bearer ${apiKey}`,
@@ -207,6 +207,8 @@ export async function scrapeSite(url, deps = {}) {
           url: normalizedUrl,
           formats: ["markdown"],
           onlyMainContent: true,
+          maxAge: 0,
+          proxy: "basic",
         }),
         signal: AbortSignal.timeout(20000),
       });

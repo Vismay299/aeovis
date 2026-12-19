@@ -60,7 +60,7 @@ export async function POST(request, _ctx, deps) {
       approval = await approveFn(
         "ai_visibility.scan.run",
         ctx,
-        { panelKey: body.panel_key ?? "default" },
+        { panelKey: body.panel_key ?? "default", ...(body.aioOnly ? { aioOnly: true } : {}) },
         body.maxUsd,
       );
     } catch (err) {

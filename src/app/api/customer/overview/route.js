@@ -113,7 +113,7 @@ export async function GET(request) {
     const client = context.client;
     const today = isoDay(Date.now());
     const historyFrom = isoDay(Date.parse(`${today}T00:00:00Z`) - HISTORY_DAYS * DAY_MS);
-    const [scansResult, jobsResult, metricsResult, contentResult, historyResult] = await Promise.all([
+    const [scansResult, jobsResult, metricsResult, contentResult, historyResult, promptExplorer] = await Promise.all([
       client.from("scans")
         .select("id, brand, url, scanned_at, created_at, visibility_pct, prompts_tracked, prompts_mentioned, platform")
         .eq("brand_key", brand.brandKey)
@@ -135,6 +135,7 @@ export async function GET(request) {
         .order("updated_at", { ascending: false })
         .limit(100),
       readMetricHistory(client, brand.brandKey, historyFrom),
+      isFeatureEnabled("prompt_explorer", brand.brandKey),
     ]);
 
     const failed = [scansResult, jobsResult, metricsResult, contentResult, historyResult].find((result) => result.error);
@@ -155,7 +156,7 @@ export async function GET(request) {
       dailyMentions,
       engines,
       features: {
-        prompt_explorer: await isFeatureEnabled("prompt_explorer", brand.brandKey),
+        prompt_explorer: promptExplorer,
       },
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

@@ -9,28 +9,28 @@
 // incomplete link graph.
 
 import { ShieldAlert } from "lucide-react";
+import Link from "next/link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import type { AuditSummary } from "./hooks/useAuditSummary";
-import { BotProtectionAdvice } from "./shared";
+import { AUDIT_ISSUE_TYPES } from "@/shared/audit-issues";
+import { pageCount } from "./coverage";
 import { ShopifyCrawlWarning } from "./crawlerAccess/ShopifyCrawlWarning";
 
 export function AuditBanners({
   summary,
-  canRender,
   brandKey,
   host,
   isOwner,
   crawlerAccessEnabled,
 }: {
   summary: AuditSummary;
-  canRender: boolean;
   brandKey: string;
   host: string;
   isOwner: boolean;
   crawlerAccessEnabled: boolean;
 }) {
   const { audit, stats, issueGroups, flags } = summary;
-  const rendered = Boolean(audit.renderJavaScript);
+  const rendered = Boolean(stats.pagesRendered);
   const hasRobotsBlock = issueGroups.some(
     (group) => group.issueType === "crawl-blocked-by-robots",
   );
@@ -51,12 +51,12 @@ export function AuditBanners({
     body: React.ReactNode;
   }> = [];
 
-  if (!shopifyWarning && flags.siteBlocked) {
+  if (!shopifyWarning && stats.pagesBlocked > 0) {
     banners.push({
-      key: "site-blocked",
-      variant: "destructive",
-      title: "This site's bot protection blocked our crawler.",
-      body: <BotProtectionAdvice rendered={rendered} canRender={canRender} />,
+      key: "access-blocked",
+      variant: flags.siteBlocked ? "destructive" : "warning",
+      title: `The site denied access to ${pageCount(stats.pagesBlocked)}.`,
+      body: AUDIT_ISSUE_TYPES["blocked-page"].howToFix,
     });
   }
 
@@ -71,22 +71,13 @@ export function AuditBanners({
     });
   }
 
-  if (!shopifyWarning && stats.pagesBlocked > 0 && !flags.siteBlocked) {
-    banners.push({
-      key: "pages-blocked",
-      variant: "warning",
-      title: `Bot protection blocked our crawler on ${stats.pagesBlocked} page(s).`,
-      body: <BotProtectionAdvice rendered={rendered} canRender={canRender} />,
-    });
-  }
-
   if (!shopifyWarning && flags.crawlStopped) {
     banners.push({
       key: "crawl-stopped",
       variant: "warning",
       title: "The crawl stopped early because of the site's rate limit.",
       body:
-        "The requested cooldown was longer than the audit allows, so some URLs were left unvisited. This report is incomplete. Run the audit again after the limit resets, or ask the site owner to allow the PerceevAudit crawler.",
+        "The requested cooldown was longer than the audit allows, so some URLs were left unvisited. Run the audit again after the limit resets.",
     });
   }
 
@@ -94,9 +85,8 @@ export function AuditBanners({
     banners.push({
       key: "rate-limited",
       variant: "warning",
-      title: `The site rate limited us on ${stats.pagesRateLimited} page(s).`,
-      body:
-        "Pages that returned 429 Too Many Requests could not be audited. Run the audit again after the limit resets, or ask the site owner to allow the PerceevAudit crawler.",
+      title: `The site rate limited requests for ${pageCount(stats.pagesRateLimited)}.`,
+      body: AUDIT_ISSUE_TYPES["rate-limited-page"].howToFix,
     });
   }
 
@@ -104,7 +94,7 @@ export function AuditBanners({
     banners.push({
       key: "abandoned",
       variant: "warning",
-      title: `${stats.pagesAbandoned} page(s) weren't crawled because a crawl step failed.`,
+      title: `We skipped ${pageCount(stats.pagesAbandoned)} because a crawl step failed.`,
       body:
         "We never repeat a paid page load, so these pages were skipped. Run a new audit to include them.",
     });
@@ -126,18 +116,24 @@ export function AuditBanners({
       variant: "warning",
       title: "Some pages may need JavaScript to show their content.",
       body: rendered
-        ? "They were still loading after rendering, so we couldn't check them."
-        : "Turn on Render JavaScript and run the audit again to check them.",
+        ? "We found limited content even with JavaScript rendering enabled."
+        : "Check whether the initial HTML includes your main content and links.",
     });
   }
 
-  if (rendered && stats.pagesUnread > 0) {
+  if (stats.pagesUnread > 0) {
     banners.push({
       key: "unread",
-      variant: "warning",
-      title: `We couldn't read ${stats.pagesUnread} page(s).`,
-      body:
-        "To see them, open Pages and filter Crawl result by Failed.",
+      variant: stats.pagesUnread === audit.pagesCrawled ? "destructive" : "warning",
+      title: `We couldn't read ${pageCount(stats.pagesUnread)}.`,
+      body: (
+        <span>
+          Check that the URL opens in a browser and try again. If this keeps happening, contact Perceev support.{" "}
+          <Link className="underline" href={`/portal/audit/${audit.id}?view=pages&fetchClass=error`}>
+            View failed requests
+          </Link>
+        </span>
+      ),
     });
   }
 

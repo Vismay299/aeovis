@@ -39,6 +39,11 @@ const defaults = {
   mode: "auto" as const, cs: false, grp: false, sort: "searchVolume" as const, order: "desc" as const,
 };
 
+// Sorting is local. All other URL inputs identify the search the user priced.
+function searchKey(brandKey: string, { q, loc, locName, kLimit, mode, cs, grp }: z.infer<typeof searchSchema>) {
+  return JSON.stringify([brandKey, q, loc, locName, kLimit, mode, cs, grp]);
+}
+
 export function useKeywordResearchController() {
   const { brandKey, brand, features } = usePortal();
   const market = workspaceMarket({ website_host: brand?.website });
@@ -47,10 +52,12 @@ export function useKeywordResearchController() {
   const [draft, setDraft] = useState(params.q);
   // F13 P8: the city picker edits a draft; a search commits it to `locName`.
   const [areaDraft, setAreaDraft] = useState<string | undefined>(params.locName || undefined);
-  const [researchLiveMode, setResearchLiveMode] = useState(false);
-  const [researchApprovedMaxUsd, setResearchApprovedMaxUsd] = useState<number | undefined>();
-  const [serpLiveMode, setSerpLiveMode] = useState(false);
-  const [serpApproval, setSerpApproval] = useState<{ keyword: string; depth: 20 | 100; maxUsd: number } | undefined>();
+  const key = searchKey(brandKey, params);
+  const [researchApproval, setResearchApproval] = useState<{ key: string; maxUsd: number }>();
+  const [serpApproval, setSerpApproval] = useState<{ key: string; keyword: string; depth: 20 | 100; maxUsd: number }>();
+  // Compare during render, before either query can dispatch on a market switch.
+  const researchApprovedMaxUsd = researchApproval?.key === key ? researchApproval.maxUsd : undefined;
+  const researchLiveMode = researchApprovedMaxUsd !== undefined;
   const [serpDepth, setSerpDepth] = useState<20 | 100>(20);
   const [serpTop20Result, setSerpTop20Result] = useState<KeywordSerpResponse | undefined>();
   const [selectedKeyword, setSelectedKeyword] = useState(params.q);
@@ -67,13 +74,13 @@ export function useKeywordResearchController() {
   useEffect(() => { setDraft(params.q); setSelectedKeyword(params.q); }, [params.q]);
   useEffect(() => { setAreaDraft(params.locName || undefined); }, [params.locName]);
   useEffect(() => {
-    setResearchLiveMode(false);
-    setResearchApprovedMaxUsd(undefined);
-    setSerpLiveMode(false);
-    setSerpApproval(undefined);
+    // Returning through history must not restore a previous spending approval.
+    setResearchApproval((current) => current?.key === key ? current : undefined);
+    setSerpApproval((current) => current?.key === key ? current : undefined);
+    setPriceChanged(null);
     setSerpDepth(20);
     setSerpTop20Result(undefined);
-  }, [brandKey]);
+  }, [key]);
 
   const location = LOCATION_OPTIONS.find((item) => item.code === params.loc) ?? LOCATION_OPTIONS[0];
   const researchQuote = usePriceQuote({
@@ -81,7 +88,7 @@ export function useKeywordResearchController() {
     action: "keywords.research.run",
     input: {
       keyword: params.q || draft.split("\n")[0] || "keyword",
-      locationCode: params.loc || locationPref,
+      locationCode: params.loc,
       languageCode: location?.languageCode ?? "en",
       resultLimit: params.kLimit,
       mode: params.mode,
@@ -97,7 +104,7 @@ export function useKeywordResearchController() {
   const queryInput = useMemo(() => params.q ? ({
     brand_key: brandKey,
     keyword: params.q,
-    locationCode: params.loc || locationPref,
+    locationCode: params.loc,
     languageCode: location?.languageCode ?? "en",
     resultLimit: params.kLimit,
     mode: params.mode,
@@ -106,7 +113,7 @@ export function useKeywordResearchController() {
     ...(params.locName ? { locationName: params.locName } : {}),
     cacheOnly: !researchLiveMode,
     ...(researchLiveMode && researchApprovedMaxUsd !== undefined ? { maxUsd: researchApprovedMaxUsd } : {}),
-  }) : null, [brandKey, location?.languageCode, locationPref, params, researchApprovedMaxUsd, researchLiveMode]);
+  }) : null, [brandKey, location?.languageCode, params, researchApprovedMaxUsd, researchLiveMode]);
   const research = useKeywordResearchData(queryInput);
   const rows: KeywordRow[] = research.data?.rows ?? [];
 
@@ -125,35 +132,17 @@ export function useKeywordResearchController() {
     action: "keywords.serp.run",
     input: { keyword: selectedKeyword || params.q || "keyword", locationCode: params.loc, languageCode: location?.languageCode ?? "en", depth: 20 },
   }, { enabled: Boolean(brandKey && (selectedKeyword || params.q)) });
-  const serpDeepQuote = usePriceQuote({
-    brandKey,
-    action: "keywords.serp.run",
-    input: { keyword: selectedKeyword || params.q || "keyword", locationCode: params.loc, languageCode: location?.languageCode ?? "en", depth: 100 },
-  }, { enabled: Boolean(brandKey && (selectedKeyword || params.q)) });
-  // SERP prices depend on the keyword (operator keywords cost 5x), so the
-  // research quote's SERP line is the ceiling for the seed only; every other
-  // keyword uses its own quote. A placeholder quote still belongs to the
-  // previously selected keyword and must not become an approval.
-  const seedSerpLineUsd = researchQuote.isPlaceholderData
-    ? undefined
-    : researchQuote.data?.lines.find((line) => /serp/i.test(line.label))?.totalUsd;
-  const serpQuoteUsd = serpQuote.isPlaceholderData ? undefined : serpQuote.data?.totalUsd;
-  const serpMaxUsd = selectedKeyword === params.q ? seedSerpLineUsd ?? serpQuoteUsd : serpQuoteUsd;
-  const serpDeepMaxUsd = serpDeepQuote.isPlaceholderData ? undefined : serpDeepQuote.data?.totalUsd;
-  const approvedSerpMaxUsd = serpApproval?.keyword === selectedKeyword && serpApproval.depth === serpDepth
-    ? serpApproval.maxUsd
-    : (serpDepth === 20 ? serpMaxUsd : serpDeepMaxUsd);
-  // In live mode a request without maxUsd is refused (400 approval_required);
-  // wait for this keyword's quote instead of sending one.
-  const serpAwaitingQuote = serpLiveMode && approvedSerpMaxUsd === undefined;
-  const serpInput = selectedKeyword && rows.length && !research.data?.notCached && !serpAwaitingQuote ? {
+  // A displayed estimate is never an approval to buy results for another keyword.
+  const serpMaxUsd = serpQuote.isPlaceholderData ? undefined : serpQuote.data?.totalUsd;
+  const serpLiveMode = serpApproval?.key === key && serpApproval.keyword === selectedKeyword && serpApproval.depth === serpDepth;
+  const serpInput = selectedKeyword && rows.length && !research.data?.notCached ? {
     brand_key: brandKey,
     keyword: selectedKeyword,
     locationCode: params.loc,
     languageCode: location?.languageCode ?? "en",
     depth: serpDepth,
     cacheOnly: !serpLiveMode,
-    ...(serpLiveMode ? { maxUsd: approvedSerpMaxUsd } : {}),
+    ...(serpLiveMode ? { maxUsd: serpApproval.maxUsd } : {}),
   } : null;
   const serp = useKeywordSerpAnalysis(serpInput);
 
@@ -165,41 +154,41 @@ export function useKeywordResearchController() {
     if (serpDepth === 20 && serp.data?.items?.length) setSerpTop20Result(serp.data);
   }, [serp.data, serpDepth]);
 
-  const runSearch = (maxUsd: number) => {
+  const runSearch = (maxUsd: number, seedSerpUsd?: number) => {
     const keywords = draft.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, MAX_KEYWORDS_PER_SUBMIT);
     const keyword = keywords[0];
     if (!keyword) return;
     for (const tabKeyword of keywords) {
-      const input = { keyword: tabKeyword, locationCode: locationPref, locationName: areaDraft ?? null };
+      const input = { keyword: tabKeyword, locationCode: params.loc, locationName: areaDraft ?? null };
       tabs.openTab({ label: areaDraft ? `${tabKeyword} · ${areaDraft}` : tabKeyword, input });
     }
-    const seedSerpCeiling = researchQuote.data?.lines.find((line) => /serp/i.test(line.label))?.totalUsd;
-    setResearchApprovedMaxUsd(maxUsd);
-    setResearchLiveMode(true);
+    const next = { ...params, q: keyword, locName: areaDraft ?? "" };
+    const nextKey = searchKey(brandKey, next);
+    setResearchApproval({ key: nextKey, maxUsd });
     setSerpDepth(20);
-    if (seedSerpCeiling !== undefined) {
-      setSerpApproval({ keyword, depth: 20, maxUsd: seedSerpCeiling });
-      setSerpLiveMode(true);
-    }
+    // Only the quote the user accepted can authorize the bundled seed SERP.
+    setSerpApproval(seedSerpUsd === undefined ? undefined : { key: nextKey, keyword, depth: 20, maxUsd: seedSerpUsd });
     setSelectedKeyword(keyword);
     setPage(1);
     setSelectedKeywords([]);
-    setParams({ q: keyword, loc: locationPref, locName: areaDraft ?? "", kLimit: params.kLimit, mode: params.mode, cs: params.cs, grp: params.grp }, { replace: false });
+    setParams(next, { replace: false });
   };
 
   const runSerp = (maxUsd: number) => {
     setSerpDepth(20);
-    setSerpApproval({ keyword: selectedKeyword, depth: 20, maxUsd });
-    setSerpLiveMode(true);
+    setSerpApproval({ key, keyword: selectedKeyword, depth: 20, maxUsd });
   };
 
   const runSerpDeep = (maxUsd: number) => {
     setSerpDepth(100);
-    setSerpApproval({ keyword: selectedKeyword, depth: 100, maxUsd });
-    setSerpLiveMode(true);
+    setSerpApproval({ key, keyword: selectedKeyword, depth: 100, maxUsd });
   };
 
   const showSerpTop20 = () => setSerpDepth(20);
+  const selectKeyword = (keyword: string) => {
+    if (keyword !== selectedKeyword) setSerpApproval(undefined);
+    setSelectedKeyword(keyword);
+  };
 
   const retryResearch = () => { void research.refetch(); };
   const handleResearchError = (error: unknown) => {
@@ -216,12 +205,12 @@ export function useKeywordResearchController() {
   const featureEnabled = features?.keyword_research === true;
 
   return {
-    brandKey, brand, featureEnabled, params, setParams, draft, setDraft, areaDraft, setAreaDraft, localVolumeUsd, locationPref,
+    brandKey, brand, featureEnabled, params, setParams, draft, setDraft, areaDraft, setAreaDraft, localVolumeUsd,
     setLocationPref, location, research, researchQuote, rows, selectedKeyword,
-    setSelectedKeyword, selectedKeywords, toggleSelected, clearSelectedKeywords, filtersOpen, setFiltersOpen,
+    setSelectedKeyword: selectKeyword, selectedKeywords, toggleSelected, clearSelectedKeywords, filtersOpen, setFiltersOpen,
     mobileTab, setMobileTab, pageSize, setPageSize, page, setPage,
     liveMode: researchLiveMode, runSearch, runSerp, runSerpDeep, showSerpTop20,
-    serp, serpPending: serp.isFetching || Boolean(selectedKeyword && serpAwaitingQuote), serpQuote, serpDeepQuote, serpMaxUsd, serpDeepMaxUsd, serpDepth, serpTop20Result, retryResearch,
+    serp, serpPending: serp.isFetching, serpMaxUsd, serpDepth, serpTop20Result, retryResearch,
     priceChanged, setPriceChanged, history, tabs,
   };
 }

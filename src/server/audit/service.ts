@@ -11,10 +11,12 @@ import { requireApprovedPrice, recordApproval } from "../../shared/pricing/price
 import type { PriceQuote } from "../../shared/pricing.ts";
 import { reserveSpend, releaseSpend } from "../../shared/spend/index.ts";
 import { enqueueJob } from "../jobs/enqueue.ts";
+import { registerSiteAuditJob } from "./job.ts";
 import { captureAuditEvent } from "./telemetry.ts";
 import { AUDIT_MONTHLY_PAGES_DEFAULT, AUDIT_HOST_CAP, MAX_AUDIT_PAGES, RENDERED_MAX_AUDIT_PAGES } from "../../shared/audit-limits.ts";
 import { cancelJob } from "../jobs/cancel.ts";
 import { reconcileRunningAudit } from "./reconcile.ts";
+import { allPagesBlocked } from "./results.ts";
 import "../../shared/pricing/actions/index.ts";
 
 export type StartAuditInput = {
@@ -36,7 +38,6 @@ export type StartDeps = {
   reserveSpend?: typeof reserveSpend;
   releaseSpend?: typeof releaseSpend;
   enqueueJob?: typeof enqueueJob;
-  cancelJob?: typeof cancelJob;
   captureAuditEvent?: typeof captureAuditEvent;
   recordApproval?: typeof recordApproval;
 };
@@ -139,6 +140,8 @@ export async function startSiteAudit(
     throw new AppError(400, "approval_required", "Review and approve the price before running this.", { details: { quote: priced.quote } });
   }
 
+  // The start request may run in a different isolate from the job tick.
+  registerSiteAuditJob();
   const auditId = (deps?.uuid ?? randomUUID)();
   const monthStart = new Date(Date.UTC(quoteCtx.now.getUTCFullYear(), quoteCtx.now.getUTCMonth(), 1)).toISOString();
   const monthCap = configInt(env, "SITE_AUDIT_MONTHLY_PAGES", AUDIT_MONTHLY_PAGES_DEFAULT);
@@ -195,6 +198,17 @@ export async function startSiteAudit(
 
   let jobId: string;
   try {
+    // Enqueue can wake the worker immediately. Persist its spend limits first.
+    const { error } = await ws.admin.from("site_audits").update({
+      render_hold_id: renderHoldId,
+      render_approved_usd: input.renderJavaScript ? renderLineUsd : null,
+      lighthouse_approved_usd: lighthouseLineUsd(priced.quote),
+      approved_max_usd: priced.quote.totalUsd > 0 ? priced.approvedMaxUsd : null,
+      price_quote: priced.quote,
+    }).eq("id", auditId).eq("brand_key", ws.brandKey);
+    if (error) {
+      throw new AppError(503, "audit_unavailable", "Site audits are unavailable right now. Please retry.", { cause: error });
+    }
     const queued = await (deps?.enqueueJob ?? enqueueJob)(
       "site_audit.run",
       { auditId },
@@ -225,21 +239,13 @@ export async function startSiteAudit(
     throw err;
   }
 
-  const { error: updateError } = await ws.admin.from("site_audits").update({
-    job_id: jobId,
-    render_hold_id: renderHoldId,
-    render_approved_usd: input.renderJavaScript ? renderLineUsd : null,
-    lighthouse_approved_usd: lighthouseLineUsd(priced.quote),
-    approved_max_usd: priced.quote.totalUsd > 0 ? priced.approvedMaxUsd : null,
-    price_quote: priced.quote,
-  }).eq("id", auditId).eq("brand_key", ws.brandKey);
-  if (updateError) {
-    try { await (deps?.cancelJob ?? cancelJob)(jobId); } catch { /* an enqueue can race with its first tick */ }
-    if (renderHoldId) {
-      try { await (deps?.releaseSpend ?? releaseSpend)(renderHoldId, "audit_start_failed"); } catch { /* preserve the write failure */ }
-    }
-    await rollbackAuditRow(ws.admin, auditId, ws.brandKey);
-    throw new AppError(503, "audit_unavailable", "Site audits are unavailable right now. Please retry.", { cause: updateError });
+  // The worker also links its job ID on claim. Never undo an accepted audit.
+  try {
+    const { error } = await ws.admin.from("site_audits").update({ job_id: jobId })
+      .eq("id", auditId).eq("brand_key", ws.brandKey);
+    if (error) throw error;
+  } catch {
+    console.warn("[audit] job link failed", { auditId, jobId });
   }
 
   if (priced.source === "dialog") {
@@ -289,44 +295,49 @@ export async function getAuditStatus(admin: any, brandKey: string, auditId: stri
 }
 
 export async function listAudits(admin: any, brandKey: string, limit: number, env: Record<string, string | undefined> = process.env, defaultUrl: string | null = null): Promise<any> {
-  const { data: rows, error } = await admin.from("site_audits").select(
-    "id,start_url,status,pages_crawled,pages_total,max_pages,run_lighthouse,render_javascript,created_at,completed_at",
-  ).eq("brand_key", brandKey)
-    .order("created_at", { ascending: false }).limit(limit);
+  // Embed filtered counts so history takes one request regardless of the
+  // number of audits. Left joins keep audits with no issues or pages.
+  const [{ data: rows, error }, capabilities] = await Promise.all([
+    admin.from("site_audits").select(
+      "id,start_url,status,pages_crawled,pages_total,max_pages,run_lighthouse,render_javascript,render_attempts,created_at,completed_at," +
+      "critical:site_audit_issues(count),warning:site_audit_issues(count),info:site_audit_issues(count)," +
+      "blocked:site_audit_pages(count),unread:site_audit_pages(count),limited:site_audit_pages(count),rendered:site_audit_pages(count)",
+    ).eq("brand_key", brandKey)
+      .eq("critical.severity", "critical").eq("warning.severity", "warning").eq("info.severity", "info")
+      .eq("blocked.fetch_class", "blocked").eq("unread.fetch_class", "error")
+      .eq("limited.fetch_class", "rate_limited").eq("rendered.rendered", true)
+      .order("created_at", { ascending: false }).limit(limit),
+    auditCapabilities(admin, brandKey, env, defaultUrl),
+  ]);
   if (error) throw error;
   const audits = Array.isArray(rows) ? rows : [];
-  const summaries = audits.length ? await admin.rpc("site_audit_issue_summary", { p_audit_id: audits[0].id }) : { data: [], error: null };
-  if (summaries.error) throw summaries.error;
-  const counts = new Map<string, { critical: number; warning: number; info: number }>();
-  // The summary RPC is per-audit, so request remaining audits individually.
-  for (const row of audits) {
-    const result = row.id === audits[0]?.id ? summaries : await admin.rpc("site_audit_issue_summary", { p_audit_id: row.id });
-    if (result.error) throw result.error;
-    counts.set(row.id, (result.data ?? []).reduce((acc: any, item: any) => {
-      const key = item.severity as "critical" | "warning" | "info";
-      if (key in acc) acc[key] += Number(item.rows_count ?? 0);
-      return acc;
-    }, { critical: 0, warning: 0, info: 0 }));
-  }
+  const count = (rows: { count: number }[] | undefined) => Number(rows?.[0]?.count ?? 0);
   return {
     audits: audits.map((row: any) => ({
       id: row.id, startUrl: row.start_url, status: row.status, pagesCrawled: row.pages_crawled,
       pagesTotal: row.pages_total, maxPages: row.max_pages, lighthouse: row.run_lighthouse,
       renderJavaScript: row.render_javascript, createdAt: row.created_at, completedAt: row.completed_at,
-      issueCounts: ["completed", "partial", "failed", "cancelled"].includes(row.status) ? counts.get(row.id) ?? { critical: 0, warning: 0, info: 0 } : null,
+      pagesBlocked: count(row.blocked), pagesUnread: count(row.unread), pagesRateLimited: count(row.limited),
+      pagesRendered: count(row.rendered), renderAttempts: row.render_attempts ?? 0,
+      siteBlocked: allPagesBlocked(row.status, row.pages_crawled, count(row.blocked)),
+      issueCounts: ["completed", "partial", "failed", "cancelled"].includes(row.status) ? {
+        critical: count(row.critical), warning: count(row.warning), info: count(row.info),
+      } : null,
     })),
-    capabilities: await auditCapabilities(admin, brandKey, env, defaultUrl),
+    capabilities,
   };
 }
 
 export async function auditCapabilities(admin: any, brandKey: string, env: Record<string, string | undefined> = process.env, defaultUrl: string | null = null): Promise<any> {
-  const lighthouse = await isFeatureEnabled("site_audit_lighthouse", brandKey, { env, admin });
-  const render = await isFeatureEnabled("site_audit_render", brandKey, { env, admin });
   const monthStart = new Date();
   monthStart.setUTCDate(1);
   monthStart.setUTCHours(0, 0, 0, 0);
-  const { data, error } = await admin.from("site_audits").select("max_pages,pages_crawled,status")
-    .eq("brand_key", brandKey).gte("created_at", monthStart.toISOString());
+  const [lighthouse, render, { data, error }] = await Promise.all([
+    isFeatureEnabled("site_audit_lighthouse", brandKey, { env, admin }),
+    isFeatureEnabled("site_audit_render", brandKey, { env, admin }),
+    admin.from("site_audits").select("max_pages,pages_crawled,status")
+      .eq("brand_key", brandKey).gte("created_at", monthStart.toISOString()),
+  ]);
   if (error) throw error;
   const monthlyPagesUsed = (data ?? []).reduce((total: number, row: any) => total + (row.status === "queued" || row.status === "running" ? Number(row.max_pages ?? 0) : Number(row.pages_crawled ?? 0)), 0);
   return {

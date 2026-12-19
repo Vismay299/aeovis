@@ -550,6 +550,7 @@ test("P4.T2.S2: approved DataForSEO scraper routes enter the queued lane", async
   assert.equal(probed, false);
   assert.equal(store.claims.length, 1);
   assert.equal(store.claims[0].budget.leaseSeconds, 120);
+  assert.equal(store.claims[0].budget.reserve, 0.12, "queued tasks use the per-engine quote");
   assert.equal(store.posted.length, 1);
   assert.equal(outcome.budgetHit, true);
   assert.equal(outcome.resumeAt, new Date(1000000 + 120000).toISOString());

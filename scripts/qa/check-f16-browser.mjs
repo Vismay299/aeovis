@@ -7,6 +7,7 @@
  *   B2: /portal/backlinks?target=offcult.in sends only cacheOnly requests and shows "Run lookup · up to $0.09".
  *   B3: click "Run lookup" -> overview metrics ("—" for a null), growth chart with a gap for the missing month, new/lost chart.
  *   B2A: submit a newly priced target -> approved lookup sends cacheOnly: false and displays results.
+ *   B2B: a pending or failed overview never starts a paid tab request.
  *   B4: Best links off -> sends hideSpam: false request; One per domain / All links toggles mode.
  *   B5: filters over budget -> warning message, table hidden until conditions removed.
  *   B6: expand domain -> "Loading links…" then links; second domain error shows "Couldn't load this domain's links.".
@@ -57,7 +58,7 @@ function parseScenarioList(raw) {
   return result;
 }
 
-let requestedScenarios = ["B1", "B2", "B3", "B2A", "B4", "B5", "B6", "B7", "B8", "B9"];
+let requestedScenarios = ["B1", "B2", "B3", "B2A", "B2B", "B4", "B5", "B6", "B7", "B8", "B9"];
 for (let i = 0; i < process.argv.length; i++) {
   if (process.argv[i].startsWith("--only=")) {
     requestedScenarios = parseScenarioList(process.argv[i].split("=")[1]);
@@ -436,6 +437,7 @@ try {
   // Shared state for B2, B3, B4, B5, B6, B8 session
   const backlinksRequests = [];
   let isOverviewCached = false;
+  let failedOverviewGate;
   let simulateDomainError = false;
 
   async function initSharedSession() {
@@ -500,6 +502,13 @@ try {
       });
 
       if (url.pathname === "/api/customer/backlinks/overview") {
+        if (!postData.cacheOnly && failedOverviewGate) {
+          await failedOverviewGate;
+          return route.fulfill({
+            status: 404,
+            json: { code: "unknown_price_action", error: "This action cannot be priced." },
+          });
+        }
         if (!isOverviewCached && postData.cacheOnly) {
           return route.fulfill({
             status: 200,
@@ -691,6 +700,46 @@ try {
       timeout: 10000,
     });
     assert.ok(await freshResultsMetric.isVisible(), "Fresh results must be displayed");
+  });
+
+  await recordScenario("B2B", "failed overview never buys a hidden tab page", async () => {
+    await initSharedSession();
+    isOverviewCached = false;
+    for (const tab of ["backlinks", "domains", "pages"]) {
+      await sharedPage.goto(new URL(`/portal/backlinks?target=failed-lookup.in&tab=${tab}`, origin).href);
+      const run = sharedPage.getByRole("button", { name: /Run lookup/i });
+      await run.waitFor({ state: "visible" });
+      backlinksRequests.length = 0;
+      // Resolve the independent tab quote first, as in the dev failure.
+      const gate = Promise.withResolvers();
+      failedOverviewGate = gate.promise;
+      try {
+        const [quote, overview] = await Promise.all([
+          sharedPage.waitForResponse((res) =>
+            res.url().includes("/api/customer/price/estimate") &&
+            res.request().postDataJSON()?.action === "backlinks.page"),
+          sharedPage.waitForRequest((req) =>
+            req.url().includes("/api/customer/backlinks/overview") &&
+            req.postDataJSON()?.cacheOnly === false),
+          run.click(),
+        ]);
+        assert.equal(overview.postDataJSON().tab, tab);
+        assert.equal((await quote.json()).action, "backlinks.page");
+        // Let React process the quote while the overview is still pending.
+        await sharedPage.evaluate(() => new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ));
+      } finally {
+        gate.resolve();
+        failedOverviewGate = undefined;
+      }
+      await sharedPage.getByText("Could not load backlinks", { exact: true }).waitFor({ state: "visible" });
+      assert.deepEqual(
+        backlinksRequests.filter((req) => !req.body.cacheOnly).map((req) => req.url),
+        ["/api/customer/backlinks/overview"],
+        `Unexpected paid request for ${tab}`,
+      );
+    }
   });
 
   // Scenario B4: Best links off -> sends hideSpam: false; One per domain / All links toggles mode

@@ -7,8 +7,9 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchJson, withBrand } from "@/shared/query/fetchJson";
 import { keys } from "@/shared/query/keys";
 import type { AuditStatus } from "@/shared/audit";
+import type { CrawlCounts } from "../coverage";
 
-export type AuditListRow = {
+export type AuditListRow = CrawlCounts & {
   id: string;
   startUrl: string;
   status: AuditStatus;
@@ -40,10 +41,16 @@ export type AuditListResponse = {
 
 const ACTIVE = new Set(["queued", "running"]);
 
-export function useAuditList(brandKey: string) {
-  const query = useQuery<AuditListResponse>({
+export function auditListOptions(brandKey: string) {
+  return {
     queryKey: keys.siteAudits(brandKey),
     queryFn: () => fetchJson<AuditListResponse>(withBrand("/api/customer/audit", brandKey)),
+  };
+}
+
+export function useAuditList(brandKey: string) {
+  const query = useQuery<AuditListResponse>({
+    ...auditListOptions(brandKey),
     enabled: Boolean(brandKey),
     refetchInterval: (q) =>
       (q.state.data?.audits ?? []).some((audit) => ACTIVE.has(audit.status))

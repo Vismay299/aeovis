@@ -16,6 +16,9 @@ import { SkeletonPage } from "@/components/app/SkeletonPresets";
 import { useUrlSearchState } from "@/components/app/hooks/useUrlSearchState";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AUDIT_TABS, type AuditTab } from "./tabs";
+import { useQueryClient } from "@tanstack/react-query";
+import { auditListOptions } from "./hooks/useAuditList";
+import { auditStatusOptions } from "./hooks/useAuditStatus";
 
 const TAB_SCHEMA = z.object({ tab: z.string().optional() });
 const TAB_DEFAULTS = { tab: "audit" };
@@ -51,6 +54,15 @@ export function AuditPage({ auditId }: { auditId: string | null }) {
   const { brandKey, features } = usePortal();
   const [state, setState] = useUrlSearchState(TAB_SCHEMA, TAB_DEFAULTS);
   const [extraTabs, setExtraTabs] = useState<AuditTab[]>([]);
+  const queryClient = useQueryClient();
+
+  // Both GET routes enforce membership and the audit flag themselves. Start
+  // the current page's read while the sidebar flags and lazy panel load.
+  useEffect(() => {
+    if (!brandKey || state.tab !== "audit" || features?.site_audit === false) return;
+    if (auditId) void queryClient.prefetchQuery(auditStatusOptions(auditId));
+    else void queryClient.prefetchQuery(auditListOptions(brandKey));
+  }, [auditId, brandKey, features?.site_audit, queryClient, state.tab]);
 
   // After mount, so the server and the first client render agree.
   useEffect(() => {

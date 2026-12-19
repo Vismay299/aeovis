@@ -40,6 +40,30 @@ function minNullable(a, b) {
   return Math.min(a, b);
 }
 
+/**
+ * Per-answer spend reservation by engine, used when SCAN_PROBE_RESERVATION_USD is
+ * not set. Each figure is the padded provider price in ai-visibility-pricing.ts
+ * with about 30% headroom for a retry, so a scan quote reflects what an answer
+ * can cost instead of one flat number for every engine. An engine not listed here
+ * keeps the old $1 so a new engine fails safe until it is priced.
+ */
+export const ENGINE_RESERVE_USD = Object.freeze({
+  aio: 0.01,
+  chatgpt: 0.12,
+  gemini: 0.15,
+  perplexity: 0.06,
+});
+
+/**
+ * The reservation for one answer from `engine`. SCAN_PROBE_RESERVATION_USD, when
+ * set, is an operator override that applies to every engine.
+ */
+export function engineReserveUsd(engine, env = process.env) {
+  if (env?.SCAN_PROBE_RESERVATION_USD?.trim()) return dispatchBudget(env).reserve;
+  const priced = ENGINE_RESERVE_USD[String(engine || "").toLowerCase()];
+  return priced ?? dispatchBudget(env).reserve;
+}
+
 export function dispatchBudget(env = process.env, opts = {}) {
   const positive = (key, fallback = null) => {
     if (!env[key]?.trim()) return fallback;
@@ -84,6 +108,24 @@ export function freezeDispatch({
   };
 }
 
+// New checkpoints must freeze the adapter and its identity together. A dispatch
+// without routes is deliberately treated as a legacy checkpoint on resume.
+export async function freezeRoutedDispatch({ engines, stats, env = process.env, now = Date.now, store }) {
+  let openCircuitKeys = new Set();
+  if (typeof store?.circuits === "function") {
+    try {
+      const circuits = await store.circuits();
+      openCircuitKeys = new Set(
+        circuits.filter(c => c.open_until && Date.parse(c.open_until) > now()).map(c => c.circuit_key),
+      );
+    } catch {
+      // The database still checks circuit state at claim time.
+    }
+  }
+  const routes = await resolveFrozenRoutes(engines, { env, openCircuitKeys });
+  return freezeDispatch({ engines, stats, env, now, routes });
+}
+
 // Full matrix frozen before the first claim. Existing raw rows are adopted as
 // historical attempts, never silently reclassified as a successful collection.
 export async function runDurableProbing({
@@ -104,26 +146,12 @@ export async function runDurableProbing({
   const names = cp.engines || engines.map((e) => e.name);
 
   if (!cp.dispatch) {
-    let openCircuitKeys = new Set();
-    if (store && typeof store.circuits === "function") {
-      try {
-        const circuits = await store.circuits();
-        openCircuitKeys = new Set(
-          circuits
-            .filter((c) => c.open_until && Date.parse(c.open_until) > now())
-            .map((c) => c.circuit_key),
-        );
-      } catch {
-        // ignore circuit read failures
-      }
-    }
-    const routes = await resolveFrozenRoutes(names, { env, openCircuitKeys });
-    cp.dispatch = freezeDispatch({
+    cp.dispatch = await freezeRoutedDispatch({
       engines: names,
       stats: cp.stats,
       env,
       now,
-      routes,
+      store,
     });
     cp.dispatch.sourcing_cost = Math.max(
       0,
@@ -185,7 +213,7 @@ export async function runDurableProbing({
   await updateJob(jobId, { checkpoint: cp });
   const budget = dispatchBudget(env, { approvedMaxUsd: cp.approved_max_usd ?? null });
   for (const row of rows)
-    if (row.historical) row.historical.reserve = budget.reserve;
+    if (row.historical) row.historical.reserve = engineReserveUsd(row.engine, env);
   await store.seed(rows);
   const aliases = getBrandAliases(cp.brand, cp.url);
   const domain = extractBrandDomain(cp.url);
@@ -224,7 +252,8 @@ export async function runDurableProbing({
     }
 
     const leaseSeconds = leaseSecondsFor(row.engine, route);
-    const claim = await store.claim(row.id, route ? { ...budget, leaseSeconds } : budget);
+    const rowBudget = { ...budget, reserve: engineReserveUsd(row.engine, env) };
+    const claim = await store.claim(row.id, route ? { ...rowBudget, leaseSeconds } : rowBudget);
     if (!claim?.granted) {
       if (
         [
@@ -415,7 +444,7 @@ export async function runDurableProbing({
               rows: lane,
               cp,
               store,
-              budget,
+              budget: { ...budget, reserve: engineReserveUsd(engineName, env) },
               now,
               env,
               chunkStartMs,
