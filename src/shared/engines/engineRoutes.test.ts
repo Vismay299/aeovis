@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
+  ALLOWED_ANSWER_ROUTES,
   DEFAULT_ROUTE_ORDER,
   DATAFORSEO_APPROVED_ENGINES,
   parseAnswerEngineRoutes,
@@ -75,10 +76,30 @@ test("parseAnswerEngineRoutes: parses valid route syntax and rejects invalid ent
 
 test("routeOrder returns configured or default routes", () => {
   const env = {
-    ANSWER_ENGINE_ROUTES: "chatgpt=openrouter>vendor_api",
+    ANSWER_ENGINE_ROUTES: "aio=brightdata>dataforseo;perplexity=openrouter>vendor_api",
   };
-  assert.deepEqual(routeOrder("chatgpt", env), ["openrouter", "vendor_api"]);
+  assert.deepEqual(routeOrder("aio", env), ["brightdata", "dataforseo"]);
+  assert.deepEqual(routeOrder("perplexity", env), ["openrouter", "vendor_api"]);
   assert.deepEqual(routeOrder("gemini", env), DEFAULT_ROUTE_ORDER.gemini);
+});
+
+test("measured ChatGPT and Gemini answers come only from DataForSEO, whatever ANSWER_ENGINE_ROUTES says", () => {
+  assert.deepEqual(ALLOWED_ANSWER_ROUTES.chatgpt, ["dataforseo"]);
+  assert.deepEqual(ALLOWED_ANSWER_ROUTES.gemini, ["dataforseo"]);
+  assert.deepEqual(DEFAULT_ROUTE_ORDER.chatgpt, ["dataforseo"]);
+  assert.deepEqual(DEFAULT_ROUTE_ORDER.gemini, ["dataforseo"]);
+
+  // The runbook's old cutover value keeps DataForSEO and drops the fallback.
+  const cutover = { ANSWER_ENGINE_ROUTES: "chatgpt=dataforseo>openrouter;gemini=dataforseo>openrouter" };
+  assert.deepEqual(routeOrder("chatgpt", cutover), ["dataforseo"]);
+  assert.deepEqual(routeOrder("gemini", cutover), ["dataforseo"]);
+
+  // An override naming only disallowed routes is ignored, not obeyed and not fatal.
+  const stale = { ANSWER_ENGINE_ROUTES: "chatgpt=openrouter>vendor_api;gemini=openrouter" };
+  assert.deepEqual(routeOrder("chatgpt", stale), ["dataforseo"]);
+  assert.deepEqual(routeOrder("gemini", stale), ["dataforseo"]);
+  assert.equal(effectiveEngineRoute("chatgpt", { ...stale, DATAFORSEO_API_KEY: "k", FEATURE_DATAFORSEO_ENGINES: "on" }), "dataforseo");
+  assert.equal(effectiveEngineRoute("gemini", { ...stale, DATAFORSEO_API_KEY: "k", FEATURE_DATAFORSEO_ENGINES: "on" }), "dataforseo");
 });
 
 test("isRouteConfigured checks required environment credentials", () => {
@@ -115,7 +136,8 @@ test("F02-AC-22: resolveFrozenRoutes selects first valid route, handles fallback
     LLM_API_KEY: "or_k",
   };
 
-  // 1. With dataforseo_engines OFF: perplexity falls back to openrouter
+  // 1. With dataforseo_engines OFF: perplexity falls back to openrouter. ChatGPT has
+  // no fallback any more: it freezes DataForSEO, which the claim then blocks.
   const r1 = await resolveFrozenRoutes(["perplexity", "chatgpt"], {
     env,
     isFeatureEnabled: async () => false,
@@ -123,7 +145,8 @@ test("F02-AC-22: resolveFrozenRoutes selects first valid route, handles fallback
   });
   assert.equal(r1.perplexity.route, "openrouter");
   assert.equal(r1.perplexity.fallbackFrom, "dataforseo");
-  assert.equal(r1.chatgpt.route, "openrouter");
+  assert.equal(r1.chatgpt.route, "dataforseo");
+  assert.equal(r1.chatgpt.fallbackFrom, null);
 
   // 2. With dataforseo_engines ON, approved queued engines select DataForSEO now that phase 4 is ready.
   const r2 = await resolveFrozenRoutes(["perplexity", "chatgpt"], {
@@ -141,16 +164,17 @@ test("F02-AC-22: resolveFrozenRoutes selects first valid route, handles fallback
     assert.equal(r2.perplexity.fallbackFrom, "dataforseo");
   }
 
-  // 3. Open circuit on openrouter falls back or defaults
-  const openrouterCircuit = circuitIdentity("chatgpt", env, { route: "openrouter" });
-  const openKey = (await import("../../server/db/probeDispatch.js")).hashIdentity(openrouterCircuit);
+  // 3. An open DataForSEO circuit never switches ChatGPT to another route: it stays
+  // on DataForSEO so the claim blocks with provider_circuit_open.
+  const dfsCircuit = circuitIdentity("chatgpt", env, { route: "dataforseo" });
+  const openKey = (await import("../../server/db/probeDispatch.js")).hashIdentity(dfsCircuit);
   const r3 = await resolveFrozenRoutes(["chatgpt"], {
     env,
-    isFeatureEnabled: async () => false,
+    isFeatureEnabled: async () => true,
     openCircuitKeys: new Set([openKey]),
   });
-  // If openrouter circuit is open and no other route qualifies, resolves to first configured route (openrouter)
-  assert.equal(r3.chatgpt.route, "openrouter");
+  assert.equal(r3.chatgpt.route, "dataforseo");
+  assert.equal(r3.chatgpt.fallbackFrom, null);
 });
 
 test("budget, lease, and concurrency helpers", () => {
@@ -171,14 +195,16 @@ test("budget, lease, and concurrency helpers", () => {
 test("default routes: DataForSEO first, Bright Data out, and the off switch holds", async () => {
   const env = { DATAFORSEO_API_KEY: "dfs_k", LLM_API_KEY: "or_k" };
   assert.deepEqual(DEFAULT_ROUTE_ORDER.aio, ["dataforseo"]);
-  assert.deepEqual(DEFAULT_ROUTE_ORDER.chatgpt, ["dataforseo", "openrouter"]);
-  assert.deepEqual(DEFAULT_ROUTE_ORDER.gemini, ["dataforseo", "openrouter"]);
+  assert.deepEqual(DEFAULT_ROUTE_ORDER.chatgpt, ["dataforseo"]);
+  assert.deepEqual(DEFAULT_ROUTE_ORDER.gemini, ["dataforseo"]);
 
   const on = { ...env, FEATURE_DATAFORSEO_ENGINES: "on" };
   const off = { ...env, FEATURE_DATAFORSEO_ENGINES: "off" };
   assert.equal(effectiveEngineRoute("aio", on), "dataforseo");
   assert.equal(effectiveEngineRoute("chatgpt", on), "dataforseo");
-  assert.equal(effectiveEngineRoute("chatgpt", off), "openrouter");
+  // No fallback: with DataForSEO off, ChatGPT reports the DataForSEO route that blocks it.
+  assert.equal(effectiveEngineRoute("chatgpt", off), "dataforseo");
+  assert.equal(validateEngineConfig("chatgpt", off, { route: "dataforseo" }).reason, "feature_disabled");
   assert.equal(effectiveEngineRoute("perplexity", on), undefined);
 
   // AI Overview has no fallback: off must block it, never dispatch it.
@@ -188,6 +214,7 @@ test("default routes: DataForSEO first, Bright Data out, and the off switch hold
     isFeatureEnabled: async () => false,
     openCircuitKeys: new Set(),
   });
-  assert.equal(frozen.chatgpt.route, "openrouter");
+  assert.equal(frozen.chatgpt.route, "dataforseo");
   assert.equal(validateEngineConfig("aio", off, { route: frozen.aio.route }).reason, "feature_disabled");
+  assert.equal(validateEngineConfig("chatgpt", off, { route: frozen.chatgpt.route }).reason, "feature_disabled");
 });

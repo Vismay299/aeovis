@@ -63,6 +63,8 @@ export async function askExploreModel(params: {
     });
   }
 
+  // Legacy only: route planning stopped choosing OpenRouter on 19 December 2026
+  // (routes.ts). This branch lets a run planned before that deploy finish.
   if (entry.route === "openrouter") {
     return probeOpenRouterEngine({
       engine: entry.model,

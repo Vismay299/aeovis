@@ -42,15 +42,21 @@ function minNullable(a, b) {
 
 /**
  * Per-answer spend reservation by engine, used when SCAN_PROBE_RESERVATION_USD is
- * not set. Each figure is the padded provider price in ai-visibility-pricing.ts
- * with about 30% headroom for a retry, so a scan quote reflects what an answer
- * can cost instead of one flat number for every engine. An engine not listed here
- * keeps the old $1 so a new engine fails safe until it is priced.
+ * not set, so a scan quote reflects what an answer can cost instead of one flat
+ * number for every engine. An engine not listed here keeps the old $1 so a new
+ * engine fails safe until it is priced.
+ *
+ * AI Overviews, ChatGPT and Gemini answer only from queued DataForSEO
+ * (ALLOWED_ANSWER_ROUTES), at AI_RECORD_COST_USD ($0.0012). The reserve covers
+ * all 3 attempts attemptPolicy.js allows. Before 19 December 2026 these were
+ * model-API prices plus 30% ($0.12 ChatGPT, $0.15 Gemini) so an OpenRouter
+ * fallback stayed inside the quote; there is no fallback now.
+ * Perplexity keeps its padded model-API price until it moves to DataForSEO.
  */
 export const ENGINE_RESERVE_USD = Object.freeze({
-  aio: 0.01,
-  chatgpt: 0.12,
-  gemini: 0.15,
+  aio: 0.0036,
+  chatgpt: 0.0036,
+  gemini: 0.0036,
   perplexity: 0.06,
 });
 

@@ -11,7 +11,6 @@ describe("src/shared/pricing/actions/exploreRun.ts", () => {
     env: {
       FEATURE_DATAFORSEO_ENGINES: "on",
       DATAFORSEO_API_KEY: "test-key",
-      EXPLORE_OPENROUTER_RESERVE_USD: "0.18",
     },
     now: new Date("2026-10-22T09:30:00.000Z"),
   };
@@ -47,8 +46,8 @@ describe("src/shared/pricing/actions/exploreRun.ts", () => {
           },
           {
             model: "perplexity",
-            route: "openrouter",
-            modelName: "perplexity/sonar-reasoning-pro",
+            route: "dataforseo",
+            modelName: "sonar-reasoning-pro",
             reserveUsd: 0.18,
             skipped: null,
           },
