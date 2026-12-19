@@ -58,7 +58,7 @@ test("R20-02 — public URL inventory generates sitemap with only intended index
 
   // Every URL is an absolute canonical production URL
   for (const item of inventory) {
-    assert.match(item.url, /^https:\/\/perceev\.com/);
+    assert.match(item.url, /^https:\/\/perceev\.xyz/);
     assert.doesNotMatch(item.url, /(localhost|vercel\.app|\.local)/);
     // Non-invented ISO timestamp
     assert.match(item.lastModified, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
@@ -121,17 +121,17 @@ test("R20-04 — production build robots and sitemap metadata handlers return va
     );
     assert.ok(robotsData.rules.disallow.includes(`${prefix}$`), `robots must disallow bare ${prefix}`);
   }
-  assert.equal(robotsData.sitemap, "https://perceev.com/sitemap.xml");
+  assert.equal(robotsData.sitemap, "https://perceev.xyz/sitemap.xml");
 
   // Test Next.js App Router metadata sitemap handler
   const sitemapData = sitemapHandler();
   assert.ok(Array.isArray(sitemapData));
   assert.equal(sitemapData.length, getPublicUrlInventory().length);
   const urls = sitemapData.map((e) => e.url);
-  assert.ok(urls.includes("https://perceev.com"));
-  assert.ok(urls.includes("https://perceev.com/terms"));
-  assert.ok(urls.includes("https://perceev.com/privacy"));
-  assert.ok(urls.includes("https://perceev.com/demo"));
+  assert.ok(urls.includes("https://perceev.xyz"));
+  assert.ok(urls.includes("https://perceev.xyz/terms"));
+  assert.ok(urls.includes("https://perceev.xyz/privacy"));
+  assert.ok(urls.includes("https://perceev.xyz/demo"));
   for (const entry of sitemapData) {
     assert.ok(entry.lastModified instanceof Date);
     assert.ok(!isNaN(entry.lastModified.getTime()));
@@ -142,12 +142,12 @@ test("R20-04 — production build robots and sitemap metadata handlers return va
   assert.match(txt, /User-agent:\s*\*/);
   assert.match(txt, /Allow:\s*\//);
   assert.match(txt, /Disallow:\s*\/portal\//);
-  assert.match(txt, /Sitemap:\s*https:\/\/perceev\.com\/sitemap\.xml/);
+  assert.match(txt, /Sitemap:\s*https:\/\/perceev\.xyz\/sitemap\.xml/);
 
   const xml = generateSitemapXml();
   assert.match(xml, /^<\?xml version="1.0" encoding="UTF-8"\?>/);
   assert.match(xml, /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);
-  assert.match(xml, /<loc>https:\/\/perceev\.com<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/perceev\.xyz<\/loc>/);
   assert.match(xml, /<\/urlset>$/);
 });
 
@@ -156,32 +156,32 @@ test("R20-04 — production build robots and sitemap metadata handlers return va
  * ------------------------------------------------------------------ */
 test("R20-05 — preferred and alias URL requests enforce host policy without redirect loops or contradictory canonical", () => {
   // Preferred host
-  const preferred = resolveHostPolicy("perceev.com");
+  const preferred = resolveHostPolicy("perceev.xyz");
   assert.equal(preferred.isPreferred, true);
   assert.equal(preferred.isAlias, false);
   assert.equal(preferred.redirectTarget, null, "preferred host needs no redirect");
-  assert.equal(preferred.canonicalHost, "perceev.com");
+  assert.equal(preferred.canonicalHost, "perceev.xyz");
 
-  // Alias host (e.g. www.perceev.com)
-  const alias = resolveHostPolicy("www.perceev.com");
+  // Alias host (e.g. www.perceev.xyz)
+  const alias = resolveHostPolicy("www.perceev.xyz");
   assert.equal(alias.isPreferred, false);
   assert.equal(alias.isAlias, true);
-  assert.equal(alias.redirectTarget, "https://perceev.com", "alias redirects to canonical root");
-  assert.equal(alias.canonicalHost, "perceev.com");
+  assert.equal(alias.redirectTarget, "https://perceev.xyz", "alias redirects to canonical root");
+  assert.equal(alias.canonicalHost, "perceev.xyz");
 
   // Localhost
   const local = resolveHostPolicy("localhost:3000");
   assert.equal(local.isLocal, true);
   assert.equal(local.isPreferred, false);
   assert.equal(local.redirectTarget, null, "local development does not redirect");
-  assert.equal(local.canonicalHost, "perceev.com", "canonical remains production");
+  assert.equal(local.canonicalHost, "perceev.xyz", "canonical remains production");
 
   // Preview deployment
   const preview = resolveHostPolicy("perceev-preview-deploy.vercel.app");
   assert.equal(preview.isPreview, true);
   assert.equal(preview.isPreferred, false);
   assert.equal(preview.redirectTarget, null, "preview deployment is not redirected in-app to break testing");
-  assert.equal(preview.canonicalHost, "perceev.com");
+  assert.equal(preview.canonicalHost, "perceev.xyz");
 });
 
 /* ------------------------------------------------------------------ *

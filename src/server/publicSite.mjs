@@ -5,8 +5,8 @@
  * Designed to satisfy acceptance scenarios R20-01 through R20-07.
  */
 
-export const PREFERRED_PRODUCTION_ORIGIN = "https://perceev.com";
-export const PREFERRED_PRODUCTION_HOST = "perceev.com";
+export const PREFERRED_PRODUCTION_ORIGIN = "https://perceev.xyz";
+export const PREFERRED_PRODUCTION_HOST = "perceev.xyz";
 
 /**
  * Public routes intended to be indexed by search engines.
@@ -108,7 +108,7 @@ export function normalizePathname(rawPath = "/") {
  * Never leaks preview hostnames (e.g., .vercel.app) or localhost.
  *
  * @param {string} pathOrUrl - Path or URL to canonicalize
- * @param {string} [preferredOrigin] - Preferred production origin override (defaults to https://perceev.com)
+ * @param {string} [preferredOrigin] - Preferred production origin override (defaults to https://perceev.xyz)
  * @returns {string} Absolute canonical URL
  */
 export function getCanonicalUrl(pathOrUrl = "/", preferredOrigin = PREFERRED_PRODUCTION_ORIGIN) {
