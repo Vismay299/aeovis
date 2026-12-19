@@ -8,6 +8,7 @@ import CardGlow from "@/components/app/motion/CardGlow";
 import PaletteSwitcher from "@/components/app/theme/PaletteSwitcher";
 import { buildThemeInitScript } from "@/shared/theme/theme";
 import { BASE_PALETTE, BASE_SHAPE, buildPaletteInitScript } from "@/shared/theme/palette";
+import { PREFERRED_PRODUCTION_ORIGIN } from "@/server/publicSite.mjs";
 
 // The base scheme and shape are set on <html> for every visitor. The dock
 // that tries variants of them is a local review tool: it shows in
@@ -16,7 +17,7 @@ const PALETTE_REVIEW =
   process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_PALETTE_REVIEW === "1";
 
 export const metadata = {
-  metadataBase: new URL("https://perceev.com"),
+  metadataBase: new URL(PREFERRED_PRODUCTION_ORIGIN),
   title: "Perceev | Answer Engine Intelligence",
   description:
     "AI is answering your buyers. Perceev asks the answer engines unbranded buyer questions and reports which brand each answer names.",
