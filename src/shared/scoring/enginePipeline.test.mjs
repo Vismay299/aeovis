@@ -222,9 +222,11 @@ test("resolveEnabledEngines parses comma-separated list", () => {
   else delete process.env.BRIGHTDATA_API_KEY;
 });
 
-test("resolveEnabledEngines accepts one shared OpenRouter key for both model engines", () => {
+test("one shared OpenRouter key enables Perplexity, but not ChatGPT, which answers only from DataForSEO", () => {
   const names = [
     "ENGINES",
+    "DATAFORSEO_API_KEY",
+    "ANSWER_ENGINE_ROUTES",
     "BRIGHTDATA_API_KEY",
     "OPENAI_API_KEY",
     "PERPLEXITY_API_KEY",
@@ -242,7 +244,15 @@ test("resolveEnabledEngines accepts one shared OpenRouter key for both model eng
   delete process.env.OPENROUTER_API_KEY;
   delete process.env.LLM_BASE_URL;
   delete process.env.OPENROUTER_BASE_URL;
+  delete process.env.DATAFORSEO_API_KEY;
+  delete process.env.ANSWER_ENGINE_ROUTES;
   try {
+    assert.deepEqual(
+      resolveEnabledEngines().map((engine) => engine.name),
+      ["perplexity"]
+    );
+    // A DataForSEO key is what brings ChatGPT back.
+    process.env.DATAFORSEO_API_KEY = "dfs-test-key";
     assert.deepEqual(
       resolveEnabledEngines().map((engine) => engine.name),
       ["chatgpt", "perplexity"]

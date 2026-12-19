@@ -175,6 +175,17 @@ export function credentialNamesFor(engine) {
   );
 }
 
+/**
+ * The variables that would fix a missing credential for the route this engine
+ * would really take. routeSatisfied judges the effective route, so the fix it
+ * names must be for that route too: an engine that answers only from DataForSEO
+ * is fixed by DATAFORSEO_API_KEY, not by its old native or gateway keys.
+ */
+function missingCredentialNames(engine, env, opts = {}) {
+  const route = opts.route ?? effectiveEngineRoute(engine, env, opts);
+  return route === "dataforseo" ? ["DATAFORSEO_API_KEY"] : credentialNamesFor(engine);
+}
+
 export function effectiveEngineRoute(engine, env, opts = {}) {
   if (opts.route) return opts.route;
   const raw = env?.ANSWER_ENGINE_ROUTES ?? process.env.ANSWER_ENGINE_ROUTES;
@@ -460,7 +471,7 @@ export function validateEngineConfig(engine, env = {}, opts = {}) {
     };
   }
   if (!routeSatisfied(engine, env)) {
-    const names = credentialNamesFor(engine);
+    const names = missingCredentialNames(engine, env, opts);
     return {
       ok: false,
       configured: false,
@@ -566,7 +577,7 @@ export function planEngineCanary(engine, env = {}, opts = {}) {
   }
 
   if (!routeSatisfied(engine, env)) {
-    const names = credentialNamesFor(engine);
+    const names = missingCredentialNames(engine, env, opts);
     return {
       ...empty,
       refusal: {
