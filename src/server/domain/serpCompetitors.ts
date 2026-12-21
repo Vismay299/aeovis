@@ -27,6 +27,20 @@ import { formatCompetitorsResearchSummary } from "./researchLog.ts";
 import { AppError } from "../../shared/http/appError.ts";
 import { toResearchError } from "../research/providerErrors.ts";
 import { isFeatureEnabled } from "../features/flags.ts";
+import type { CreditCharge } from "../billing/credits.ts";
+
+async function refundCharge(charge: CreditCharge | null, reason: string): Promise<void> {
+  if (!charge) return;
+  try {
+    await charge.refund(reason);
+  } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code ?? "")
+        : "";
+    console.error("[billing] credit refund failed", { reason, code: code || null });
+  }
+}
 
 export const DOMAIN_CACHE_SCOPE = "workspace" as const;
 export const DOMAIN_TTL_SECONDS = 12 * 60 * 60; // 12 hours
@@ -314,6 +328,7 @@ export async function runSerpCompetitorsRequest(
 
   const limit = i.limit ?? 50;
 
+  let charge: CreditCharge | null = null;
   if (!i.cacheOnly) {
     const pricingCtx: PricingContext = {
       brandKey: ws.brandKey,
@@ -322,7 +337,7 @@ export async function runSerpCompetitorsRequest(
       now: new Date(),
     };
     const approveFn = deps?.requireApprovedPrice ?? requireApprovedPrice;
-    await approveFn(
+    const approved = await approveFn(
       "domain.competitors.run",
       pricingCtx,
       {
@@ -334,7 +349,9 @@ export async function runSerpCompetitorsRequest(
         limit,
       },
       i.maxUsd,
+      { idempotencyKey: `domain.competitors:${i.requestId}` },
     );
+    charge = approved.charge ?? null;
   }
 
   const labs = deps?.labs ?? createLabsClient();
@@ -378,6 +395,7 @@ export async function runSerpCompetitorsRequest(
       serviceDeps,
     );
   } catch (err) {
+    await refundCharge(charge, "domain_competitors_failed");
     throw toResearchError(err, {
       unavailableCode: "domain_unavailable",
       unavailableMessage: "Domain data is unavailable right now. Please retry.",
@@ -385,12 +403,15 @@ export async function runSerpCompetitorsRequest(
   }
 
   if (!result) {
+    await refundCharge(charge, "not_cached");
     return {
       status: "not_cached",
       keywordCount: i.keywords.length,
       competitors: [],
     };
   }
+
+  await charge?.complete();
 
   if (!result.cached && !i.cacheOnly) {
     const appendFn = deps?.appendResearch ?? defaultAppendResearch;

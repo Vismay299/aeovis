@@ -11,7 +11,21 @@ import {
 } from "../../../../../server/questions/promptResearch.ts";
 import { cached } from "../../../../../server/cache/providerCache.ts";
 import { captureServerEvent } from "../../../../../shared/telemetry/server.ts";
+import type { CreditCharge } from "../../../../../server/billing/credits.ts";
 import "../../../../../shared/pricing/actions/index.ts";
+
+async function refundCharge(charge: CreditCharge | null, reason: string): Promise<void> {
+  if (!charge) return;
+  try {
+    await charge.refund(reason);
+  } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code ?? "")
+        : "";
+    console.error("[billing] credit refund failed", { reason, code: code || null });
+  }
+}
 
 export const maxDuration = 120;
 export const dynamic = "force-dynamic";
@@ -83,7 +97,9 @@ export async function POST(
       pricingCtx,
       { keyword: body.keyword },
       body.maxUsd,
+      { idempotencyKey: `questions.research:${body.requestId}` },
     );
+    const charge: CreditCharge | null = approval.charge ?? null;
 
     const researchFn = deps?.researchQuestions ?? researchQuestions;
     // F26 §6.2.7 `questions:researched { results, cached }`: the service does not
@@ -101,12 +117,19 @@ export async function POST(
       if (outcome.hit) cacheReads.hits += 1;
       return outcome;
     }) as unknown as typeof cached;
-    const result = await researchFn(
-      ws.admin,
-      ws,
-      { ...body, maxUsd: approval.approvedMaxUsd },
-      { ...deps, cached: countedCached },
-    );
+    let result;
+    try {
+      result = await researchFn(
+        ws.admin,
+        ws,
+        { ...body, maxUsd: approval.approvedMaxUsd },
+        { ...deps, cached: countedCached },
+      );
+    } catch (err) {
+      await refundCharge(charge, "questions_research_failed");
+      throw err;
+    }
+    await charge?.complete();
 
     try {
       void captureServerEvent({

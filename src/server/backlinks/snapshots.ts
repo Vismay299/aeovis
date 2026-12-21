@@ -7,6 +7,9 @@ import { normalizeBacklinksTarget } from "../../shared/providers/dataforseo/back
 import type { BacklinksSummaryItem } from "../../shared/providers/dataforseo/backlinks.ts";
 import type { BacklinksOverviewResult } from "./backlinksOverviewSchema.ts";
 import type { ScheduleInterval } from "../../shared/schedule.ts";
+import type { PriceQuote } from "../../shared/pricing.ts";
+import type { beginCharge } from "../billing/credits.ts";
+import type { getBillingState } from "../billing/state.ts";
 
 export const SNAPSHOT_SKIP_REASONS = [
   "snapshots_disabled",
@@ -364,6 +367,9 @@ export type SnapshotScheduleDeps = {
   quote?: typeof quotePricedAction;
   isBrandActive?: (brandKey: string) => Promise<boolean>;
   now?: () => Date;
+  env?: Record<string, string | undefined>;
+  getBillingState?: typeof getBillingState;
+  beginCharge?: typeof beginCharge;
 };
 
 export async function evaluateScheduledSnapshot(
@@ -371,7 +377,7 @@ export async function evaluateScheduledSnapshot(
   item: DueSnapshotTarget,
   _plan: { run: string; next: string; missed: string[] },
   deps?: SnapshotScheduleDeps,
-): Promise<{ skip: string } | { start: { approvedMaxUsd: number } }> {
+): Promise<{ skip: string } | { start: { approvedMaxUsd: number; quote: PriceQuote } }> {
   const enabled = await (deps?.isFeatureEnabled ?? isFeatureEnabled)("backlink_snapshots", item.brandKey);
   if (!enabled) return { skip: "snapshots_disabled" };
   let active = item.workspaceActive;
@@ -384,12 +390,12 @@ export async function evaluateScheduledSnapshot(
   if (!active) return { skip: "workspace_inactive" };
   const quote = await (deps?.quote ?? quotePricedAction)(
     "backlinks.snapshots.track",
-    { brandKey: item.brandKey, admin, env: process.env, now: deps?.now?.() ?? new Date() },
+    { brandKey: item.brandKey, admin, env: deps?.env ?? process.env, now: deps?.now?.() ?? new Date() },
     { target: item.target, scope: item.scope, interval: item.interval },
   );
   if (quote.blocked) throw unavailable();
   if (quote.totalUsd > item.approvedMaxUsd) return { skip: "price_changed" };
-  return { start: { approvedMaxUsd: item.approvedMaxUsd } };
+  return { start: { approvedMaxUsd: item.approvedMaxUsd, quote } };
 }
 
 export function snapshotSummaryFromOverview(overview: BacklinksOverviewResult): BacklinksSummaryItem {

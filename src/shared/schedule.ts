@@ -368,6 +368,13 @@ const SKIP_MESSAGES: Readonly<Record<string, string>> = {
   active_scan_overlap: "A scan was already running.",
   start_failed: "The scheduled scan could not start.",
   bounded_catchup_elapsed: "Missed while scheduling was unavailable.",
+  // F30 billing
+  subscription_required:
+    "Your plan is not active. Choose a plan in Settings → Billing to resume scheduled scans.",
+  brand_slot_required:
+    "This workspace is not covered by your plan. Add a brand to your plan or choose it as an active brand in Settings → Billing.",
+  insufficient_credits:
+    "There weren't enough credits for this scan. Buy more credits or raise your monthly credits in Settings → Billing.",
 };
 
 export function skipReasonMessage(reason: string): string {

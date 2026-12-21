@@ -7,7 +7,21 @@ import { suggestKeywordsForDomain } from "../../../../../shared/rank-tracking/su
 import { isLabsLocationCode } from "../../../../../shared/keyword-locations.ts";
 import { requireApprovedPrice } from "../../../../../shared/pricing/pricedActions.ts";
 import { toResearchError } from "../../../../../server/research/providerErrors.ts";
+import type { CreditCharge } from "../../../../../server/billing/credits.ts";
 import "../../../../../shared/pricing/actions/index.ts";
+
+async function refundCharge(charge: CreditCharge | null, reason: string): Promise<void> {
+  if (!charge) return;
+  try {
+    await charge.refund(reason);
+  } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code ?? "")
+        : "";
+    console.error("[billing] credit refund failed", { reason, code: code || null });
+  }
+}
 
 export const dynamic = "force-dynamic";
 
@@ -65,18 +79,28 @@ export async function POST(request: Request, _ctx?: unknown, deps?: SuggestionsR
       pricingCtx as any,
       { domain: input.domain, locationCode: input.locationCode, languageCode: input.languageCode },
       input.maxUsd,
+      { idempotencyKey: `rank_tracking.suggestions:${input.requestId}` },
     );
-    const out = await (deps?.suggestKeywordsForDomain ?? suggestKeywordsForDomain)(ws as any, {
-      domain: input.domain,
-      locationCode: input.locationCode,
-      languageCode: input.languageCode,
-      maxUsd: approved.approvedMaxUsd,
-      cacheOnly: false,
-      requestId: input.requestId,
-    });
+    const charge: CreditCharge | null = approved.charge ?? null;
+    let out;
+    try {
+      out = await (deps?.suggestKeywordsForDomain ?? suggestKeywordsForDomain)(ws as any, {
+        domain: input.domain,
+        locationCode: input.locationCode,
+        languageCode: input.languageCode,
+        maxUsd: approved.approvedMaxUsd,
+        cacheOnly: false,
+        requestId: input.requestId,
+      });
+    } catch (err) {
+      await refundCharge(charge, "rank_suggestions_failed");
+      throw err;
+    }
     if (out === null) {
+      await refundCharge(charge, "not_cached");
       return Response.json({ keywords: null, cached: true, fetchedAt: new Date().toISOString() }, { headers: { "cache-control": "no-store" } });
     }
+    await charge?.complete();
     return Response.json({ keywords: out.keywords, cached: out.cached, fetchedAt: out.fetchedAt }, { headers: { "cache-control": "no-store" } });
   } catch (err) {
     return toErrorResponse(

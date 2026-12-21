@@ -231,7 +231,7 @@ test("run_rank_check tool", async (t) => {
         requireApprovedPrice: async (_action, _pCtx, _input, maxUsd) => {
           approvedCalled = true;
           assert.equal(maxUsd, 10);
-          return { approvedMaxUsd: 1.25, quote: {} as any, source: "dialog" };
+          return { approvedMaxUsd: 1.25, quote: {} as any, source: "dialog", credits: null, charge: null };
         },
         beginRankCheckRun: async (_ws, input) => {
           beginCalled = true;
@@ -264,7 +264,7 @@ test("run_rank_check tool", async (t) => {
       brand: { brandKey: "acme" },
       deps: {
         repo: mockRepo as any,
-        requireApprovedPrice: async () => ({ approvedMaxUsd: 1.0, quote: {} as any, source: "dialog" }),
+        requireApprovedPrice: async () => ({ approvedMaxUsd: 1.0, quote: {} as any, source: "dialog", credits: null, charge: null }),
         beginRankCheckRun: async () => ({ ok: false, reason: "already_running", activeRunId: "run-active" }),
       },
     };

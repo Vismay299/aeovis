@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { randomUUID } from "node:crypto";
 import { AppError } from "../../../shared/http/appError.ts";
 import {
   requireApprovedPrice,
@@ -11,6 +12,9 @@ import {
 import { startContentJob } from "../../../shared/content/contentWorker.js";
 import { keepAlive } from "../../keepAlive.js";
 import { runInBackground } from "../../background.js";
+import { beginCharge, type CreditCharge } from "../../billing/credits.ts";
+import { getBillingState } from "../../billing/state.ts";
+import { rateFor } from "../../../shared/billing/rateCard.ts";
 import type { ToolDefinition, ToolHandlerContext } from "../types.ts";
 
 const draftInput = z.strictObject({
@@ -79,6 +83,10 @@ export type ContentDraftDeps = {
   createContentJob?: CreateJob;
   startContentJob?: StartJob;
   keepAlive?: KeepAlive;
+  getBillingState?: typeof getBillingState;
+  beginCharge?: typeof beginCharge;
+  rateFor?: typeof rateFor;
+  env?: Record<string, string | undefined>;
 };
 
 export type ListContentItemsDeps = Record<string, never>;
@@ -111,31 +119,115 @@ export function createStartContentDraftTool(
       const pricingCtx: PricingContext = {
         brandKey: ctx.brand.brandKey,
         admin: ctx.admin,
-        env: process.env,
+        env: deps.env ?? process.env,
         now: new Date(),
       };
 
       const approveFn = deps.requireApprovedPrice ?? requireApprovedPrice;
-      await approveFn("content.draft.run", pricingCtx, { format: input.format }, input.maxUsd);
+      const approved = await approveFn(
+        "content.draft.run",
+        pricingCtx,
+        { format: input.format },
+        input.maxUsd,
+        { charge: false },
+      );
+
+      // Billing-managed workspaces hold the draft's credits before the job is
+      // created and attach them to the content job (F30-AC-10/13). Unmanaged
+      // workspaces make no credit calls.
+      const billingState = await (deps.getBillingState ?? getBillingState)(
+        ctx.admin,
+        ctx.brand.brandKey,
+        { env: pricingCtx.env },
+      );
+      let charge: CreditCharge | null = null;
+      if (billingState.managed) {
+        const rateEntry = (deps.rateFor ?? rateFor)("content.draft.run");
+        const credits = rateEntry
+          ? rateEntry.credits({
+              quote: {
+                totalUsd: approved.quote.totalUsd,
+                units: (Array.isArray(approved.quote.units) ? approved.quote.units : []).map(
+                  (unit) => ({ key: unit.key, count: unit.count }),
+                ),
+              },
+              input: { format: input.format },
+            })
+          : 60;
+        charge = await (deps.beginCharge ?? beginCharge)(ctx.admin, {
+          brandKey: ctx.brand.brandKey,
+          accountId: billingState.accountId,
+          action: "content.draft.run",
+          credits,
+          idempotencyKey: `content.draft:${randomUUID()}`,
+          subject: null,
+        });
+      }
 
       const createFn = deps.createContentJob ?? defaultCreateJob;
-      const job = await createFn(
-        {
-          brand: ctx.brand.brandKey,
-          playbook: input.format,
-          input: {
-            query: input.topic,
-            brief: input.brief,
-            brand_name: ctx.brand.display_name,
-            url: ctx.brand.website,
+      let job: ContentJob;
+      try {
+        job = await createFn(
+          {
+            brand: ctx.brand.brandKey,
+            playbook: input.format,
+            input: {
+              query: input.topic,
+              brief: input.brief,
+              brand_name: ctx.brand.display_name,
+              url: ctx.brand.website,
+            },
           },
-        },
-        { client: ctx.admin },
-      );
+          { client: ctx.admin },
+        );
+      } catch (err) {
+        if (charge) {
+          try {
+            await charge.refund("content_create_failed");
+          } catch (refundErr) {
+            console.error("[content] credit refund failed after create:", refundErr);
+          }
+        }
+        throw err;
+      }
+      if (charge) {
+        try {
+          await charge.attach({ kind: "content_job", id: job.id });
+        } catch (attachErr) {
+          console.error("[content] credit attach failed:", attachErr);
+          try {
+            await charge.refund("content_attach_failed");
+          } catch (refundErr) {
+            console.error("[content] credit refund failed after attach:", refundErr);
+          }
+          throw new AppError(
+            500,
+            "content_attach_failed",
+            "The content draft could not be started. Please try again.",
+          );
+        }
+      }
 
       const startFn = deps.startContentJob ?? defaultStartJob;
       const keepAliveFn = deps.keepAlive ?? defaultKeepAlive;
-      runInBackground({ kind: "content-job", jobId: job.id }, () => startFn(job.id), { label: "assistant-content", hold: keepAliveFn });
+      runInBackground(
+        { kind: "content-job", jobId: job.id },
+        async () => {
+          try {
+            await startFn(job.id);
+          } catch (err) {
+            if (charge) {
+              try {
+                await charge.refund("content_start_failed");
+              } catch (refundErr) {
+                console.error("[content] credit refund failed after start:", refundErr);
+              }
+            }
+            throw err;
+          }
+        },
+        { label: "assistant-content", hold: keepAliveFn },
+      );
 
       return draftOutput.parse({ jobId: job.id, status: job.status });
     },

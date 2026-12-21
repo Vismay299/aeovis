@@ -27,11 +27,25 @@ import {
 } from "../../../../../server/backlinks/researchLog.ts";
 import { toResearchError } from "../../../../../server/research/providerErrors.ts";
 import { keepAlive } from "../../../../../server/keepAlive.js";
+import type { CreditCharge } from "../../../../../server/billing/credits.ts";
 import {
   listSnapshotTargets,
   recordLookupSnapshot,
   type SnapshotTarget,
 } from "../../../../../server/backlinks/snapshots.ts";
+
+async function refundCharge(charge: CreditCharge | null, reason: string): Promise<void> {
+  if (!charge) return;
+  try {
+    await charge.refund(reason);
+  } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code ?? "")
+        : "";
+    console.error("[billing] credit refund failed", { reason, code: code || null });
+  }
+}
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -105,9 +119,10 @@ export async function POST(
 
     const target = normalizeBacklinksTarget(body.target, { scope: body.scope });
 
+    let charge: CreditCharge | null = null;
     if (!body.cacheOnly) {
       const approveFn = deps?.requireApprovedPrice ?? requireApprovedPrice;
-      await approveFn(
+      const approved = await approveFn(
         "backlinks.lookup.run",
         {
           brandKey: workspace.brandKey,
@@ -122,7 +137,9 @@ export async function POST(
           pageSize: body.pageSize ?? 50,
         },
         body.maxUsd,
+        { idempotencyKey: `backlinks.research:${body.requestId}:summary` },
       );
+      charge = approved.charge ?? null;
     }
 
     const client = (deps?.createBacklinksClient ?? createBacklinksClient)();
@@ -169,6 +186,7 @@ export async function POST(
         serviceDeps,
       );
     } catch (err) {
+      await refundCharge(charge, "backlinks_lookup_failed");
       throw toResearchError(err, {
         unavailableCode: "backlinks_unavailable",
         unavailableMessage: "Backlink data is unavailable right now. Please retry.",
@@ -176,6 +194,7 @@ export async function POST(
     }
 
     if (!result) {
+      await refundCharge(charge, "not_cached");
       return json({
         status: "not_cached",
         target: target.apiTarget,
@@ -183,6 +202,8 @@ export async function POST(
         scope: target.scope,
       });
     }
+
+    await charge?.complete();
 
     const ownHost = (workspace.brand?.website_host ?? "")
       .toLowerCase()

@@ -21,6 +21,9 @@ import { getLatestResults } from "./results.ts";
 import { beginRankCheckRun } from "./runGuards.ts";
 import { assertTrackedLocation } from "./market.ts";
 import { requireApprovedPrice, type PricingContext } from "../pricing/pricedActions.ts";
+import { getBillingState } from "../../server/billing/state.ts";
+import { beginCharge } from "../../server/billing/credits.ts";
+import { rateFor } from "../billing/rateCard.ts";
 import "../pricing/actions/index.ts";
 
 export type RankTrackingToolBrand = {
@@ -42,6 +45,10 @@ export type RankTrackingToolContext = {
     beginRankCheckRun?: typeof beginRankCheckRun;
     requireApprovedPrice?: typeof requireApprovedPrice;
     assertTrackedLocation?: typeof assertTrackedLocation;
+    getBillingState?: typeof getBillingState;
+    beginCharge?: typeof beginCharge;
+    rateFor?: typeof rateFor;
+    env?: Record<string, string | undefined>;
   };
 };
 
@@ -204,7 +211,7 @@ export const runRankCheckTool = {
     const pricingCtx: PricingContext = {
       brandKey: ctx.brand.brandKey,
       admin: ctx.admin,
-      env: process.env,
+      env: ctx.deps?.env ?? process.env,
       now: new Date(),
     };
     const requireFn = ctx.deps?.requireApprovedPrice ?? requireApprovedPrice;
@@ -217,6 +224,7 @@ export const runRankCheckTool = {
         method: "live",
       } as any,
       input.maxUsd,
+      { charge: false },
     );
 
     const beginFn = ctx.deps?.beginRankCheckRun ?? beginRankCheckRun;
@@ -227,8 +235,16 @@ export const runRankCheckTool = {
         trigger: "manual",
         keywordIds: input.keywordIds,
         approvedMaxUsd: approved.approvedMaxUsd,
+        quote: approved.quote,
       },
-      { admin: ctx.admin, repo },
+      {
+        admin: ctx.admin,
+        repo,
+        ...(ctx.deps?.getBillingState ? { getBillingState: ctx.deps.getBillingState } : {}),
+        ...(ctx.deps?.beginCharge ? { beginCharge: ctx.deps.beginCharge } : {}),
+        ...(ctx.deps?.rateFor ? { rateFor: ctx.deps.rateFor } : {}),
+        ...(ctx.deps?.env ? { env: ctx.deps.env } : {}),
+      },
     );
 
     if (!res.ok) {

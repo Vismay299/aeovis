@@ -72,6 +72,8 @@ test("research_keywords tool", async (t) => {
           approvedMaxUsd: 0.1,
           quote: {} as any,
           source: "dialog",
+          credits: null,
+          charge: null,
         }),
         research: async (_input, deps) => {
           researchCalled = true;

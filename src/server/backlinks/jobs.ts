@@ -9,6 +9,11 @@ import { getSupabaseAdmin } from "../../shared/supabase/admin.js";
 import { runDueSchedules } from "../schedules/runDue.ts";
 import { SpendRefused } from "../../shared/spend/errors.ts";
 import { createBacklinksClient } from "../../shared/providers/dataforseo/backlinks.ts";
+import { floorCredits } from "../../shared/billing/rateCard.ts";
+import type { PriceQuote } from "../../shared/pricing.ts";
+import { AppError } from "../../shared/http/appError.ts";
+import { beginCharge, type CreditCharge } from "../billing/credits.ts";
+import { getBillingState } from "../billing/state.ts";
 import {
   advanceSnapshotTarget,
   blockSnapshotTarget,
@@ -74,7 +79,10 @@ export function registerBacklinkSnapshotJobs(deps: BacklinkSnapshotJobsDeps = {}
         const items = await ctx.step.do("list", DB_STEP, () =>
           (bound.listDue ?? listDueSnapshotTargets)(admin, now, 20),
         );
-        const result = await runDueSchedules<DueSnapshotTarget, { approvedMaxUsd: number }>({
+        const result = await runDueSchedules<
+          DueSnapshotTarget,
+          { approvedMaxUsd: number; quote: PriceQuote }
+        >({
           items,
           now: now.getTime(),
           evaluate: (item, plan) =>
@@ -87,7 +95,43 @@ export function registerBacklinkSnapshotJobs(deps: BacklinkSnapshotJobsDeps = {}
               now,
             );
             if (!advanced) return { started: false, reason: "concurrent_change" };
+            const scheduleDeps = bound.scheduleDeps ?? undefined;
+            const env = scheduleDeps?.env ?? process.env;
+            let charge: CreditCharge | null = null;
             try {
+              // Billing-managed workspaces pay credits per snapshot at tick time:
+              // max(5, floorCredits(quote)) (F30-AC-10/13). Unmanaged workspaces make
+              // no credit calls.
+              const billingState = await (scheduleDeps?.getBillingState ?? getBillingState)(
+                admin,
+                item.brandKey,
+                { env },
+              );
+              if (billingState.managed) {
+                if (!billingState.canSpend) {
+                  const reason =
+                    billingState.slot === "active"
+                      ? "subscription_required"
+                      : "brand_slot_required";
+                  await (bound.blockTarget ?? blockSnapshotTarget)(
+                    admin,
+                    item,
+                    plan,
+                    reason,
+                    now,
+                  );
+                  return { started: false, reason };
+                }
+                const credits = Math.max(5, floorCredits(start.quote.totalUsd));
+                charge = await (scheduleDeps?.beginCharge ?? beginCharge)(admin, {
+                  brandKey: item.brandKey,
+                  accountId: billingState.accountId,
+                  action: "backlinks.snapshots.track",
+                  credits,
+                  idempotencyKey: `backlinks.snapshot:${item.key}:${plan.run}`,
+                  subject: null,
+                });
+              }
               const client = (bound.createBacklinksClient ?? createBacklinksClient)();
               const summary = await client.summary(
                 {
@@ -107,10 +151,35 @@ export function registerBacklinkSnapshotJobs(deps: BacklinkSnapshotJobsDeps = {}
                 summary,
                 capturedAt: new Date(plan.run),
               });
+              if (charge) {
+                try {
+                  await charge.complete();
+                } catch (completeErr) {
+                  console.error(
+                    `[backlinks.snapshots] credit complete failed for ${item.key}:`,
+                    completeErr,
+                  );
+                }
+              }
               return { started: true };
             } catch (error) {
+              if (charge) {
+                try {
+                  await charge.refund("snapshot_failed");
+                } catch (refundErr) {
+                  console.error(
+                    `[backlinks.snapshots] credit refund failed for ${item.key}:`,
+                    refundErr,
+                  );
+                }
+              }
               if (error instanceof SpendRefused) {
                 const reason = spendSkipReason(error);
+                await (bound.blockTarget ?? blockSnapshotTarget)(admin, item, plan, reason, now);
+                return { started: false, reason };
+              }
+              if (error instanceof AppError && error.status === 402) {
+                const reason = error.code || "insufficient_credits";
                 await (bound.blockTarget ?? blockSnapshotTarget)(admin, item, plan, reason, now);
                 return { started: false, reason };
               }

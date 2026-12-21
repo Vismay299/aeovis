@@ -188,7 +188,7 @@ export async function updateConfig(ws: Workspace, configId: string, body: Update
     const approvedMax = config.approved_max_usd;
     if (q.totalUsd > (approvedMax ?? 0)) {
       if (body.maxUsd == null) throw new AppError(400, "approval_required", "Approval required.", { details: { quote: q } });
-      const approved = await requireFn("rank_tracking.config.save", { brandKey: ws.brandKey, admin: ws.admin } as any, { configId, devices: newDevices, serpDepth: newDepth, scheduleInterval: newInterval } as any, body.maxUsd);
+      const approved = await requireFn("rank_tracking.config.save", { brandKey: ws.brandKey, admin: ws.admin } as any, { configId, devices: newDevices, serpDepth: newDepth, scheduleInterval: newInterval } as any, body.maxUsd, { charge: false });
       await recordFn(ws.admin, { brandKey: ws.brandKey, action: "rank_tracking.config.save", approvedMaxUsd: body.maxUsd, quote: approved.quote, source: "schedule", subject: { kind: "rank_tracking_config", id: configId } });
       patch.approved_max_usd = body.maxUsd;
     }
@@ -288,7 +288,7 @@ export async function addKeywords(ws: Workspace, configId: string, body: AddKeyw
         devices: config.devices,
         serpDepth: config.serp_depth,
         scheduleInterval: config.schedule_interval,
-      } as any, body.maxUsd);
+      } as any, body.maxUsd, { charge: false });
       await recordFn(ws.admin, { brandKey: ws.brandKey, action: "rank_tracking.config.save", approvedMaxUsd: body.maxUsd, quote: approved.quote, source: "dialog", subject: { kind: "rank_tracking_config", id: configId } });
       await repo.updateConfig(ws.brandKey, configId, { approved_max_usd: body.maxUsd } as any);
       approval = { approvedMaxUsd: body.maxUsd, quote: q };

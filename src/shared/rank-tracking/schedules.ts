@@ -20,6 +20,10 @@ import {
 } from "../../server/schedules/runDue.ts";
 import { createRankTrackingRepository } from "./repository.ts";
 import { beginRankCheckRun } from "./runGuards.ts";
+import { getBillingState } from "../../server/billing/state.ts";
+import { beginCharge } from "../../server/billing/credits.ts";
+import { rateFor } from "../billing/rateCard.ts";
+import type { PriceQuote } from "../pricing.ts";
 
 export type AdmissionConfig = { id: string; keywordCount: number; devices: Devices };
 export type AdmissionResult = {
@@ -77,7 +81,7 @@ export type RankScheduleItem = DueItem & {
   devices: Devices;
 };
 
-export type RankScheduleStart = { approvedMaxUsd: number };
+export type RankScheduleStart = { approvedMaxUsd: number; quote?: PriceQuote };
 
 export type RankScheduleTickResult = {
   started: number;
@@ -96,6 +100,9 @@ export type RankScheduleDeps = {
   beginRankCheckRun?: typeof beginRankCheckRun;
   enqueueJob?: (kind: string, payload: unknown, opts: Record<string, unknown>) => Promise<{ jobId: string; deduped: boolean }>;
   getJobStatus?: (jobId: string) => Promise<{ status: string }>;
+  getBillingState?: typeof getBillingState;
+  beginCharge?: typeof beginCharge;
+  rateFor?: typeof rateFor;
   env?: Record<string, string | undefined>;
   now?: () => Date;
   logger?: Pick<Console, "error" | "warn">;
@@ -196,7 +203,29 @@ export async function evaluateRankSchedule(
   if (quoteExceeds(fresh.totalUsd, item.approvedMaxUsd)) {
     return { skip: "price_changed" };
   }
-  return { start: { approvedMaxUsd: item.approvedMaxUsd } };
+  // Billing-managed workspaces: a blocked credits quote or an account/slot that
+  // cannot spend skips the window with the same reason codes (F30-AC-11/13).
+  const freshCredits = (
+    fresh as {
+      credits?: { blocked?: { code?: string } | null; included?: boolean };
+    }
+  ).credits;
+  const blockedCode = freshCredits?.blocked?.code;
+  if (blockedCode) return { skip: blockedCode };
+  const billingState =
+    deps?.getBillingState || deps?.admin
+      ? await (deps?.getBillingState ?? getBillingState)(
+          deps?.admin ?? null,
+          item.brandKey,
+          { env: deps?.env ?? process.env },
+        )
+      : null;
+  if (billingState?.managed && !billingState.canSpend) {
+    return {
+      skip: billingState.slot === "active" ? "subscription_required" : "brand_slot_required",
+    };
+  }
+  return { start: { approvedMaxUsd: item.approvedMaxUsd, quote: fresh } };
 }
 
 export async function startRankSchedule(
@@ -215,20 +244,46 @@ export async function startRankSchedule(
   );
   if (!claimed) return { started: false, reason: "concurrent_change" };
   const begin = deps?.beginRankCheckRun ?? beginRankCheckRun;
-  const begun = await begin(
-    { brandKey: item.brandKey, userId: null },
-    {
-      configId: item.key,
-      trigger: "scheduled",
-      approvedMaxUsd: start.approvedMaxUsd,
-    },
-    {
-      ...(deps?.repo ? { repo: deps.repo } : {}),
-      ...(deps?.admin ? { admin: deps.admin } : {}),
-      ...(deps?.enqueueJob ? { enqueueJob: deps.enqueueJob } : {}),
-      ...(deps?.getJobStatus ? { getJobStatus: deps.getJobStatus } : {}),
-    } as Parameters<typeof beginRankCheckRun>[2],
-  );
+  let begun: Awaited<ReturnType<typeof beginRankCheckRun>>;
+  try {
+    begun = await begin(
+      { brandKey: item.brandKey, userId: null },
+      {
+        configId: item.key,
+        trigger: "scheduled",
+        approvedMaxUsd: start.approvedMaxUsd,
+        ...(start.quote ? { quote: start.quote } : {}),
+      },
+      {
+        ...(deps?.repo ? { repo: deps.repo } : {}),
+        ...(deps?.admin ? { admin: deps.admin } : {}),
+        ...(deps?.enqueueJob ? { enqueueJob: deps.enqueueJob } : {}),
+        ...(deps?.getJobStatus ? { getJobStatus: deps.getJobStatus } : {}),
+        ...(deps?.getBillingState ? { getBillingState: deps.getBillingState } : {}),
+        ...(deps?.beginCharge ? { beginCharge: deps.beginCharge } : {}),
+        ...(deps?.rateFor ? { rateFor: deps.rateFor } : {}),
+        ...(deps?.env ? { env: deps.env } : {}),
+      } as Parameters<typeof beginRankCheckRun>[2],
+    );
+  } catch (err) {
+    if (err instanceof AppError && err.status === 402) {
+      const reason = err.code || "insufficient_credits";
+      const blocked = await repo.claimConfig(
+        item.brandKey,
+        item.key,
+        plan.next,
+        plan.next,
+        { reason },
+      );
+      if (!blocked) {
+        console.warn("[rank-schedules] billing block lost to concurrent change", {
+          configId: item.key,
+        });
+      }
+      return { started: false, reason };
+    }
+    throw err;
+  }
   if (!begun.ok) {
     const restored = await repo.claimConfig(
       item.brandKey,

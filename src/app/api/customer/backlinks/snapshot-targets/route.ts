@@ -103,6 +103,7 @@ export async function POST(request: Request, _ctx?: unknown, deps?: SnapshotTarg
       { brandKey: workspace.brandKey, admin: workspace.admin, env: process.env, now: new Date() },
       { target: input.target, scope: input.scope, interval: input.interval },
       input.maxUsd,
+      { charge: false },
     );
     const targetId = deps?.randomUUID ? deps.randomUUID() : crypto.randomUUID();
     const approvalId = await (deps?.recordApproval ?? recordApproval)(workspace.admin, {

@@ -7,6 +7,7 @@ import {
   jsonOk,
   parseBody,
   parseParams,
+  refundCharge,
   respond,
   type LocalRouteDeps,
   type RouteContext,
@@ -27,14 +28,22 @@ export async function POST(
     // The saved business supplies the identifier; a foreign or unknown id is a 404 before any quote.
     const business = await localStoreFor(ws, deps).getBusiness(ws.brandKey, businessId);
     if (!business) throw businessNotFound();
-    const approvedMaxUsd = await approve(
+    const { approvedMaxUsd, charge } = await approve(
       "local.profile.lookup",
       ws,
       { identifier: business.cid ? { cid: business.cid } : { placeId: business.place_id ?? undefined } },
       body.maxUsd,
       deps,
+      { idempotencyKey: `local.profile:${body.requestId}` },
     );
-    const profile = await refreshBusinessProfile(ws, businessId, { maxUsd: approvedMaxUsd, requestId: body.requestId }, deps);
+    let profile;
+    try {
+      profile = await refreshBusinessProfile(ws, businessId, { maxUsd: approvedMaxUsd, requestId: body.requestId }, deps);
+    } catch (err) {
+      await refundCharge(charge, "local_profile_failed");
+      throw err;
+    }
+    await charge?.complete();
     return jsonOk({ profile });
   });
 }

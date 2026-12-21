@@ -408,6 +408,7 @@ export async function decideApproval(
         { brandKey: i.ws.brandKey, admin, env, now: now() },
         row.quote_input,
         i.maxUsd,
+        { charge: false },
       );
       approvedMaxUsd = approved.approvedMaxUsd;
       freshQuote = approved.quote;

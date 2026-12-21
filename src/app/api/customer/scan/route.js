@@ -62,6 +62,7 @@ export async function POST(request, _ctx, deps) {
         ctx,
         { panelKey: body.panel_key ?? "default", ...(body.aioOnly ? { aioOnly: true } : {}) },
         body.maxUsd,
+        { charge: false },
       );
     } catch (err) {
       if (err instanceof AppError && err.code === "panel_not_approved") {
@@ -85,6 +86,8 @@ export async function POST(request, _ctx, deps) {
         panelKey: body.panel_key ?? "default",
         brandDisplayName: workspace.brand.display_name,
         url: workspace.brand.website || "",
+        env: ctx.env,
+        now: ctx.now,
         legacy: {
           industry,
           competitors,

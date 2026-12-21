@@ -171,6 +171,7 @@ test("claims the slot and starts a due scheduled check", async () => {
     configId: cfg.id,
     trigger: "scheduled",
     approvedMaxUsd: 10,
+    quote: { totalUsd: 0.05, blocked: null },
   });
   const after = await repo.getConfig("brand-b", cfg.id);
   assert.equal(after?.next_check_at, plan.next);

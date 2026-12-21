@@ -23,6 +23,20 @@ import {
 } from "../../../../../server/domain/domainService.ts";
 import { createLabsClient } from "../../../../../shared/providers/dataforseo/labs.ts";
 import { toResearchError } from "../../../../../server/research/providerErrors.ts";
+import type { CreditCharge } from "../../../../../server/billing/credits.ts";
+
+async function refundCharge(charge: CreditCharge | null, reason: string): Promise<void> {
+  if (!charge) return;
+  try {
+    await charge.refund(reason);
+  } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code ?? "")
+        : "";
+    console.error("[billing] credit refund failed", { reason, code: code || null });
+  }
+}
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -105,9 +119,10 @@ export async function POST(
       workspaceMarket(workspace.brand),
     );
 
+    let charge: CreditCharge | null = null;
     if (!body.cacheOnly) {
       const approveFn = deps?.requireApprovedPrice ?? requireApprovedPrice;
-      await approveFn(
+      const approved = await approveFn(
         "domain.keywords.page",
         {
           brandKey: workspace.brandKey,
@@ -123,7 +138,9 @@ export async function POST(
           pageSize: body.pageSize,
         },
         body.maxUsd,
+        { idempotencyKey: `domain.research:${body.requestId}:keywords` },
       );
+      charge = approved.charge ?? null;
     }
 
     const labs = (deps?.createLabsClient ?? createLabsClient)();
@@ -155,6 +172,7 @@ export async function POST(
         serviceDeps,
       );
     } catch (err) {
+      await refundCharge(charge, "domain_page_failed");
       throw toResearchError(err, {
         unavailableCode: "domain_unavailable",
         unavailableMessage: "Domain data is unavailable right now. Please retry.",
@@ -162,6 +180,7 @@ export async function POST(
     }
 
     if (!result) {
+      await refundCharge(charge, "not_cached");
       return json({
         status: "not_cached",
         domain: target.hostname,
@@ -169,6 +188,8 @@ export async function POST(
         pageSize: body.pageSize,
       });
     }
+
+    await charge?.complete();
 
     return json({
       status: "ok",
