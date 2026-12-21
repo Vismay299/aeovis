@@ -12,6 +12,7 @@ import type { SpendFeature } from "../../shared/spend-features.ts";
 import { assertModelPriceable, lookupModelPrice, resolveCost } from "../../shared/llmPricing.js";
 import { getLlmModel } from "../../shared/llmConfig.js";
 import { buildModel, estimateLlmUsd, openRouterCostUsd } from "./openrouter.ts";
+import { captureAiGeneration } from "../../shared/telemetry/aiGeneration.ts";
 
 export type LlmDeps = {
   env?: Record<string, string | undefined>;
@@ -189,6 +190,7 @@ export async function llmText(
     },
     deps?.spend
   );
+  const startedAt = Date.now();
   if (existing) {
     // Same (brandKey, feature, idempotencyKey) already behind a live hold, as
     // metered() treats it: running the paid call again would bill twice, and
@@ -207,6 +209,7 @@ export async function llmText(
       abortSignal: AbortSignal.timeout(timeoutMs),
     });
   } catch (err) {
+    recordGeneration(i, { model, provider, env, startedAt, maxOutputTokens, err });
     const status = statusOf(err);
     if (isAbort(err)) {
       logFailed(model, "aborted", deps);
@@ -222,6 +225,7 @@ export async function llmText(
     await settleSpend(holdId, null, { provider: providerName(provider), endpoint }, deps?.spend);
     throw err;
   }
+  recordGeneration(i, { model, provider, env, startedAt, maxOutputTokens, result, output: result.text });
   const reported = reportedOrNull(provider, result.providerMetadata);
   if (reported !== null) {
     await settleSpend(holdId, reported, { provider: providerName(provider), endpoint }, deps?.spend);
@@ -275,6 +279,7 @@ export async function llmObject<T>(
     deps?.spend
   );
   const objectHoldId = created.holdId;
+  const startedAt = Date.now();
   if (created.existing) {
     throw new AppError(409, "duplicate_paid_call", "This paid request was already made.");
   }
@@ -291,6 +296,7 @@ export async function llmObject<T>(
       output: Output.object({ schema: i.schema }),
     });
   } catch (err) {
+    recordGeneration(i, { model, provider, env, startedAt, maxOutputTokens, err });
     const status = statusOf(err);
     if (isAbort(err)) {
       logFailed(model, "aborted", deps);
@@ -307,6 +313,15 @@ export async function llmObject<T>(
     throw err;
   }
   const output = (result as { output?: unknown }).output;
+  recordGeneration(i, {
+    model,
+    provider,
+    env,
+    startedAt,
+    maxOutputTokens,
+    result,
+    output: result.text || JSON.stringify(output ?? null),
+  });
   const parsed = i.schema.safeParse(output);
   if (!parsed.success) {
     // The gateway billed for tokens it generated; a schema failure is a
@@ -375,6 +390,48 @@ export async function llmObject<T>(
     deps?.spend
   );
   return { object: parsed.data as T, usd: actual.usd, model };
+}
+
+// AI Observability: one `$ai_generation` per model call. Fire and forget, so a
+// PostHog problem can never fail or slow the call it describes.
+function recordGeneration(
+  i: LlmCallInput,
+  call: {
+    model: string;
+    provider: string;
+    env: Record<string, string | undefined>;
+    startedAt: number;
+    maxOutputTokens: number;
+    result?: {
+      usage?: { inputTokens?: number; outputTokens?: number };
+      providerMetadata?: unknown;
+    };
+    output?: string | null;
+    err?: unknown;
+  },
+): void {
+  const { result, err } = call;
+  captureAiGeneration({
+    model: call.model,
+    provider: providerName(call.provider),
+    baseUrl: (call.env.LLM_BASE_URL ?? "").trim() || null,
+    input: [
+      { role: "system", content: i.system },
+      { role: "user", content: i.prompt },
+    ],
+    output: call.output ?? null,
+    inputTokens: result?.usage?.inputTokens ?? null,
+    outputTokens: result?.usage?.outputTokens ?? null,
+    latencyMs: Date.now() - call.startedAt,
+    costUsd: result ? reportedOrNull(call.provider, result.providerMetadata) : null,
+    traceId: i.idempotencyKey,
+    spanName: i.feature,
+    isError: err !== undefined,
+    error: err === undefined ? null : isAbort(err) ? "aborted" : `http_${statusOf(err) ?? "error"}`,
+    httpStatus: err === undefined ? null : (statusOf(err) ?? null),
+    maxTokens: call.maxOutputTokens,
+    brandKey: i.brandKey,
+  });
 }
 
 function providerName(provider: string): string {

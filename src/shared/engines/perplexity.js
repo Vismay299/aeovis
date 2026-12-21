@@ -1,5 +1,6 @@
 import { classifyProviderFailure, sanitizeProviderText } from './providerFailure.js';
 import { normalizeUrl } from "../scoring/citations.js";
+import { captureAiGeneration } from "../telemetry/aiGeneration.ts";
 // `export ... from` below re-exports these for callers; this import is what
 // makes them usable INSIDE this module.
 import {
@@ -294,6 +295,7 @@ async function withRetry(leg, run, options = {}) {
 async function probeAnswer(query, apiKey, model, options = {}) {
   try {
     return await withRetry("answer", async () => {
+      const startedAt = Date.now();
       const res = await perplexityFetch(
         PERPLEXITY_CHAT_URL,
         {
@@ -333,6 +335,19 @@ async function probeAnswer(query, apiKey, model, options = {}) {
       // exists for, and throwing it away to protect a cost field would trade
       // the finding for the footnote.
       const usage = resJson.usage || null;
+      // AI Observability: this is a production LLM call (the answer-engine probe).
+      captureAiGeneration({
+        model: resJson.model || model,
+        provider: "perplexity",
+        baseUrl: PERPLEXITY_CHAT_URL,
+        input: [{ role: "user", content: query }],
+        output: text,
+        inputTokens: Number.isFinite(Number(usage?.prompt_tokens)) ? Number(usage.prompt_tokens) : null,
+        outputTokens: Number.isFinite(Number(usage?.completion_tokens)) ? Number(usage.completion_tokens) : null,
+        latencyMs: Date.now() - startedAt,
+        spanName: "engine_probe_perplexity",
+        httpStatus: res.status,
+      });
       const reported = reportedUsdCost(usage);
       let cost = null;
       let costSource = null;
