@@ -46,6 +46,8 @@ test("every builder returns its documented shape", () => {
   assert.deepEqual(keys.reports("a"), ["reports", "a"]);
   assert.deepEqual(keys.report("r1"), ["report", "r1"]);
   assert.deepEqual(keys.reportTemplates("a"), ["reportTemplates", "a"]);
+  assert.deepEqual(keys.billing("a"), ["billing", "a"]);
+  assert.deepEqual(keys.billingUsage("a", "period"), ["billingUsage", "a", "period"]);
 });
 
 test("every workspace-scoped builder puts brandKey second and is a workspace domain", () => {
@@ -105,6 +107,8 @@ test("every workspace-scoped builder puts brandKey second and is a workspace dom
     keys.explore("acme"),
     keys.reports("acme"),
     keys.reportTemplates("acme"),
+    keys.billing("acme"),
+    keys.billingUsage("acme", "period"),
   ];
   assert.equal(scoped.length, WORKSPACE_DOMAINS.size);
   for (const key of scoped) {

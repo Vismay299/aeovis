@@ -1,0 +1,35 @@
+{
+  "action": "ai_visibility.scan.run",
+  "currency": "USD",
+  "totalUsd": 0.4,
+  "expectedUsd": 0.32,
+  "units": [
+    { "key": "questions", "label": "questions", "count": 40 },
+    { "key": "engines", "label": "engines", "count": 2 },
+    { "key": "answers", "label": "answers", "count": 80 }
+  ],
+  "engineAnswers": { "aio": 40, "perplexity": 40 },
+  "lines": [
+    {
+      "label": "80 answers (40 questions x 2 engines)",
+      "quantity": 80,
+      "unitUsd": 0.005,
+      "totalUsd": 0.4
+    }
+  ],
+  "monthly": { "interval": "weekly", "runsPerMonth": 4, "totalUsd": 1.6 },
+  "warnings": [],
+  "blocked": null,
+  "credits": {
+    "required": 110,
+    "included": true,
+    "includedReason": "weekly_scan",
+    "available": 200,
+    "sufficient": true,
+    "status": "active",
+    "blocked": null
+  },
+  "priceVersion": "test",
+  "quotedAt": "2026-12-21T00:00:00.000Z",
+  "inputsHash": "0000000000000000000000000000000000000000000000000000000000000000"
+}

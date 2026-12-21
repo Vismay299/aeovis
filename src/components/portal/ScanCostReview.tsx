@@ -3,8 +3,9 @@
 import * as React from "react";
 import { usePortal } from "./PortalShell";
 import { usePriceQuote } from "@/components/app/cost/usePriceQuote";
-import { CostReviewDialog } from "@/components/app/cost/CostReviewDialog";
+import { CostReviewDialog, GoToBillingLink } from "@/components/app/cost/CostReviewDialog";
 import { Button } from "@/components/ui/button";
+import { isCreditsRefusalMessage } from "@/shared/query/errors";
 
 export function ScanCostReview() {
   const { brandKey, scan } = usePortal();
@@ -40,6 +41,7 @@ function ScanQuote({ aioOnly, selectAio }: { aioOnly: boolean; selectAio: () => 
       pending={Boolean(scan.starting)}
       priceChanged={scan.review.priceChanged}
       error={scan.review.error}
+      errorAction={isCreditsRefusalMessage(scan.review.error) ? <GoToBillingLink /> : undefined}
       blockedAction={!aioOnly && quote.data?.canRunAioOnly === true ? (
         <Button type="button" variant="outline" size="sm" onClick={selectAio}>
           Review Google AI Overview only

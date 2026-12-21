@@ -15,7 +15,9 @@ import {
 } from "@/components/ui/select";
 import { PageHeader } from "@/components/app/PageHeader";
 import { ErrorState } from "@/components/app/ErrorState";
+import { useWorkspace } from "@/components/app/workspace/WorkspaceContext";
 import { useUrlSearchState } from "@/components/app/hooks/useUrlSearchState";
+import { useBillingOverview } from "@/components/portal/billing/hooks/useBilling";
 import { formatUsd } from "@/shared/money";
 import type { WorkspaceUsage } from "@/shared/costs";
 import { trackEvent } from "@/shared/telemetry/client";
@@ -25,6 +27,7 @@ import {
   type UsageRange,
 } from "./hooks/useUsage";
 import LiquidGauge from "@/components/kokonutui/liquid-gauge";
+import { CreditsUsage } from "./CreditsUsage";
 import { UsageLimits } from "./UsageLimits";
 import { UsageChart } from "./UsageChart";
 import { UsageByFeature } from "./UsageByFeature";
@@ -63,7 +66,7 @@ const usageSearchSchema = {
 };
 
 /** Two limit cards, the chart, four feature rows, then five table rows. */
-function UsageSkeleton() {
+export function UsageSkeleton() {
   return (
     <div className="space-y-4" data-slot="usage-skeleton">
       <div className="grid gap-4 md:grid-cols-2">
@@ -191,6 +194,14 @@ export function UsagePage({ brandKey }: { brandKey: string }) {
   );
   const range = search.range;
   const timeZone = viewerTimeZone();
+  const workspace = useWorkspace();
+  const billingEnabled = workspace?.features?.billing === true;
+  const billingQuery = useBillingOverview(brandKey, {
+    enabled: billingEnabled && Boolean(brandKey),
+  });
+  const creditsManaged =
+    billingEnabled && billingQuery.data?.managed === true;
+  const billingPending = billingEnabled && billingQuery.isPending;
   const usageQuery = useUsage(brandKey, range, timeZone);
 
   const lastRangeRef = useRef<UsageRange | null>(null);
@@ -223,7 +234,11 @@ export function UsagePage({ brandKey }: { brandKey: string }) {
   );
 
   let body;
-  if (usageQuery.isPending) {
+  if (billingPending) {
+    body = <UsageSkeleton />;
+  } else if (creditsManaged) {
+    body = <CreditsUsage brandKey={brandKey} range="30d" />;
+  } else if (usageQuery.isPending) {
     body = <UsageSkeleton />;
   } else if (usageQuery.isError && !usageQuery.data) {
     body = errorView;
@@ -243,28 +258,34 @@ export function UsagePage({ brandKey }: { brandKey: string }) {
       <div className="mx-auto max-w-7xl space-y-4">
         <PageHeader
           title="Usage"
-          description="What this workspace has spent on paid data and AI calls, and how that compares with its limits."
+          description={
+            creditsManaged
+              ? "How this workspace uses its plan credits this period."
+              : "What this workspace has spent on paid data and AI calls, and how that compares with its limits."
+          }
           actions={
-            <Select
-              items={RANGE_OPTIONS}
-              value={range}
-              onValueChange={(value) => {
-                if (value === "7d" || value === "30d" || value === "90d") {
-                  setSearch({ range: value });
-                }
-              }}
-            >
-              <SelectTrigger aria-label="Date range" className="w-40">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {RANGE_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            creditsManaged || billingPending ? undefined : (
+              <Select
+                items={RANGE_OPTIONS}
+                value={range}
+                onValueChange={(value) => {
+                  if (value === "7d" || value === "30d" || value === "90d") {
+                    setSearch({ range: value });
+                  }
+                }}
+              >
+                <SelectTrigger aria-label="Date range" className="w-40">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {RANGE_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )
           }
         />
         {body}

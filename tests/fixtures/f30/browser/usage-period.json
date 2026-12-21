@@ -1,0 +1,17 @@
+{
+  "groups": [
+    { "group": "scans", "label": "Scans", "credits": 120 },
+    { "group": "research", "label": "Research", "credits": 60 }
+  ],
+  "recent": [
+    {
+      "kind": "debit",
+      "credits": 40,
+      "action": "keywords.research.run",
+      "label": "Keyword research",
+      "brandKey": "acme",
+      "createdAt": "2026-12-20T10:00:00.000Z"
+    }
+  ],
+  "totalCredits": 180
+}

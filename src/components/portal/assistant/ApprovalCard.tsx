@@ -6,12 +6,22 @@ import { AlertTriangle, Check } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  CreditsAvailableLine,
+  GoToBillingLink,
+  creditsPriceSentence,
+  quoteCreditsOf,
+} from "@/components/app/cost/CostReviewDialog";
 import { QueryError } from "@/components/app/QueryState";
 import { SpendRefusedError } from "@/components/app/SpendRefusedError";
 import { Spinner } from "@/components/ui/spinner";
 import { keys } from "@/shared/query/keys";
 import { ApiError, fetchJson } from "@/shared/query/fetchJson";
-import { isSpendRefused } from "@/shared/query/errors";
+import {
+  creditsRefusalView,
+  isCreditsRefusal,
+  isSpendRefused,
+} from "@/shared/query/errors";
 import { formatUsd, type PriceQuote } from "@/shared/pricing";
 
 export type ApprovalView = {
@@ -196,6 +206,9 @@ export function ApprovalCard({
   const bullets = useMemo(() => inputBullets(toolInput), [toolInput]);
   const alertWarnings = (currentQuote?.warnings ?? []).filter((warning) => F09_ALERT_WARNINGS.has(warning.code));
   const bulletWarnings = (currentQuote?.warnings ?? []).filter((warning) => !F09_ALERT_WARNINGS.has(warning.code));
+  const currentCredits = quoteCreditsOf(currentQuote);
+  const currentCreditsBlock = currentCredits?.blocked ?? null;
+  const priceChangedCredits = quoteCreditsOf(priceChanged?.quote);
 
   return (
     <section aria-labelledby={titleId} className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm">
@@ -205,21 +218,40 @@ export function ApprovalCard({
       </p>
 
       {liveKind === "price" && currentQuote && !expired && status !== "declined" ? (
-        <div className="mt-2 space-y-1">
-          <p className="text-xl font-semibold tabular-nums" aria-live="polite">
-            Up to {formatUsd(currentQuote.totalUsd)}
-          </p>
-          {currentQuote.lines.length > 0 ? (
-            <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
-              {currentQuote.lines.map((line, index) => (
-                <li key={index}>
-                  {line.label}: {formatUsd(line.totalUsd)}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <p className="text-xs text-muted-foreground">You pay only the provider's charge, up to this amount.</p>
-        </div>
+        currentCreditsBlock ? (
+          <Alert variant="destructive" className="mt-2">
+            <AlertDescription className="space-y-2">
+              <p>{currentCreditsBlock.message}</p>
+              {currentCreditsBlock.recovery ? (
+                <p>{currentCreditsBlock.recovery}</p>
+              ) : null}
+              <GoToBillingLink />
+            </AlertDescription>
+          </Alert>
+        ) : currentCredits ? (
+          <div className="mt-2 space-y-1" data-slot="quote-credits">
+            <p className="text-base font-medium">
+              {creditsPriceSentence(currentQuote, currentCredits)}
+            </p>
+            <CreditsAvailableLine credits={currentCredits} />
+          </div>
+        ) : (
+          <div className="mt-2 space-y-1">
+            <p className="text-xl font-semibold tabular-nums" aria-live="polite">
+              Up to {formatUsd(currentQuote.totalUsd)}
+            </p>
+            {currentQuote.lines.length > 0 ? (
+              <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
+                {currentQuote.lines.map((line, index) => (
+                  <li key={index}>
+                    {line.label}: {formatUsd(line.totalUsd)}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <p className="text-xs text-muted-foreground">You pay only the provider's charge, up to this amount.</p>
+          </div>
+        )
       ) : null}
       {liveKind === "confirm" ? (
         <p className="mt-1.5 text-xs text-muted-foreground">This acts outside Perceev.</p>
@@ -254,18 +286,27 @@ export function ApprovalCard({
         <Alert variant="warning" className="mt-2">
           <AlertTitle>The price changed</AlertTitle>
           <AlertDescription>
-            This now costs up to {formatUsd(priceChanged.quote.totalUsd)}. You approved{" "}
-            {formatUsd(priceChanged.approvedMaxUsd)}. Review the new price.
+            {priceChangedCredits
+              ? `${creditsPriceSentence(priceChanged.quote, priceChangedCredits)} Review the new price.`
+              : `This now costs up to ${formatUsd(priceChanged.quote.totalUsd)}. You approved ${formatUsd(priceChanged.approvedMaxUsd)}. Review the new price.`}
           </AlertDescription>
         </Alert>
       ) : null}
 
-      {decideError && isSpendRefused(decideError) ? (
+      {decideError && isCreditsRefusal(decideError) ? (
+        <Alert variant="destructive" className="mt-2">
+          <AlertDescription className="space-y-2">
+            <p>{creditsRefusalView(decideError).text}</p>
+            <GoToBillingLink />
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {decideError && !isCreditsRefusal(decideError) && isSpendRefused(decideError) ? (
         <div className="mt-2">
           <SpendRefusedError error={decideError} variant="inline" />
         </div>
       ) : null}
-      {decideError && !isSpendRefused(decideError) ? (
+      {decideError && !isCreditsRefusal(decideError) && !isSpendRefused(decideError) ? (
         <div className="mt-2">
           <QueryError error={decideError} fallback="The decision could not be saved." variant="inline" />
         </div>
@@ -277,6 +318,7 @@ export function ApprovalCard({
             ref={approveRef}
             className="w-full sm:w-auto"
             pending={deciding}
+            disabled={Boolean(currentCreditsBlock)}
             onClick={() => decide.mutate("approve")}
           >
             {deciding ? "Running…" : "Approve and run"}

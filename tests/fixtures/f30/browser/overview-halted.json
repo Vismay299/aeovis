@@ -1,0 +1,55 @@
+{
+  "brandKey": "acme",
+  "managed": true,
+  "role": "owner",
+  "isAccountOwner": true,
+  "accountOwnerEmail": "owner@acme.example",
+  "status": "halted",
+  "billingMode": "subscription",
+  "currency": "INR",
+  "interval": "month",
+  "plan": {
+    "brands": 1,
+    "credits": 1000,
+    "priceMinor": 519200,
+    "taxMinor": 79200,
+    "display": "₹5,192 a month"
+  },
+  "period": {
+    "start": "2026-11-21T00:00:00.000Z",
+    "end": "2026-12-21T00:00:00.000Z"
+  },
+  "pending": null,
+  "cancelAtPeriodEnd": false,
+  "credits": {
+    "available": 220,
+    "held": 0,
+    "planRemaining": 220,
+    "topupRemaining": 0,
+    "nextExpiry": "2026-12-21T00:00:00.000Z"
+  },
+  "trial": { "scanAvailable": false },
+  "workspaces": [
+    { "brandKey": "acme", "displayName": "Acme", "slotState": "active" }
+  ],
+  "payments": [
+    {
+      "id": "pay_f30_failed",
+      "createdAt": "2026-11-21T00:00:00.000Z",
+      "kind": "subscription_charge",
+      "amountMinor": 519200,
+      "taxMinor": 79200,
+      "currency": "INR",
+      "status": "failed",
+      "display": "₹5,192"
+    }
+  ],
+  "checkout": {
+    "available": true,
+    "reason": null,
+    "keyId": "rzp_test_EXAMPLE",
+    "mode": "test",
+    "inrUnitPaise": 88000
+  },
+  "reauthorizeUrl": "https://rzp.io/i/f30-reauth-example"
+}

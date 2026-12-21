@@ -1,0 +1,38 @@
+{
+  "action": "ai_visibility.scan.run",
+  "currency": "USD",
+  "totalUsd": 0.15,
+  "expectedUsd": 0.12,
+  "units": [
+    { "key": "questions", "label": "questions", "count": 10 },
+    { "key": "engines", "label": "engines", "count": 3 },
+    { "key": "answers", "label": "answers", "count": 30 }
+  ],
+  "lines": [
+    {
+      "label": "30 answers (10 questions × 3 engines)",
+      "quantity": 30,
+      "unitUsd": 0.005,
+      "totalUsd": 0.15
+    }
+  ],
+  "monthly": { "interval": "weekly", "runsPerMonth": 4, "totalUsd": 0.6 },
+  "warnings": [],
+  "blocked": null,
+  "credits": {
+    "required": 40,
+    "included": false,
+    "includedReason": null,
+    "available": 10,
+    "sufficient": false,
+    "status": "active",
+    "blocked": {
+      "code": "insufficient_credits",
+      "message": "You need 40 credits for this. You have 10.",
+      "recovery": "Buy more credits or raise your monthly credits in Settings → Billing."
+    }
+  },
+  "priceVersion": "test",
+  "quotedAt": "2026-12-21T00:00:00.000Z",
+  "inputsHash": "0000000000000000000000000000000000000000000000000000000000000000"
+}

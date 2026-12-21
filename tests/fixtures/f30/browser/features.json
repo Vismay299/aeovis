@@ -1,0 +1,11 @@
+{
+  "brandKey": "acme",
+  "features": {
+    "billing": true,
+    "usage_page": true,
+    "price_review": true,
+    "customer_scheduling": false,
+    "onboarding_wizard": false,
+    "product_analytics": false
+  }
+}

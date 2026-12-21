@@ -1,0 +1,41 @@
+{
+  "brandKey": "acme",
+  "managed": true,
+  "role": "owner",
+  "isAccountOwner": true,
+  "accountOwnerEmail": "owner@acme.example",
+  "status": "trial",
+  "billingMode": null,
+  "currency": null,
+  "interval": null,
+  "plan": {
+    "brands": 1,
+    "credits": 0,
+    "priceMinor": 0,
+    "taxMinor": 0,
+    "display": "Free trial"
+  },
+  "period": { "start": null, "end": null },
+  "pending": null,
+  "cancelAtPeriodEnd": false,
+  "credits": {
+    "available": 0,
+    "held": 0,
+    "planRemaining": 0,
+    "topupRemaining": 0,
+    "nextExpiry": null
+  },
+  "trial": { "scanAvailable": true },
+  "workspaces": [
+    { "brandKey": "acme", "displayName": "Acme", "slotState": "active" }
+  ],
+  "payments": [],
+  "checkout": {
+    "available": true,
+    "reason": null,
+    "keyId": "rzp_test_EXAMPLE",
+    "mode": "test",
+    "inrUnitPaise": 90000
+  },
+  "reauthorizeUrl": null
+}

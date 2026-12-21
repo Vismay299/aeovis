@@ -3,13 +3,13 @@
 import { useState, type ReactNode } from "react";
 import { CheckCircle2, Circle, LoaderCircle, XCircle } from "lucide-react";
 import { toast } from "sonner";
-import { CostReviewDialog } from "@/components/app/cost/CostReviewDialog";
+import { CostReviewDialog, GoToBillingLink, creditsPriceSentence, quoteCreditsOf } from "@/components/app/cost/CostReviewDialog";
 import { usePriceQuote } from "@/components/app/cost/usePriceQuote";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fetchJson, isApiError } from "@/shared/query/fetchJson";
-import { describeError } from "@/shared/query/errors";
+import { creditsRefusalView, describeError, isCreditsRefusal } from "@/shared/query/errors";
 import { formatUsd } from "@/shared/pricing";
 import { trackOnboardingEvent } from "./telemetry";
 import type { OnboardingState } from "./hooks/useOnboardingState";
@@ -29,6 +29,7 @@ export function FirstScanStep({ state, onBack, onSkipStep, onComplete, onRefresh
   const [dialogOpen, setDialogOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [creditsError, setCreditsError] = useState(false);
   const [priceChanged, setPriceChanged] = useState<{ approvedMaxUsd: number; quote: any } | null>(null);
   const brandKey = state.workspace?.brandKey || "";
   const approved = state.questions?.approvedVersion != null;
@@ -42,9 +43,10 @@ export function FirstScanStep({ state, onBack, onSkipStep, onComplete, onRefresh
   }
 
   async function runScan(maxUsd: number) {
-    if (!brandKey || !approved || !quote.data || quote.data.blocked) return;
+    if (!brandKey || !approved || !quote.data || isBlocked) return;
     setPending(true);
     setError(null);
+    setCreditsError(false);
     try {
       await fetchJson("/api/customer/scan", {
         method: "POST",
@@ -64,7 +66,12 @@ export function FirstScanStep({ state, onBack, onSkipStep, onComplete, onRefresh
         const nextQuote = failure.details?.quote;
         if (nextQuote && typeof nextQuote === "object") setPriceChanged({ approvedMaxUsd: maxUsd, quote: nextQuote });
       }
-      setError(describeError(failure, "Could not start the scan. Please retry."));
+      if (isCreditsRefusal(failure)) {
+        setCreditsError(true);
+        setError(creditsRefusalView(failure).text);
+      } else {
+        setError(describeError(failure, "Could not start the scan. Please retry."));
+      }
     } finally {
       setPending(false);
     }
@@ -93,7 +100,9 @@ export function FirstScanStep({ state, onBack, onSkipStep, onComplete, onRefresh
       : auditStatus === "failed"
         ? "The audit couldn't finish."
         : null;
-  const isBlocked = Boolean(quote.data?.blocked);
+  const quoteCredits = quoteCreditsOf(quote.data);
+  const creditsBlock = quoteCredits?.blocked ?? null;
+  const isBlocked = Boolean(quote.data?.blocked || creditsBlock);
 
   return (
     <>
@@ -103,10 +112,16 @@ export function FirstScanStep({ state, onBack, onSkipStep, onComplete, onRefresh
           <StatusRow status={questionRowStatus}>{questionText}</StatusRow>
           {auditText ? <StatusRow status={auditStatus === "running" || auditStatus === "queued" ? "running" : auditStatus === "failed" ? "failed" : "done"}>{auditText}</StatusRow> : null}
           <StatusRow status={approved && !isBlocked ? "done" : quote.isPending ? "running" : "todo"}>
-            {approved ? quote.isPending && !quote.data ? <Skeleton className="h-4 w-24" /> : isBlocked ? quote.data?.blocked?.message : `Up to ${quote.data ? formatUsd(quote.data.totalUsd) : "…"}` : "Starts after you approve your questions."}
+            {approved ? quote.isPending && !quote.data ? <Skeleton className="h-4 w-24" /> : isBlocked ? (quote.data?.blocked?.message ?? creditsBlock?.message) : quoteCredits && quote.data ? `${creditsPriceSentence(quote.data, quoteCredits)} ${`${quoteCredits.available.toLocaleString("en-US")} credits available`}` : `Up to ${quote.data ? formatUsd(quote.data.totalUsd) : "…"}` : "Starts after you approve your questions."}
           </StatusRow>
         </ul>
-        {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
+        {creditsBlock ? (
+          <div className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+            <span>{creditsBlock.recovery}</span>
+            <GoToBillingLink />
+          </div>
+        ) : null}
+        {error ? <Alert variant="destructive"><AlertDescription className="space-y-2"><p>{error}</p>{creditsError ? <GoToBillingLink /> : null}</AlertDescription></Alert> : null}
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Button variant="ghost" onClick={onBack}>Back</Button>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
@@ -125,6 +140,7 @@ export function FirstScanStep({ state, onBack, onSkipStep, onComplete, onRefresh
         pending={pending}
         priceChanged={priceChanged}
         error={error}
+        errorAction={creditsError ? <GoToBillingLink /> : undefined}
         onConfirm={(maxUsd) => void runScan(maxUsd)}
         onClose={() => setDialogOpen(false)}
       />

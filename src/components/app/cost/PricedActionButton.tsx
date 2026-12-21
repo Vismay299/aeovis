@@ -2,7 +2,14 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { CostReviewDialog } from "@/components/app/cost/CostReviewDialog";
+import {
+  CostReviewDialog,
+  CreditsAvailableLine,
+  GoToBillingLink,
+  creditsAmountLabel,
+  creditsIncluded,
+  quoteCreditsOf,
+} from "@/components/app/cost/CostReviewDialog";
 import { usePriceQuote } from "@/components/app/cost/usePriceQuote";
 import { stableStringify } from "@/shared/query/keys";
 import { formatUsd, type PriceQuote } from "@/shared/pricing";
@@ -72,7 +79,9 @@ export function PricedActionButton({
   // previous input's placeholder. Only a fresh quote may become an approval.
   const isFresh = !isStale && !quote.isPlaceholderData;
   const isFirstLoading = quote.isPending && !quoteData && !quote.isError;
-  const isBlocked = Boolean(quoteData?.blocked);
+  const credits = quoteCreditsOf(quoteData);
+  const creditsBlock = credits?.blocked ?? null;
+  const isBlocked = Boolean(quoteData?.blocked || creditsBlock);
   const isError = quote.isError;
 
   const hasBlockingWarnings = Boolean(
@@ -106,7 +115,9 @@ export function PricedActionButton({
   } else if (isFirstLoading) {
     buttonText = label;
   } else if (quoteData != null && !isBlocked) {
-    buttonText = `${label} · up to ${formatUsd(quoteData.totalUsd)}`;
+    buttonText = credits
+      ? `${label} · ${creditsAmountLabel(credits)}`
+      : `${label} · up to ${formatUsd(quoteData.totalUsd)}`;
   }
 
   const isButtonDisabled =
@@ -128,12 +139,27 @@ export function PricedActionButton({
       {/* Accessible price announcement */}
       {quoteData != null ? (
         <span className="sr-only" aria-live="polite">
-          {`Price: up to ${formatUsd(quoteData.totalUsd)}`}
+          {credits
+            ? `Price: ${
+                creditsIncluded(credits)
+                  ? "Included in your plan."
+                  : `${credits.required.toLocaleString("en-US")} credits`
+              }`
+            : `Price: up to ${formatUsd(quoteData.totalUsd)}`}
         </span>
       ) : null}
 
       {/* Blocked message */}
-      {isBlocked && quoteData?.blocked ? (
+      {isBlocked && creditsBlock ? (
+        <div className="space-y-1 text-destructive text-xs">
+          <p>{creditsBlock.message}</p>
+          {creditsBlock.recovery ? <p>{creditsBlock.recovery}</p> : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <GoToBillingLink />
+            {credits ? <CreditsAvailableLine credits={credits} /> : null}
+          </div>
+        </div>
+      ) : isBlocked && quoteData?.blocked ? (
         <p className="text-destructive text-xs">{quoteData.blocked.message}</p>
       ) : null}
 

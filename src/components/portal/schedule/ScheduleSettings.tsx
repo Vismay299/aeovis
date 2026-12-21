@@ -4,15 +4,22 @@ import { useState } from "react";
 import { AlertTriangle, Info, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CardShell } from "@/components/app/CardShell";
 import { ErrorState } from "@/components/app/ErrorState";
-import { CostReviewDialog } from "@/components/app/cost/CostReviewDialog";
+import {
+  CostReviewDialog,
+  CreditsAvailableLine,
+  GoToBillingLink,
+  creditsPriceSentence,
+  quoteCreditsOf,
+} from "@/components/app/cost/CostReviewDialog";
 import { MonthlyProjection } from "@/components/app/cost/MonthlyProjection";
 import { usePriceQuote } from "@/components/app/cost/usePriceQuote";
 import { usePortal } from "@/components/portal/PortalShell";
 import { isApiError } from "@/shared/query/fetchJson";
+import { creditsRefusalView, isCreditsRefusal } from "@/shared/query/errors";
 import { formatUsd, type PriceQuote } from "@/shared/pricing";
 import {
   formatNextRun,
@@ -26,6 +33,16 @@ import { useSchedule, useSaveSchedule } from "./hooks/useSchedule";
 import { ScheduleField, type ScheduleFieldValue } from "./ScheduleField";
 import { ScheduleSummary } from "./ScheduleSummary";
 import { ScheduleHistory } from "./ScheduleHistory";
+
+// F30 — skip-reason copy for the three billing refusals a scheduled scan can hit.
+const BILLING_SKIP_COPY: Record<string, string> = {
+  subscription_required:
+    "Your plan is not active. Choose a plan in Settings → Billing to resume scheduled scans.",
+  brand_slot_required:
+    "This workspace is not covered by your plan. Add a brand to your plan or choose it as an active brand in Settings → Billing.",
+  insufficient_credits:
+    "There weren't enough credits for this scan. Buy more credits or raise your monthly credits in Settings → Billing.",
+};
 
 export function ScheduleSettings() {
   const { brandKey, isOwner, features } = usePortal();
@@ -63,6 +80,7 @@ export function ScheduleSettings() {
     quote: PriceQuote;
   } | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
+  const [dialogErrorCredits, setDialogErrorCredits] = useState(false);
 
   const selectedInterval: ScheduleInterval =
     fieldValue.interval === "manual" ? "weekly" : fieldValue.interval;
@@ -80,6 +98,8 @@ export function ScheduleSettings() {
   });
 
   const isPanelBlocked = quote.data?.blocked?.code === "panel_not_approved";
+  const quoteCredits = quoteCreditsOf(quote.data);
+  const creditsBlock = quoteCredits?.blocked ?? null;
   const isCollectionPaused = quote.data?.warnings?.some(
     (w) => w.code === "collection_paused",
   );
@@ -93,6 +113,7 @@ export function ScheduleSettings() {
 
   async function handleConfirmSave(approvedMaxUsd: number) {
     setDialogError(null);
+    setDialogErrorCredits(false);
     try {
       const result = await saveSchedule.mutateAsync({
         brand_key: brandKey,
@@ -116,6 +137,9 @@ export function ScheduleSettings() {
           approvedMaxUsd,
           quote: err.details.quote as PriceQuote,
         });
+      } else if (isCreditsRefusal(err)) {
+        setDialogError(creditsRefusalView(err).text);
+        setDialogErrorCredits(true);
       } else if (err instanceof Error) {
         setDialogError(err.message);
       } else {
@@ -183,9 +207,20 @@ export function ScheduleSettings() {
                   <span>
                     {`The scheduled scan on ${formatNextRun(
                       schedule.lastSkip.at,
-                    )} did not run. ${schedule.lastSkip.message}`}
+                    )} did not run. ${
+                      BILLING_SKIP_COPY[schedule.lastSkip.reason] ??
+                      schedule.lastSkip.message
+                    }`}
                   </span>
-                  <div>
+                  <div className="flex flex-wrap gap-2">
+                    {BILLING_SKIP_COPY[schedule.lastSkip.reason] && (
+                      <a
+                        href="/portal/settings/billing"
+                        className={buttonVariants({ variant: "outline", size: "sm" })}
+                      >
+                        Go to billing
+                      </a>
+                    )}
                     {schedule.lastSkip.reason === "price_changed" && (
                       <Button
                         variant="outline"
@@ -294,22 +329,42 @@ export function ScheduleSettings() {
                             </AlertDescription>
                           </Alert>
                         )}
-                        {quote.data && !isPanelBlocked && (
-                          <div className="space-y-1">
-                            <p>
-                              Up to <strong>{formatUsd(quote.data.totalUsd)}</strong>{" "}
-                              per scan
-                            </p>
-                            <MonthlyProjection monthly={quote.data.monthly} />
-                            {quote.data.expectedUsd !== null &&
-                              quote.data.expectedUsd !== undefined && (
-                                <p className="text-xs text-muted-foreground">
-                                  Typically about{" "}
-                                  {formatUsd(quote.data.expectedUsd)} per scan,
-                                  based on recent answers.
-                                </p>
-                              )}
-                          </div>
+                        {creditsBlock && (
+                          <Alert variant="destructive">
+                            <AlertDescription className="space-y-2">
+                              <p>{creditsBlock.message}</p>
+                              {creditsBlock.recovery ? (
+                                <p>{creditsBlock.recovery}</p>
+                              ) : null}
+                              <GoToBillingLink />
+                            </AlertDescription>
+                          </Alert>
+                        )}
+                        {quote.data && !isPanelBlocked && !creditsBlock && (
+                          quoteCredits ? (
+                            <div className="space-y-1">
+                              <p className="font-medium">
+                                {creditsPriceSentence(quote.data, quoteCredits)}
+                              </p>
+                              <CreditsAvailableLine credits={quoteCredits} />
+                            </div>
+                          ) : (
+                            <div className="space-y-1">
+                              <p>
+                                Up to <strong>{formatUsd(quote.data.totalUsd)}</strong>{" "}
+                                per scan
+                              </p>
+                              <MonthlyProjection monthly={quote.data.monthly} />
+                              {quote.data.expectedUsd !== null &&
+                                quote.data.expectedUsd !== undefined && (
+                                  <p className="text-xs text-muted-foreground">
+                                    Typically about{" "}
+                                    {formatUsd(quote.data.expectedUsd)} per scan,
+                                    based on recent answers.
+                                  </p>
+                                )}
+                            </div>
+                          )
                         )}
                       </>
                     )}
@@ -322,12 +377,15 @@ export function ScheduleSettings() {
                         type="button"
                         disabled={
                           isPanelBlocked ||
+                          Boolean(creditsBlock) ||
                           saveSchedule.isPending ||
                           quote.isLoading ||
                           quote.isError
                         }
                         onClick={() => {
                           setPriceChangedState(null);
+                          setDialogError(null);
+                          setDialogErrorCredits(false);
                           setDialogOpen(true);
                         }}
                       >
@@ -389,22 +447,38 @@ export function ScheduleSettings() {
         pending={saveSchedule.isPending}
         priceChanged={priceChangedState}
         error={dialogError}
+        errorAction={dialogErrorCredits ? <GoToBillingLink /> : undefined}
         onConfirm={handleConfirmSave}
         onClose={() => {
           setDialogOpen(false);
           setPriceChangedState(null);
           setDialogError(null);
+          setDialogErrorCredits(false);
         }}
-        detail={(q) => (
-          <div className="space-y-2 pt-2">
-            <MonthlyProjection monthly={q.monthly} />
-            <p className="text-xs text-muted-foreground">
-              Each scheduled scan can reserve up to the approved amount. If the
-              price rises above it, scheduled scans are skipped until you approve
-              again.
-            </p>
-          </div>
-        )}
+        detail={(q) => {
+          const credits = quoteCreditsOf(q);
+          if (credits) {
+            return (
+              <div className="space-y-2 pt-2">
+                <MonthlyProjection
+                  monthly={q.monthly}
+                  creditsText={creditsPriceSentence(q, credits)}
+                />
+                <CreditsAvailableLine credits={credits} />
+              </div>
+            );
+          }
+          return (
+            <div className="space-y-2 pt-2">
+              <MonthlyProjection monthly={q.monthly} />
+              <p className="text-xs text-muted-foreground">
+                Each scheduled scan can reserve up to the approved amount. If the
+                price rises above it, scheduled scans are skipped until you approve
+                again.
+              </p>
+            </div>
+          );
+        }}
       />
     </div>
   );

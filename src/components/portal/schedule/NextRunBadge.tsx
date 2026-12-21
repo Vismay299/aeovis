@@ -9,13 +9,19 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { usePortal } from "@/components/portal/PortalShell";
+import { useBillingOverview } from "@/components/portal/billing/hooks/useBilling";
 import { formatUsd } from "@/shared/pricing";
-import {
-  formatNextRun,
-  scheduleLabel,
-} from "@/shared/schedule";
+import { formatNextRun, scheduleLabel } from "@/shared/schedule";
 import type { CustomerScheduleView } from "@/server/schedules/schedule.contract";
 import { useSchedule } from "./hooks/useSchedule";
+
+// F30 — a skipped scheduled scan whose reason is a billing refusal links the
+// owner straight to Settings → Billing instead of the schedule picker.
+const BILLING_SKIP_REASONS = new Set([
+  "subscription_required",
+  "brand_slot_required",
+  "insufficient_credits",
+]);
 
 export type NextRunBadgeProps = {
   schedule?: CustomerScheduleView | null;
@@ -28,12 +34,14 @@ export function NextRunBadge(props?: NextRunBadgeProps) {
   let portalBrandKey = "";
   let portalIsOwner = false;
   let portalFeatureEnabled = false;
+  let portalBillingEnabled = false;
 
   try {
     const portal = usePortal();
     portalBrandKey = portal.brandKey ?? "";
     portalIsOwner = Boolean(portal.isOwner);
     portalFeatureEnabled = Boolean(portal.features?.customer_scheduling);
+    portalBillingEnabled = Boolean(portal.features?.billing);
   } catch {
     // Rendered outside PortalShell in isolated tests
   }
@@ -45,6 +53,13 @@ export function NextRunBadge(props?: NextRunBadgeProps) {
   const query = useSchedule(props?.schedule !== undefined || !isFeatureEnabled ? "" : portalBrandKey);
   const isLoading = props?.isLoading ?? (props?.schedule === undefined && query.isLoading);
   const schedule = props?.schedule !== undefined ? props.schedule : query.data;
+  const billingQuery = useBillingOverview(portalBrandKey, {
+    enabled:
+      Boolean(portalBrandKey) &&
+      portalBillingEnabled &&
+      schedule?.status === "on",
+  });
+  const billingManaged = billingQuery.data?.managed === true;
 
   // Rendered only when customer_scheduling is true
   if (!isFeatureEnabled) return null;
@@ -67,9 +82,12 @@ export function NextRunBadge(props?: NextRunBadgeProps) {
       : "—";
 
     if (hasRecentSkip) {
+      const href = BILLING_SKIP_REASONS.has(schedule.lastSkip?.reason ?? "")
+        ? "/portal/settings/billing"
+        : "/portal/settings/schedule";
       return (
         <Link
-          href="/portal/settings/schedule"
+          href={href}
           className="inline-flex no-underline"
         >
           <Badge variant="warning" className="cursor-pointer gap-1.5">
@@ -82,7 +100,9 @@ export function NextRunBadge(props?: NextRunBadgeProps) {
 
     const intervalText = scheduleLabel(schedule.interval ?? "weekly");
     const maxUsdText = formatUsd(schedule.approvedMaxUsd ?? 0);
-    const tooltipText = `${intervalText} · up to ${maxUsdText} per scan`;
+    const tooltipText = billingManaged
+      ? `${intervalText} · billed in credits`
+      : `${intervalText} · up to ${maxUsdText} per scan`;
 
     return (
       <Tooltip>
