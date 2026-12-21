@@ -257,6 +257,23 @@ export const NEVER_WRITABLE = Object.freeze([
   "reports",
   "report_templates",
   "report_share_views",
+  // F30 - migrations 185-188: billing accounts, credits, lifecycle and float
+  // tables are customer billing data; live tests use the loopback-only
+  // check-f30-db.mjs harness.
+  "billing_accounts",
+  "billing_account_workspaces",
+  "billing_provider_plans",
+  "billing_subscriptions",
+  "billing_orders",
+  "billing_payments",
+  "billing_webhook_events",
+  "billing_controls",
+  "credit_buckets",
+  "credit_holds",
+  "credit_ledger",
+  "billing_included_scans",
+  "provider_balance_snapshots",
+  "billing_alerts",
 ]);
 
 /**
@@ -338,6 +355,28 @@ export const WRITING_FUNCTIONS = Object.freeze({
   clear_report_share_token: ["reports"],
   record_report_view: ["report_share_views"],
   prune_report_share_views: ["report_share_views"],
+  // F30 - migrations 185-188: credit wallet, subscription/order lifecycle and
+  // workspace attachment writers. `billing_account_balance` and
+  // `billing_account_spend` are reads and deliberately absent here.
+  billing_grant_credits: ["credit_buckets", "credit_ledger"],
+  billing_adjust_credits: ["credit_buckets", "credit_ledger"],
+  billing_hold_credits: ["credit_buckets", "credit_holds", "credit_ledger"],
+  billing_attach_hold: ["credit_holds"],
+  billing_settle_hold: ["credit_buckets", "credit_holds", "credit_ledger"],
+  billing_claim_included_scan: ["billing_included_scans", "billing_accounts", "billing_account_workspaces"],
+  billing_unclaim_included_scan: ["billing_included_scans", "billing_accounts"],
+  billing_settle_subject_holds: ["credit_holds", "credit_buckets", "credit_ledger", "billing_included_scans", "billing_accounts"],
+  billing_expire_credits: ["credit_buckets", "credit_ledger"],
+  billing_set_slot_states: ["billing_account_workspaces"],
+  billing_attach_workspace: ["billing_accounts", "billing_account_workspaces"],
+  billing_on_owner_membership: ["billing_accounts", "billing_account_workspaces"],
+  billing_account_for_brand: ["billing_accounts", "billing_account_workspaces"],
+  billing_choose_active_brands: ["billing_account_workspaces"],
+  billing_apply_subscription_charge: ["billing_payments", "billing_subscriptions", "billing_accounts", "credit_buckets", "credit_ledger", "billing_account_workspaces"],
+  billing_apply_order_paid: ["billing_orders", "billing_payments", "billing_accounts", "credit_buckets", "credit_ledger", "billing_account_workspaces"],
+  billing_apply_renewal_locked: ["billing_orders", "billing_accounts", "credit_buckets", "credit_ledger", "billing_account_workspaces"],
+  billing_apply_due_renewals: ["billing_orders", "billing_accounts", "credit_buckets", "credit_ledger", "billing_account_workspaces"],
+  billing_monthly_grants: ["billing_accounts", "credit_buckets", "credit_ledger"],
 });
 
 /** PostgREST builder methods that mutate. `select` is deliberately absent. */

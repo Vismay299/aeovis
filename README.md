@@ -238,6 +238,10 @@ Migrations are idempotent and applied in filename order by `npm run setup:db`.
 | `149_f22_assistant_milestone_fix` | F25 email milestones: `assistant_turns.created_at` as a generated mirror of `started_at` (cross-spec compatibility; 145 stays verbatim). **NOT YET APPLIED to production** — see `docs/PROD_MIGRATIONS.md` |
 | `150_f23_reports` | Assistant-written HTML reports and report templates; race-safe share tokens. **NOT YET APPLIED to production** — see `docs/PROD_MIGRATIONS.md` |
 | `151_f23_report_share_views` | Anonymous daily view counts per public report link. **NOT YET APPLIED to production** — see `docs/PROD_MIGRATIONS.md` |
+| `185_f30_billing_core` | F30 billing accounts, workspace attachment slots, provider plans, subscriptions, orders, payments, webhook dedupe and purchase controls; service-role only. **NOT YET APPLIED to production** — see `docs/PROD_MIGRATIONS.md` |
+| `186_f30_credits` | F30 credit wallet buckets, holds, ledger, included-scan allowances and the credit grant/hold/settle/expire/balance functions; service-role only. **NOT YET APPLIED to production** — see `docs/PROD_MIGRATIONS.md` |
+| `187_f30_lifecycle` | F30 workspace attachment trigger, slot selection, subscription charge and order fulfilment, monthly grants and per-account spend; service-role only. **NOT YET APPLIED to production** — see `docs/PROD_MIGRATIONS.md` |
+| `188_f30_float_and_email` | F30 provider balance snapshots, alert state and the four billing email templates in `email_outbox`; service-role only. **NOT YET APPLIED to production** — see `docs/PROD_MIGRATIONS.md` |
 
 Migration 005 is the analytics foundation: one row per prompt×engine, one row
 per cited URL, and a daily rollup per brand/day/engine that powers every trend.
