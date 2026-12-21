@@ -95,7 +95,7 @@ All F30 tables: RLS enabled, **no policies** (service-role only); customers read
 ```sql
 CREATE TABLE IF NOT EXISTS public.billing_accounts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  owner_user_id uuid NOT NULL UNIQUE REFERENCES auth.users(id) ON DELETE RESTRICT,
+  owner_user_id uuid UNIQUE REFERENCES auth.users(id) ON DELETE SET NULL,   -- keeps payment history; an ownerless unpaid account is re-homed by billing_account_for_brand
   status text NOT NULL DEFAULT 'trial'
     CHECK (status IN ('trial','active','past_due','halted','cancelled','comped','exempt')),
   billing_mode text CHECK (billing_mode IN ('subscription','invoice')),
