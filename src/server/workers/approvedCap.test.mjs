@@ -26,8 +26,10 @@ test("F09-AC-08 dispatchBudget resolves scanCap as min(SCAN_MAX_COST_PER_SCAN, a
 });
 
 test("F09-AC-08 runDurableProbing passes scanCap from checkpoint.approved_max_usd into store.claim", async () => {
+  // ChatGPT answers only from DataForSEO, so DataForSEO is what configures it.
   const env = {
-    OPENAI_API_KEY: "sk-EXAMPLE-NOT-A-REAL-KEY",
+    DATAFORSEO_API_KEY: "dfs-EXAMPLE-NOT-A-REAL-KEY",
+    FEATURE_DATAFORSEO_ENGINES: "on",
   };
   const testWithApprovedCap = async (approvedMaxUsd) => {
     const rows = [];

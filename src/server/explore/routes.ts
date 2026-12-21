@@ -9,14 +9,14 @@ import {
   supportsWebSearchCountry,
 } from "../../shared/explore.ts";
 import { llmResponseUsd, type LlmResponseModelSlug } from "../../shared/ai-visibility-pricing.ts";
-import {
-  getOpenRouterEngineModel,
-  isOpenRouterEngineConfigured,
-} from "../../shared/engines/openRouterProbe.js";
 import { circuitIdentity } from "../../shared/engines/providerReadiness.js";
 import { hashIdentity } from "../db/probeDispatch.js";
 import { FALLBACK_MODEL_NAMES } from "../../shared/providers/dataforseo/llm-models.ts";
 
+/**
+ * New runs only plan "dataforseo". "openrouter" stays in the type because runs
+ * stored before 19 December 2026 carry it, and they must still load and render.
+ */
 export type ExploreRouteId = "dataforseo" | "openrouter";
 
 export type ExploreRouteDecision = {
@@ -27,16 +27,6 @@ export type ExploreRouteDecision = {
   skipped: "UNSUPPORTED_COUNTRY" | "NOT_AVAILABLE" | null;
   skipReason?: string | null;
 };
-
-export function getExploreOpenRouterReserveUsd(env: Record<string, string | undefined> = process.env): number {
-  const raw = env.EXPLORE_OPENROUTER_RESERVE_USD;
-  if (raw === undefined || raw === "") return 0.10;
-  const parsed = Number(raw);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    throw new Error(`Invalid EXPLORE_OPENROUTER_RESERVE_USD: ${raw}`);
-  }
-  return parsed;
-}
 
 function modelToDfsSlug(model: ExploreModel): LlmResponseModelSlug {
   if (model === "chatgpt") return "chat_gpt";
@@ -119,32 +109,15 @@ export async function resolveExploreModelRoute(params: {
     };
   }
 
-  // 3. OpenRouter fallback check
-  const orConfigured = isOpenRouterEngineConfigured(params.model, env);
-  const orCircuit = circuitIdentity(params.model, env, { route: "openrouter" });
-  const orCircuitKey = hashIdentity(orCircuit);
-  const orCircuitOpen = openCircuits.has(orCircuitKey);
-
-  if (orConfigured && !orCircuitOpen) {
-    const modelName = getOpenRouterEngineModel(params.model, env);
-    const reserveUsd = getExploreOpenRouterReserveUsd(env);
-    return {
-      model: params.model,
-      route: "openrouter",
-      modelName,
-      reserveUsd,
-      skipped: null,
-    };
-  }
-
-  // 4. Neither route available
+  // 3. No fallback. Explorer answers come only from DataForSEO (owner decision,
+  // 19 December 2026), so an unavailable DataForSEO route skips the model.
   return {
     model: params.model,
     route: null,
     modelName: null,
     reserveUsd: 0,
     skipped: "NOT_AVAILABLE",
-    skipReason: "None of the routes for this model are available.",
+    skipReason: "This model is unavailable right now. Try again later.",
   };
 }
 

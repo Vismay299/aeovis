@@ -389,17 +389,21 @@ try {
   await run(["R02-23", "P0-worker-database-integration"], async () => {
     const { jobId, cp } = await fixture(0);
     cp.queries = [{ text: "Controlled runtime question?" }];
+    // ChatGPT answers now come only from DataForSEO, whose queued lane this
+    // Postgres store does not serve. Perplexity keeps the synchronous
+    // OpenRouter route this crash-and-resume check needs.
+    cp.engines = ["perplexity"];
     let calls = 0;
     const deps = {
       jobId,
       checkpoint: cp,
       engines: [
         {
-          name: "chatgpt",
+          name: "perplexity",
           probe: async (q) => {
             calls++;
             return {
-              engine: "chatgpt",
+              engine: "perplexity",
               prompt: q.text,
               answer_present: true,
               text: "A measured answer",

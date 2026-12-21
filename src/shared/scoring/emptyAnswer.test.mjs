@@ -2,8 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { EMPTY_ANSWER, resolveEnabledEngines, summarizeEngineSlice } from "./enginePipeline.js";
 
-// ChatGPT routes to DataForSEO by default; this file drives the native OpenAI probe.
-process.env.ANSWER_ENGINE_ROUTES = "chatgpt=vendor_api";
+// ChatGPT answers only from DataForSEO, so a DataForSEO key is what enables its
+// registry def. The probe is called with no frozen route, which still runs the
+// native OpenAI adapter (the path a pre-routing checkpoint resumes on), so the
+// OpenAI payloads below drive probeTextEngine's shared empty-answer handling.
 
 /**
  * R2.2.1 — a 200 with an empty body must be an error row, not an answered one.
@@ -21,7 +23,7 @@ process.env.ANSWER_ENGINE_ROUTES = "chatgpt=vendor_api";
  * fails these too.
  */
 
-const ENV = ["ENGINES", "OPENAI_API_KEY", "OPENAI_MODEL"];
+const ENV = ["ENGINES", "OPENAI_API_KEY", "OPENAI_MODEL", "DATAFORSEO_API_KEY", "ANSWER_ENGINE_ROUTES"];
 
 function setTestEnv(t, env) {
   const saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
@@ -73,7 +75,7 @@ const QUERY = { text: "best crm for small teams", topic: "General", source: "tes
 
 /** Run one query through the real chatgpt engine def with a mocked transport. */
 async function probeOnce(t, payload) {
-  setTestEnv(t, { ENGINES: "chatgpt", OPENAI_API_KEY: "sk-test" });
+  setTestEnv(t, { ENGINES: "chatgpt", OPENAI_API_KEY: "sk-test", DATAFORSEO_API_KEY: "dfs-test" });
   mockFetch(t, payload);
 
   const engines = resolveEnabledEngines();
