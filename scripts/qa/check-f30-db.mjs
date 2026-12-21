@@ -1355,6 +1355,34 @@ await test("a co-owner added to a pre-billing workspace never becomes its billin
   assert.equal(rows[0].owner_user_id, original, "the earliest owner keeps the billing account");
 });
 
+await test("deleting an owner keeps their billing history and re-homes an unpaid workspace", async (client) => {
+  const owner = await createUser(client, "deleted-owner");
+  const coOwner = await createUser(client, "remaining-owner");
+  const brandKey = await createBrand(client);
+  await q(
+    client,
+    "INSERT INTO public.customer_brand_memberships(user_id, brand_key, role, created_at) VALUES($1,$2,'owner', now() - interval '10 days')",
+    [owner, brandKey],
+  );
+  await q(client, "INSERT INTO public.customer_brand_memberships(user_id, brand_key, role) VALUES($1,$2,'owner')", [coOwner, brandKey]);
+  const { rows: before } = await q(
+    client,
+    "SELECT a.id, a.owner_user_id FROM public.billing_account_workspaces w JOIN public.billing_accounts a ON a.id = w.account_id WHERE w.brand_key = $1",
+    [brandKey],
+  );
+  assert.equal(before[0].owner_user_id, owner);
+  // Deleting the owner must succeed (FK is ON DELETE SET NULL) and keep the account row.
+  await q(client, "DELETE FROM public.customer_brand_memberships WHERE user_id = $1", [owner]);
+  await q(client, "DELETE FROM auth.users WHERE id = $1", [owner]);
+  const { rows: orphan } = await q(client, "SELECT owner_user_id FROM public.billing_accounts WHERE id = $1", [before[0].id]);
+  assert.equal(orphan.length, 1, "the account row and its history survive");
+  assert.equal(orphan[0].owner_user_id, null);
+  // The unpaid (trial) workspace is re-homed with its remaining owner.
+  const rehomed = await rpc(client, "billing_account_for_brand", { p_brand: brandKey });
+  const { rows: after } = await q(client, "SELECT owner_user_id FROM public.billing_accounts WHERE id = $1", [rehomed]);
+  assert.equal(after[0].owner_user_id, coOwner);
+});
+
 await test("slot states and choose_active_brands", async (client) => {
   const user = await createUser(client, "slots");
   const brand1 = await createBrand(client, user);

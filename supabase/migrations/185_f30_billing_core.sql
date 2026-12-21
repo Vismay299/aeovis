@@ -5,7 +5,10 @@
 
 CREATE TABLE IF NOT EXISTS public.billing_accounts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  owner_user_id uuid NOT NULL UNIQUE REFERENCES auth.users(id) ON DELETE RESTRICT,
+  -- SET NULL: deleting a user must keep working, and the account's payment history
+  -- is kept for accounting. An ownerless unpaid account is re-homed by
+  -- billing_account_for_brand (187).
+  owner_user_id uuid UNIQUE REFERENCES auth.users(id) ON DELETE SET NULL,
   status text NOT NULL DEFAULT 'trial'
     CHECK (status IN ('trial','active','past_due','halted','cancelled','comped','exempt')),
   billing_mode text CHECK (billing_mode IN ('subscription','invoice')),

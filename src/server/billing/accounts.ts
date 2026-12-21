@@ -23,7 +23,7 @@ export type SubjectKind =
 
 export type BillingAccount = {
   id: string;
-  ownerUserId: string;
+  ownerUserId: string | null; // null once the owner user is deleted (ON DELETE SET NULL)
   status: AccountStatus;
   billingMode: BillingMode | null;
   currency: Currency | null;
@@ -127,7 +127,7 @@ export function toBillingAccount(raw: unknown): BillingAccount {
   const status = (typeof row.status === "string" ? row.status : "trial") as AccountStatus;
   return {
     id: asString(row.id) ?? "",
-    ownerUserId: asString(row.owner_user_id) ?? "",
+    ownerUserId: asString(row.owner_user_id),
     status,
     billingMode,
     currency,

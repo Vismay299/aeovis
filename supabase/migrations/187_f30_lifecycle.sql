@@ -75,11 +75,20 @@ CREATE TRIGGER billing_on_owner_membership
 
 CREATE OR REPLACE FUNCTION public.billing_account_for_brand(p_brand text)
 RETURNS uuid LANGUAGE plpgsql SET search_path = public AS $$
-DECLARE v_account uuid; v_owner uuid;
+DECLARE v_account uuid; v_owner uuid; v_orphan boolean;
 BEGIN
-  SELECT w.account_id INTO v_account
-    FROM public.billing_account_workspaces w WHERE w.brand_key = p_brand;
-  IF FOUND THEN RETURN v_account; END IF;
+  SELECT w.account_id, (a.owner_user_id IS NULL AND a.status IN ('trial', 'cancelled'))
+    INTO v_account, v_orphan
+    FROM public.billing_account_workspaces w
+    JOIN public.billing_accounts a ON a.id = w.account_id
+   WHERE w.brand_key = p_brand;
+  IF FOUND AND NOT v_orphan THEN RETURN v_account; END IF;
+  -- The account's owner was deleted and nothing is paid for: re-home the
+  -- workspace with its current earliest owner. Ownerless paid accounts stay
+  -- put for the operator.
+  IF FOUND THEN
+    DELETE FROM public.billing_account_workspaces WHERE brand_key = p_brand;
+  END IF;
   SELECT m.user_id INTO v_owner
     FROM public.customer_brand_memberships m
    WHERE m.brand_key = p_brand AND m.role = 'owner'

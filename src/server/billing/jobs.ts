@@ -288,7 +288,8 @@ async function createRenewalPaymentLink(
     throw new AppError(503, "billing_not_configured", "Billing is not configured.");
   }
   const ownerEmail =
-    account.billingEmail ?? (await activeOwnerEmail(admin)(account.ownerUserId));
+    account.billingEmail ??
+    (account.ownerUserId ? await activeOwnerEmail(admin)(account.ownerUserId) : null);
   const notes = {
     account_id: account.id,
     order_id: prep.orderId,

@@ -372,7 +372,7 @@ export async function computeAllocation(
     const workspaces = await store.workspaces(account.id);
     rows.push({
       accountId: account.id,
-      ownerEmail: await emailFor(account.ownerUserId),
+      ownerEmail: account.ownerUserId ? await emailFor(account.ownerUserId) : null,
       status: account.status,
       billingMode: account.billingMode,
       currency: account.currency,

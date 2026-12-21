@@ -406,7 +406,7 @@ async function ownerEmailFor(
       };
     }
   ).auth?.admin;
-  if (authAdmin && typeof authAdmin.getUserById === "function") {
+  if (authAdmin && typeof authAdmin.getUserById === "function" && account.ownerUserId) {
     try {
       const res = await authAdmin.getUserById(account.ownerUserId);
       const email = res?.data?.user?.email;

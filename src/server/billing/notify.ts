@@ -212,11 +212,13 @@ export async function notifyPaymentFailed(
     { appUrl, actionUrl: `${appUrl}/portal/settings/billing` },
   );
   const period = billingPeriodWindow(account, now).key;
+  const ownerUserId = account.ownerUserId;
+  if (!ownerUserId) return; // owner deleted: nobody to email
   const enqueue = deps.enqueue ?? defaultEnqueueEmail;
   await enqueue(admin, {
     kind: "transactional",
     template: "billing_payment_failed",
-    userId: account.ownerUserId,
+    userId: ownerUserId,
     brandKey: null,
     // The retry notice and the halted notice may both go out in one period.
     dedupeKey: dedupeKey("billing_payment_failed", accountId, `${period}:${stage}`),
@@ -258,11 +260,13 @@ export async function notifyCreditsLow(
     { available: balance.available },
     { appUrl, actionUrl: `${appUrl}/portal/settings/billing` },
   );
+  const ownerUserId = account.ownerUserId;
+  if (!ownerUserId) return; // owner deleted: nobody to email
   const enqueue = deps.enqueue ?? defaultEnqueueEmail;
   await enqueue(admin, {
     kind: "transactional",
     template: "billing_credits_low",
-    userId: account.ownerUserId,
+    userId: ownerUserId,
     brandKey: null,
     dedupeKey: dedupeKey("billing_credits_low", accountId, key),
     data,
@@ -289,11 +293,13 @@ export async function notifyRenewalDue(
     { appUrl, payUrl: link },
   );
   const periodKey = account.currentPeriodEnd ?? billingPeriodWindow(account, now).key;
+  const ownerUserId = account.ownerUserId;
+  if (!ownerUserId) return; // owner deleted: nobody to email
   const enqueue = deps.enqueue ?? defaultEnqueueEmail;
   await enqueue(admin, {
     kind: "transactional",
     template: "billing_renewal_due",
-    userId: account.ownerUserId,
+    userId: ownerUserId,
     brandKey: null,
     dedupeKey: dedupeKey("billing_renewal_due", accountId, periodKey),
     data,
