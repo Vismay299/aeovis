@@ -15,6 +15,9 @@ import { probeDaySpendToday } from "../../shared/pricing/probeDaySpend.ts";
 import { reserveSpend, releaseSpend, SpendRefused } from "../../shared/spend/index.ts";
 import { makeSelfContinue } from "../selfContinue.js";
 import { captureServerEvent } from "../../shared/telemetry/server.ts";
+import { AppError } from "../../shared/http/appError.ts";
+import { startScanCharge, type CreditCharge } from "../billing/credits.ts";
+import { getBillingState, type BillingState } from "../billing/state.ts";
 import { runDueSchedules, type DueItem, type Evaluation, type WindowPlan } from "./runDue.ts";
 
 export type DueCustomerSchedule = DueItem & {
@@ -31,6 +34,7 @@ export type ScanStartContext = {
   jobId: string;
   holdId: string;
   quote: PriceQuote;
+  billingState?: BillingState;
 };
 
 export const wakeScanWorker = makeSelfContinue({
@@ -46,6 +50,8 @@ export type AiVisibilityScheduleDeps = {
   probeDaySpendToday?: (admin: SupabaseClient) => Promise<number>;
   reserveSpend?: typeof reserveSpend;
   releaseSpend?: typeof releaseSpend;
+  getBillingState?: typeof getBillingState;
+  startScanCharge?: typeof startScanCharge;
   randomUUID?: () => string;
   startWindowRpc?: (
     admin: SupabaseClient,
@@ -201,6 +207,32 @@ export async function evaluateScheduledScan(
     }
   }
 
+  // 6b. Billing-managed workspaces (F30-AC-11/13): credits refusal or a slot/account
+  // that cannot spend (unless this scan is included) blocks the window with the same code.
+  const billingState = await (deps?.getBillingState ?? getBillingState)(admin, row.key, {
+    env,
+  });
+  if (billingState.managed) {
+    const quoteCredits = (
+      quoteResult as {
+        credits?: { blocked?: { code?: string } | null; included?: boolean };
+      }
+    ).credits;
+    const blockedCode = quoteCredits?.blocked?.code;
+    if (
+      blockedCode === "subscription_required" ||
+      blockedCode === "brand_slot_required" ||
+      blockedCode === "insufficient_credits"
+    ) {
+      return { skip: blockedCode };
+    }
+    if (!billingState.canSpend && quoteCredits?.included !== true) {
+      return {
+        skip: billingState.slot === "active" ? "subscription_required" : "brand_slot_required",
+      };
+    }
+  }
+
   // 7. jobId = crypto.randomUUID(); reserveSpend(...)
   const uuidGen = deps?.randomUUID ?? crypto.randomUUID;
   const jobId = uuidGen();
@@ -232,6 +264,7 @@ export async function evaluateScheduledScan(
       jobId,
       holdId,
       quote: quoteResult,
+      billingState,
     },
   };
 }
@@ -245,7 +278,60 @@ export async function startScheduledScan(
 ): Promise<{ started: boolean; reason?: string }> {
   const releaseFn = deps?.releaseSpend ?? releaseSpend;
   const wakeFn = deps?.wakeScanWorker ?? wakeScanWorker;
-  const nowIso = (deps?.now ? deps.now() : new Date()).toISOString();
+  const env = deps?.env ?? process.env;
+  const now = deps?.now ? deps.now() : new Date();
+  const nowIso = now.toISOString();
+
+  // Billing-managed workspaces claim the included allowance / hold credits for
+  // this scan_job before the window row is created; refusal blocks the window
+  // with the credit reason and releases the USD hold (F30-AC-11/13).
+  const billingState =
+    ctx.billingState ??
+    (await (deps?.getBillingState ?? getBillingState)(admin, row.key, { env }));
+  let charge: CreditCharge | null = null;
+  let included = false;
+  const refundCharge = async (reason: string) => {
+    if (!charge) return;
+    try {
+      await charge.refund(reason);
+    } catch (refundErr) {
+      console.error(`[schedules] credit refund failed for ${row.key}:`, refundErr);
+    }
+  };
+  const unclaimIncluded = async () => {
+    if (!included) return;
+    try {
+      const { error } = await admin.rpc("billing_unclaim_included_scan", { p_scan_job: ctx.jobId });
+      if (error) throw error;
+    } catch (unclaimErr) {
+      console.error(`[schedules] included scan unclaim failed for ${ctx.jobId}:`, unclaimErr);
+    }
+  };
+  if (billingState.managed) {
+    try {
+      const scanBilling = await (deps?.startScanCharge ?? startScanCharge)(admin, {
+        brandKey: row.key,
+        scanJobId: ctx.jobId,
+        engineAnswers:
+          (ctx.quote as { engineAnswers?: Record<string, number> }).engineAnswers ?? {},
+        questions: ctx.quote.units.find((unit) => unit.key === "questions")?.count ?? 0,
+        now,
+        env,
+        state: billingState,
+      });
+      charge = scanBilling.charge;
+      included = scanBilling.included;
+    } catch (error) {
+      if (error instanceof AppError && error.status === 402) {
+        const reason = error.code || "insufficient_credits";
+        await releaseFn(ctx.holdId, "credits_refused").catch(() => {});
+        await blockScheduledScan(admin, row, plan, reason, deps);
+        return { started: false, reason };
+      }
+      await releaseFn(ctx.holdId, "schedule_start_failed").catch(() => {});
+      throw error;
+    }
+  }
 
   let rpcResult: { started: boolean; reason?: string };
 
@@ -281,6 +367,8 @@ export async function startScheduledScan(
       rpcResult = data as { started: boolean; reason?: string };
     }
   } catch (err: any) {
+    await refundCharge("schedule_start_failed");
+    await unclaimIncluded();
     await releaseFn(ctx.holdId, "schedule_start_failed").catch(() => {});
 
     // Check for 23505 unique violation on scan_jobs_one_running_per_workspace
@@ -298,7 +386,10 @@ export async function startScheduledScan(
   }
 
   if (!rpcResult.started) {
-    await releaseFn(ctx.holdId, "schedule_" + (rpcResult.reason || "unknown")).catch(() => {});
+    const reason = "schedule_" + (rpcResult.reason || "unknown");
+    await refundCharge(reason);
+    await unclaimIncluded();
+    await releaseFn(ctx.holdId, reason).catch(() => {});
     return rpcResult;
   }
 

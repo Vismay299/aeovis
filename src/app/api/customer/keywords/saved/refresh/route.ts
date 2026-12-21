@@ -18,6 +18,20 @@ import {
 import "../../../../../../shared/pricing/actions/index.ts";
 import { enqueueJob } from "../../../../../../server/jobs/enqueue.ts";
 import { KEYWORDS_REFRESH_METRICS_KIND } from "../../../../../../server/keywords/jobs.ts";
+import type { CreditCharge } from "../../../../../../server/billing/credits.ts";
+
+async function refundCharge(charge: CreditCharge | null, reason: string): Promise<void> {
+  if (!charge) return;
+  try {
+    await charge.refund(reason);
+  } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code ?? "")
+        : "";
+    console.error("[billing] credit refund failed", { reason, code: code || null });
+  }
+}
 
 export const dynamic = "force-dynamic";
 
@@ -93,21 +107,30 @@ export async function POST(
       {},
       body.maxUsd,
     );
+    const charge: CreditCharge | null = approval.charge ?? null;
 
     const enqueue = deps?.enqueueJob ?? enqueueJob;
-    const { jobId } = await enqueue(
-      KEYWORDS_REFRESH_METRICS_KIND,
-      {
-        approvedMaxUsd: approval.approvedMaxUsd,
-        requestedBy: workspace.user.id,
-      },
-      {
-        brandKey: workspace.brandKey,
-        singleActiveKey: `keywords.refresh:${workspace.brandKey}`,
-        trigger: "manual",
-        createdBy: workspace.user.id,
-      },
-    );
+    let jobId: string;
+    try {
+      const enqueued = await enqueue(
+        KEYWORDS_REFRESH_METRICS_KIND,
+        {
+          approvedMaxUsd: approval.approvedMaxUsd,
+          requestedBy: workspace.user.id,
+        },
+        {
+          brandKey: workspace.brandKey,
+          singleActiveKey: `keywords.refresh:${workspace.brandKey}`,
+          trigger: "manual",
+          createdBy: workspace.user.id,
+        },
+      );
+      jobId = enqueued.jobId;
+    } catch (err) {
+      await refundCharge(charge, "enqueue_failed");
+      throw err;
+    }
+    await charge?.attach({ kind: "job", id: jobId });
 
     const record = deps?.recordApproval ?? recordApproval;
     await record(workspace.admin, {

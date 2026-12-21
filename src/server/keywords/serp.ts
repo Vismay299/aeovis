@@ -17,6 +17,20 @@ import {
   type PricingContext,
 } from "../../shared/pricing/pricedActions.ts";
 import type { Workspace } from "../workspace/requireWorkspace.ts";
+import type { CreditCharge } from "../billing/credits.ts";
+
+async function refundCharge(charge: CreditCharge | null, reason: string): Promise<void> {
+  if (!charge) return;
+  try {
+    await charge.refund(reason);
+  } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code ?? "")
+        : "";
+    console.error("[billing] credit refund failed", { reason, code: code || null });
+  }
+}
 
 export const SERP_CACHE = {
   namespace: "keywords.serp",
@@ -346,28 +360,38 @@ export async function runSerpRequest(
       locationName: input.locationName ?? undefined,
     },
     input.maxUsd,
+    { idempotencyKey: `keywords.serp:${input.requestId}` },
   );
+  const charge: CreditCharge | null = priceApproval.charge ?? null;
 
   const serpClient: SerpClient =
     deps?.serp ?? createDataforseoClient().serp;
 
-  return await getSerpAnalysis(
-    {
-      keyword,
-      locationCode: market.locationCode,
-      languageCode: market.languageCode,
-      depth,
-      locationName: input.locationName,
-    },
-    {
-      serp: serpClient,
-      brandKey: ws.brandKey,
-      requestId: input.requestId,
-      maxUsd: priceApproval.approvedMaxUsd,
-      cachedDeps: deps?.cachedDeps,
-      assertLocalLocation:
-        deps?.assertLocalLocation ??
-        ((code, name) => assertLocalResearchLocation(code, name)),
-    },
-  );
+  let result;
+  try {
+    result = await getSerpAnalysis(
+      {
+        keyword,
+        locationCode: market.locationCode,
+        languageCode: market.languageCode,
+        depth,
+        locationName: input.locationName,
+      },
+      {
+        serp: serpClient,
+        brandKey: ws.brandKey,
+        requestId: input.requestId,
+        maxUsd: priceApproval.approvedMaxUsd,
+        cachedDeps: deps?.cachedDeps,
+        assertLocalLocation:
+          deps?.assertLocalLocation ??
+          ((code, name) => assertLocalResearchLocation(code, name)),
+      },
+    );
+  } catch (err) {
+    await refundCharge(charge, "keywords_serp_failed");
+    throw err;
+  }
+  await charge?.complete();
+  return result;
 }

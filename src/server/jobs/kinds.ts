@@ -22,3 +22,5 @@ import "../explore/jobs.ts";
 import "../backlinks/jobs.ts";
 import "../assistant/jobs.ts";
 import "../reports/jobs.ts";
+import "../billing/creditJobs.ts";
+import "../billing/jobs.ts";

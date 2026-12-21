@@ -12,8 +12,22 @@ import {
 } from "../../../../../server/questions/workspaceQuestions.ts";
 import { normalizeCompetitorDomain } from "../../../../../server/questions/setup/research.ts";
 import type { SetupPayload } from "../../../../../server/questions/setup/schemas.ts";
+import type { CreditCharge } from "../../../../../server/billing/credits.ts";
 import "../../../../../shared/pricing/actions/index.ts";
 import "../../../../../server/questions/jobs.ts";
+
+async function refundCharge(charge: CreditCharge | null, reason: string): Promise<void> {
+  if (!charge) return;
+  try {
+    await charge.refund(reason);
+  } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code ?? "")
+        : "";
+    console.error("[billing] credit refund failed", { reason, code: code || null });
+  }
+}
 
 export const maxDuration = 90;
 export const dynamic = "force-dynamic";
@@ -94,38 +108,47 @@ export async function POST(
       {},
       body.maxUsd,
     );
+    const charge: CreditCharge | null = approval.charge ?? null;
 
-    const readSettings = deps?.readQuestionSettings ?? readQuestionSettings;
-    const settings = await readSettings(ws.admin, ws.brandKey);
+    let jobId: string;
+    try {
+      const readSettings = deps?.readQuestionSettings ?? readQuestionSettings;
+      const settings = await readSettings(ws.admin, ws.brandKey);
 
-    const ownHost =
-      normalizeCompetitorDomain(ws.brand.website_host || ws.brand.website) || "localhost";
+      const ownHost =
+        normalizeCompetitorDomain(ws.brand.website_host || ws.brand.website) || "localhost";
 
-    const jobPayload: SetupPayload = {
-      brandKey: ws.brandKey,
-      approvedMaxUsd: approval.approvedMaxUsd,
-      requestedBy: ws.user.id,
-      website: ws.brand.website,
-      ownHost,
-      displayName: ws.brand.display_name,
-      market: {
-        country: settings.country,
-        language: settings.language,
-      },
-    };
-
-    const enqueue = deps?.enqueueJob ?? enqueueJob;
-    const { jobId } = await enqueue(
-      "questions.setup",
-      jobPayload,
-      {
+      const jobPayload: SetupPayload = {
         brandKey: ws.brandKey,
-        singleActiveKey: `questions.setup:${ws.brandKey}`,
-        trigger: "manual",
-        createdBy: ws.user.id,
-      },
-      deps as any,
-    );
+        approvedMaxUsd: approval.approvedMaxUsd,
+        requestedBy: ws.user.id,
+        website: ws.brand.website,
+        ownHost,
+        displayName: ws.brand.display_name,
+        market: {
+          country: settings.country,
+          language: settings.language,
+        },
+      };
+
+      const enqueue = deps?.enqueueJob ?? enqueueJob;
+      const enqueued = await enqueue(
+        "questions.setup",
+        jobPayload,
+        {
+          brandKey: ws.brandKey,
+          singleActiveKey: `questions.setup:${ws.brandKey}`,
+          trigger: "manual",
+          createdBy: ws.user.id,
+        },
+        deps as any,
+      );
+      jobId = enqueued.jobId;
+    } catch (err) {
+      await refundCharge(charge, "setup_start_failed");
+      throw err;
+    }
+    await charge?.attach({ kind: "job", id: jobId });
 
     const record = deps?.recordApproval ?? recordApproval;
     await record(ws.admin, {

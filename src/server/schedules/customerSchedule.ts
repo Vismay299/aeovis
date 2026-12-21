@@ -246,6 +246,7 @@ export async function saveCustomerSchedule(
       pricingCtx,
       { panelKey: "default", scheduleInterval: body.interval },
       body.maxUsd,
+      { charge: false },
     );
 
     const recordFn = deps?.recordApproval ?? recordApproval;

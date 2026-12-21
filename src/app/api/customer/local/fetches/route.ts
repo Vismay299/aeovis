@@ -1,6 +1,6 @@
 import { listFetches, startFetch } from "../../../../../server/local/fetches.ts";
 import { fetchesQuery, startFetchBody } from "../../../../../server/local/local.contract.ts";
-import { approve, gate, jsonOk, parseBody, parseQuery, respond, type LocalRouteDeps } from "../../../../../server/local/routeKit.ts";
+import { approve, gate, jsonOk, parseBody, parseQuery, refundCharge, respond, type LocalRouteDeps } from "../../../../../server/local/routeKit.ts";
 
 export const dynamic = "force-dynamic";
 // Reviews and posts poll the provider inline for up to 20 seconds.
@@ -21,20 +21,38 @@ export async function POST(request: Request, _ctx?: unknown, deps?: LocalRouteDe
       quoted.sortBy = body.sortBy;
       quoted.includeOtherSources = body.includeOtherSources ?? false;
     }
-    const approvedMaxUsd = await approve(ACTION_KEYS[body.kind], ws, quoted, body.maxUsd, deps);
-    const view = await startFetch(
+    const { approvedMaxUsd, charge } = await approve(
+      ACTION_KEYS[body.kind],
       ws,
-      {
-        kind: body.kind,
-        businessId: body.businessId,
-        depth: body.depth,
-        sortBy: body.sortBy,
-        includeOtherSources: body.includeOtherSources,
-        maxUsd: approvedMaxUsd,
-        requestId: body.requestId,
-      },
+      quoted,
+      body.maxUsd,
       deps,
+      { idempotencyKey: `local.${body.kind}:${body.requestId}` },
     );
+    let view;
+    try {
+      view = await startFetch(
+        ws,
+        {
+          kind: body.kind,
+          businessId: body.businessId,
+          depth: body.depth,
+          sortBy: body.sortBy,
+          includeOtherSources: body.includeOtherSources,
+          maxUsd: approvedMaxUsd,
+          requestId: body.requestId,
+        },
+        deps,
+      );
+    } catch (err) {
+      await refundCharge(charge, "local_fetch_failed");
+      throw err;
+    }
+    if (view.status === "failed") {
+      await refundCharge(charge, view.error?.code || "local_fetch_failed");
+    } else {
+      await charge?.complete();
+    }
     return jsonOk(view, view.status === "processing" ? 202 : 200);
   });
 }

@@ -465,8 +465,8 @@ export function createRunScanTool(deps: RunScanDeps = {}): ToolDefinition {
       const pricingCtx: PricingContext = {
         brandKey: ctx.brand.brandKey,
         admin: ctx.admin,
-        env: process.env,
-        now: new Date(),
+        env: deps.env ?? process.env,
+        now: deps.now ? deps.now() : new Date(),
       };
       const approveFn = deps.requireApprovedPrice ?? requireApprovedPrice;
       const approval = await approveFn(
@@ -474,6 +474,7 @@ export function createRunScanTool(deps: RunScanDeps = {}): ToolDefinition {
         pricingCtx,
         { panelKey: input.panelKey },
         input.maxUsd,
+        { charge: false },
       );
 
       const startFn = deps.startCustomerScan ?? startCustomerScan;
@@ -488,6 +489,8 @@ export function createRunScanTool(deps: RunScanDeps = {}): ToolDefinition {
           panelKey: input.panelKey,
           brandDisplayName: ctx.brand.display_name,
           url: ctx.brand.website || "",
+          env: pricingCtx.env,
+          now: pricingCtx.now,
         },
         deps,
       );

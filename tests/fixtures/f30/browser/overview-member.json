@@ -1,0 +1,43 @@
+{
+  "brandKey": "acme",
+  "managed": true,
+  "role": "member",
+  "isAccountOwner": false,
+  "accountOwnerEmail": "o***@acme.example",
+  "status": "active",
+  "billingMode": "subscription",
+  "currency": "INR",
+  "interval": "month",
+  "plan": {
+    "brands": 3,
+    "credits": 3000,
+    "priceMinor": 1349920,
+    "taxMinor": 205920,
+    "display": "₹13,499.20 a month"
+  },
+  "period": {
+    "start": "2026-12-21T00:00:00.000Z",
+    "end": "2027-01-21T00:00:00.000Z"
+  },
+  "pending": null,
+  "cancelAtPeriodEnd": false,
+  "credits": {
+    "available": 2880,
+    "held": 0,
+    "planRemaining": 2880,
+    "topupRemaining": 0,
+    "nextExpiry": "2027-01-21T00:00:00.000Z"
+  },
+  "trial": { "scanAvailable": false },
+  "workspaces": [
+    { "brandKey": "acme", "displayName": "Acme", "slotState": "active" }
+  ],
+  "checkout": {
+    "available": true,
+    "reason": null,
+    "keyId": "rzp_test_EXAMPLE",
+    "mode": "test",
+    "inrUnitPaise": 88000
+  },
+  "reauthorizeUrl": null
+}

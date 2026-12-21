@@ -1,11 +1,27 @@
-export type TransactionalTemplate = "scan_finished" | "schedule_skipped" | "spend_cap_reached";
+export type TransactionalTemplate =
+  | "scan_finished"
+  | "schedule_skipped"
+  | "spend_cap_reached"
+  | "billing_payment_failed"
+  | "billing_credits_low"
+  | "billing_renewal_due"
+  | "billing_float_low";
 
-export type EmailCategory = "scan_results" | "schedule_alerts" | "spend_alerts" | "product_updates";
+export type EmailCategory =
+  | "scan_results"
+  | "schedule_alerts"
+  | "spend_alerts"
+  | "product_updates"
+  | "billing";
 
 export const TEMPLATE_CATEGORY: Record<TransactionalTemplate, EmailCategory> = {
   scan_finished: "scan_results",
   schedule_skipped: "schedule_alerts",
   spend_cap_reached: "spend_alerts",
+  billing_payment_failed: "billing",
+  billing_credits_low: "billing",
+  billing_renewal_due: "billing",
+  billing_float_low: "billing",
 };
 
 export const MILESTONES = [

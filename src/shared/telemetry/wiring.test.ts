@@ -324,6 +324,11 @@ const DIRECT_EMITTERS: ReadonlyArray<{
   { names: ["gsc:connect_start", "gsc:disconnect"], file: "src/components/portal/gsc/GscPage.jsx", literal: true },
   { names: ["gsc:property_select"], file: "src/components/portal/gsc/PropertyPicker.jsx", literal: true },
   { names: ["privacy:analytics_enabled"], file: "src/components/app/telemetry/useAnalyticsConsent.ts", literal: true },
+  {
+    names: ["billing:page_viewed", "billing:checkout_started", "billing:checkout_completed"],
+    file: "src/components/portal/billing/telemetry.ts",
+    literal: true,
+  },
 ];
 
 /**

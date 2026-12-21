@@ -67,3 +67,65 @@ export function spendRefusedView(e: ApiError & { code: SpendRefusalCode }): {
     showUsageLink: row.showUsageLink,
   };
 }
+
+// F30 — credit and plan refusals from a run (402). The server sends the
+// customer-facing message and recovery; the CTA is always Settings → Billing.
+export const CREDITS_REFUSAL_CODES = [
+  "insufficient_credits",
+  "subscription_required",
+  "brand_slot_required",
+] as const;
+
+export type CreditsRefusalCode = (typeof CREDITS_REFUSAL_CODES)[number];
+
+export const BILLING_SETTINGS_HREF = "/portal/settings/billing";
+
+export function isCreditsRefusal(
+  e: unknown,
+): e is ApiError & { code: CreditsRefusalCode } {
+  return (
+    isApiError(e) &&
+    (CREDITS_REFUSAL_CODES as readonly string[]).includes(e.code)
+  );
+}
+
+const CREDITS_REFUSAL_TITLES: Record<CreditsRefusalCode, string> = {
+  insufficient_credits: "Not enough credits",
+  subscription_required: "Your plan is not active",
+  brand_slot_required: "This workspace is not covered",
+};
+
+export function creditsRefusalView(
+  e: ApiError & { code: CreditsRefusalCode },
+): {
+  title: string;
+  message: string;
+  recovery: string | null;
+  text: string;
+  href: string;
+} {
+  const recovery = e.recovery ?? null;
+  return {
+    title: CREDITS_REFUSAL_TITLES[e.code],
+    message: e.message,
+    recovery,
+    text: [e.message, recovery].filter(Boolean).join(" "),
+    href: BILLING_SETTINGS_HREF,
+  };
+}
+
+/**
+ * `useScanTracker` keeps only the refusal's message, so a scan-start refusal
+ * that has already lost its code can still show the Settings → Billing button.
+ */
+export function isCreditsRefusalMessage(
+  message: string | null | undefined,
+): boolean {
+  if (!message) return false;
+  return (
+    /^You need \d[\d,]* credits for this\. You have \d[\d,]*\.$/.test(message) ||
+    message === "Your plan is not active." ||
+    message === "Your free scan has been used." ||
+    message === "This workspace is not covered by your plan."
+  );
+}

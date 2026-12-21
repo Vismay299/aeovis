@@ -27,5 +27,7 @@ export const SETTINGS_TABS: SettingsTab[] = [
   { href: "/portal/settings/integrations", label: "Integrations", flag: "ga4", ownerOnly: false },
   // F25 — lifecycle email preferences. Shown when lifecycle_email is on.
   { href: "/portal/settings/notifications", label: "Emails", flag: "lifecycle_email" },
+  // F30 — plans, credits and Razorpay billing.
+  { href: "/portal/settings/billing", label: "Billing", flag: "billing" },
 ];
 

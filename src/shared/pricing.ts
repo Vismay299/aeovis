@@ -40,6 +40,24 @@ export const priceQuoteSchema = z.looseObject({
       recovery: z.string().optional(),
     })
     .nullable(),
+  // Present only for billing-managed workspaces (F30).
+  credits: z
+    .looseObject({
+      required: z.int().min(0),
+      included: z.boolean(),
+      includedReason: z.enum(["weekly_scan", "trial_scan", "first_setup"]).nullable(),
+      available: z.int().min(0),
+      sufficient: z.boolean(),
+      status: z.enum(["trial", "active", "past_due", "halted", "cancelled", "comped", "exempt"]),
+      blocked: z
+        .looseObject({
+          code: z.enum(["subscription_required", "brand_slot_required", "insufficient_credits"]),
+          message: z.string(),
+          recovery: z.string(),
+        })
+        .nullable(),
+    })
+    .optional(),
   priceVersion: z.string(),
   quotedAt: z.iso.datetime(),
   inputsHash: z.string().regex(/^[0-9a-f]{64}$/),

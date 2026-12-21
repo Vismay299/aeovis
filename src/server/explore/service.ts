@@ -35,6 +35,9 @@ import { EXPLORE_RUN_JOB_KIND, registerExploreJob } from "./job.ts";
 import { hashIdentity } from "../db/probeDispatch.js";
 import { captureServerEvent } from "../../shared/telemetry/server.ts";
 import { addWorkspaceQuestion } from "../questions/workspaceQuestions.ts";
+import { beginCharge, type CreditCharge } from "../billing/credits.ts";
+import { getBillingState } from "../billing/state.ts";
+import { rateFor } from "../../shared/billing/rateCard.ts";
 import "../../shared/pricing/actions/index.ts";
 
 export type ExploreServiceDeps = {
@@ -58,9 +61,22 @@ export type ExploreServiceDeps = {
   recordApproval?: typeof recordApproval;
   captureServerEvent?: typeof captureServerEvent;
   addWorkspaceQuestion?: typeof addWorkspaceQuestion;
+  getBillingState?: typeof getBillingState;
+  beginCharge?: typeof beginCharge;
+  rateFor?: typeof rateFor;
   now?: () => Date;
   env?: Record<string, string | undefined>;
 };
+
+function quoteForRateCard(q: PriceQuote) {
+  return {
+    totalUsd: q.totalUsd,
+    units: (Array.isArray(q.units) ? q.units : []).map((unit) => ({
+      key: unit.key,
+      count: unit.count,
+    })),
+  };
+}
 
 export type StartExploreRunResult = {
   runId: string;
@@ -155,6 +171,7 @@ export async function startExploreRun(
       pricingCtx,
       quoteInput,
       input.maxUsd,
+      { charge: false },
     );
     approvedMaxUsd = approval.approvedMaxUsd;
   }
@@ -246,25 +263,49 @@ export async function startExploreRun(
 
   // 6. This request can run in a different isolate from the job tick.
   registerExploreJob();
-  let holdId: string | null = null;
-  if (q.totalUsd > 0) {
-    const hold = await (deps?.reserveSpend ?? reserveSpend)({
+
+  // Billing-managed workspaces hold the model-credit charge for this run before
+  // it is written or queued (F30-AC-10/13). Fully reused runs returned above and
+  // never reach this point, so they cost 0. Unmanaged workspaces make no credit calls.
+  const billingState = await (deps?.getBillingState ?? getBillingState)(
+    client,
+    params.brandKey,
+    { env },
+  );
+  let charge: CreditCharge | null = null;
+  if (billingState.managed) {
+    const rateEntry = (deps?.rateFor ?? rateFor)("ai_visibility.explore.run");
+    const credits = rateEntry
+      ? rateEntry.credits({ quote: quoteForRateCard(q), input: quoteInput })
+      : 0;
+    charge = await (deps?.beginCharge ?? beginCharge)(client, {
       brandKey: params.brandKey,
-      feature: "ai_visibility.explore",
-      estimateUsd: q.totalUsd,
-      maxUsd: approvedMaxUsd,
+      accountId: billingState.accountId,
+      action: "ai_visibility.explore.run",
+      credits,
       idempotencyKey: `explore:${runId}`,
-      ttlSeconds: 1800,
       subject: { kind: "explore_run", id: runId },
     });
-    holdId = hold.holdId;
   }
 
+  let holdId: string | null = null;
   // 7. Only undo this attempt until the queue has accepted the job.
   let created = false;
   let jobId: string;
   const enqueueFn = deps?.enqueueJob ?? enqueueJob;
   try {
+    if (q.totalUsd > 0) {
+      const hold = await (deps?.reserveSpend ?? reserveSpend)({
+        brandKey: params.brandKey,
+        feature: "ai_visibility.explore",
+        estimateUsd: q.totalUsd,
+        maxUsd: approvedMaxUsd,
+        idempotencyKey: `explore:${runId}`,
+        ttlSeconds: 1800,
+        subject: { kind: "explore_run", id: runId },
+      });
+      holdId = hold.holdId;
+    }
     await store.createRun({ ...row, status: "queued", hold_id: holdId, finished_at: null });
     created = true;
     const job = await enqueueFn(
@@ -280,9 +321,17 @@ export async function startExploreRun(
     jobId = job.jobId;
   } catch (err: any) {
     const conflict = err?.code === "job_already_running";
+    const reason = conflict ? "explore_already_running" : "explore_start_failed";
+    if (charge) {
+      try {
+        await charge.refund(reason);
+      } catch {
+        console.warn("[explore] credit refund failed", { runId });
+      }
+    }
     if (holdId) {
       try {
-        await (deps?.releaseSpend ?? releaseSpend)(holdId, conflict ? "explore_already_running" : "explore_start_failed");
+        await (deps?.releaseSpend ?? releaseSpend)(holdId, reason);
       } catch { console.warn("[explore] hold release failed", { runId }); }
     }
     if (created) {

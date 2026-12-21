@@ -60,6 +60,8 @@ function loadNextRunBadge() {
         }),
       };
     if (id === "@/shared/pricing") return pricingShared;
+    if (id === "@/components/portal/billing/hooks/useBilling")
+      return { useBillingOverview: () => ({ data: null }) };
     if (id === "@/shared/schedule") return scheduleShared;
     if (id === "./hooks/useSchedule")
       return { useSchedule: () => ({ isLoading: false, data: null }) };

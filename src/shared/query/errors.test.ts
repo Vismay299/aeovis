@@ -8,8 +8,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  BILLING_SETTINGS_HREF,
+  CREDITS_REFUSAL_CODES,
   SPEND_REFUSAL_CODES,
+  creditsRefusalView,
   describeError,
+  isCreditsRefusal,
+  isCreditsRefusalMessage,
   isSpendRefused,
   spendRefusedView,
 } from "./errors.ts";
@@ -100,4 +105,51 @@ test("spendRefusedView passes the API recovery through, or null", () => {
     text: "Limit hit. Try again tomorrow.",
     showUsageLink: true,
   });
+});
+
+test("isCreditsRefusal matches only the three F30 codes on an ApiError", () => {
+  assert.deepEqual([...CREDITS_REFUSAL_CODES], [
+    "insufficient_credits",
+    "subscription_required",
+    "brand_slot_required",
+  ]);
+  for (const code of CREDITS_REFUSAL_CODES) {
+    assert.equal(isCreditsRefusal(new ApiError(402, code, "m")), true, code);
+  }
+  assert.equal(isCreditsRefusal(new ApiError(403, "daily_cap", "m")), false);
+  assert.equal(isCreditsRefusal(new ApiError(400, "validation_error", "m")), false);
+  assert.equal(isCreditsRefusal(Object.assign(new Error("m"), { code: "insufficient_credits" })), false);
+  assert.equal(isCreditsRefusal(null), false);
+});
+
+test("creditsRefusalView keeps the server copy and points at Settings → Billing", () => {
+  const err = new ApiError(
+    402,
+    "insufficient_credits",
+    "You need 40 credits for this. You have 10.",
+    { recovery: "Buy more credits or raise your monthly credits in Settings → Billing." },
+  );
+  if (!isCreditsRefusal(err)) throw new Error("expected credits refusal");
+  assert.deepEqual(creditsRefusalView(err), {
+    title: "Not enough credits",
+    message: "You need 40 credits for this. You have 10.",
+    recovery: "Buy more credits or raise your monthly credits in Settings → Billing.",
+    text: "You need 40 credits for this. You have 10. Buy more credits or raise your monthly credits in Settings → Billing.",
+    href: BILLING_SETTINGS_HREF,
+  });
+  assert.equal(BILLING_SETTINGS_HREF, "/portal/settings/billing");
+  const notActive = new ApiError(402, "subscription_required", "Your plan is not active.");
+  assert.equal(
+    isCreditsRefusal(notActive) ? creditsRefusalView(notActive).recovery : "missing",
+    null,
+  );
+});
+
+test("isCreditsRefusalMessage recognises the three refusal copies", () => {
+  assert.equal(isCreditsRefusalMessage("You need 1,200 credits for this. You have 940."), true);
+  assert.equal(isCreditsRefusalMessage("Your plan is not active."), true);
+  assert.equal(isCreditsRefusalMessage("Your free scan has been used."), true);
+  assert.equal(isCreditsRefusalMessage("This workspace is not covered by your plan."), true);
+  assert.equal(isCreditsRefusalMessage("Could not start the scan."), false);
+  assert.equal(isCreditsRefusalMessage(null), false);
 });

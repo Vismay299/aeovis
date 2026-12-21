@@ -1947,3 +1947,43 @@ Apply migration 045 before deploying F02 phase 4. It is additive: `posted` is ad
 - **Applied-check:** `select to_regclass('public.report_share_views');` returns `report_share_views`; `select count(*) from pg_proc where proname in ('record_report_view','prune_report_share_views');` returns 2.
 - **Rollback:** `drop table if exists public.report_share_views;` loses view history only; reports and templates are untouched. The `reports.retention` job then prunes nothing.
 - **Verify locally:** apply 150 and 151 twice to a disposable loopback `*_qa` database, then run `scripts/qa/check-f23-db.mjs --group retention` and the full harness. Never run it against production.
+
+## `185_f30_billing_core.sql`
+
+- **Status:** in repo; **NOT YET APPLIED to production**. Apply 185, 186, 187, 188 in order before deploying F30 (behind `FEATURE_BILLING`).
+- **Additive only.** Creates `billing_accounts` (with `trial_scan_used`), `billing_account_workspaces`, `billing_provider_plans`, `billing_subscriptions`, `billing_orders`, `billing_payments`, `billing_webhook_events` and `billing_controls` (seeded singleton), indexes, `updated_at` triggers, RLS enabled with no policies, and service-role-only grants.
+- **Pre-check:** `select to_regclass('public.billing_accounts'), to_regclass('public.billing_controls');` returns two nulls.
+- **Applied-check:** `select to_regclass('public.billing_accounts'), to_regclass('public.billing_controls');` resolves both; `select count(*) from information_schema.columns where table_schema='public' and table_name='billing_accounts' and column_name='trial_scan_used';` returns 1; `select relrowsecurity from pg_class where oid = 'public.billing_accounts'::regclass;` returns true.
+- **Apply:** run `psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/185_f30_billing_core.sql` once against production (the file is idempotent if re-run). Never use the loopback harness against production.
+- **Rollback:** revert the F30 deployment and keep the tables while `FEATURE_BILLING` is off; to remove completely, drop the F30 tables from 188 back to 185 after exporting any billing data.
+- **Verify locally:** apply all migrations to a disposable loopback `*_qa` database, then run `node scripts/qa/check-f30-db.mjs --fresh`. Never run it against production.
+
+## `186_f30_credits.sql`
+
+- **Status:** in repo; **NOT YET APPLIED to production**. Apply after 185 and before 187.
+- **Additive only.** Creates `credit_buckets`, `credit_holds`, `credit_ledger` and `billing_included_scans` with RLS enabled and no policies, plus the service-role-only functions `billing_grant_credits`, `billing_adjust_credits`, `billing_hold_credits`, `billing_attach_hold`, `billing_settle_hold`, `billing_claim_included_scan`, `billing_unclaim_included_scan`, `billing_settle_subject_holds`, `billing_expire_credits` and `billing_account_balance`.
+- **Pre-check:** `select to_regclass('public.credit_buckets'), to_regclass('public.billing_included_scans');` returns two nulls.
+- **Applied-check:** both tables resolve; `select count(*) from pg_proc where proname in ('billing_grant_credits','billing_adjust_credits','billing_hold_credits','billing_attach_hold','billing_settle_hold','billing_claim_included_scan','billing_unclaim_included_scan','billing_settle_subject_holds','billing_expire_credits','billing_account_balance');` returns 10; `has_function_privilege('authenticated', 'public.billing_hold_credits(uuid,text,text,integer,text,text,text,integer)', 'EXECUTE')` is false.
+- **Apply:** run `psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/186_f30_credits.sql` once against production (idempotent if re-run). Never use the loopback harness against production.
+- **Rollback:** leaving the tables in place with `FEATURE_BILLING` off is harmless; dropping them discards all credit balances and ledger history.
+- **Verify locally:** apply all migrations to a disposable loopback `*_qa` database, then run `node scripts/qa/check-f30-db.mjs --fresh`. Never run it against production.
+
+## `187_f30_lifecycle.sql`
+
+- **Status:** in repo; **NOT YET APPLIED to production**. Apply after 186 and before 188.
+- **Additive only.** Creates the service-role-only functions `billing_set_slot_states`, `billing_attach_workspace`, `billing_on_owner_membership` (with trigger `billing_on_owner_membership` on owner inserts into `customer_brand_memberships`), `billing_account_for_brand`, `billing_choose_active_brands`, `billing_apply_subscription_charge`, `billing_apply_order_paid`, `billing_apply_renewal_locked`, `billing_apply_due_renewals`, `billing_monthly_grants` and `billing_account_spend`.
+- **Pre-check:** `select count(*) from pg_proc where proname in ('billing_apply_order_paid','billing_apply_renewal_locked','billing_apply_due_renewals');` returns 0.
+- **Applied-check:** the same query returns 3; `select count(*) from pg_trigger where tgname = 'billing_on_owner_membership';` returns 1; `has_function_privilege('authenticated', 'public.billing_apply_order_paid(uuid,text,text)', 'EXECUTE')` and `has_function_privilege('authenticated', 'public.billing_apply_due_renewals(timestamptz)', 'EXECUTE')` are false.
+- **Apply:** run `psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/187_f30_lifecycle.sql` once against production (idempotent if re-run). Existing workspaces attach lazily through `billing_account_for_brand`; no backfill script is needed.
+- **Rollback:** leaving the functions and trigger in place with `FEATURE_BILLING` off is harmless; existing accounts stay attached.
+- **Verify locally:** apply all migrations to a disposable loopback `*_qa` database, then run `node scripts/qa/check-f30-db.mjs --fresh`. Never run it against production.
+
+## `188_f30_float_and_email.sql`
+
+- **Status:** in repo; **NOT YET APPLIED to production**. Apply after 187.
+- **Additive only.** Creates `provider_balance_snapshots` and `billing_alerts` with RLS enabled and no policies, and replaces the `email_outbox.template` check constraint (`email_outbox_template_check`) with the same values plus `billing_payment_failed`, `billing_credits_low`, `billing_renewal_due` and `billing_float_low`.
+- **Pre-check:** `select to_regclass('public.provider_balance_snapshots'), to_regclass('public.billing_alerts');` returns two nulls.
+- **Applied-check:** both tables resolve; `select pg_get_constraintdef(oid) from pg_constraint where conname = 'email_outbox_template_check';` includes all four billing templates; `select relrowsecurity from pg_class where oid = 'public.provider_balance_snapshots'::regclass;` returns true.
+- **Apply:** run `psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/188_f30_float_and_email.sql` once against production (idempotent if re-run). Never use the loopback harness against production.
+- **Rollback:** leaving the tables and extended template list in place after reverting F30 is harmless; no existing template value is removed.
+- **Verify locally:** apply all migrations to a disposable loopback `*_qa` database, then run `node scripts/qa/check-f30-db.mjs --fresh`. Never run it against production.

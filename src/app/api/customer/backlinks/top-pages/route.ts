@@ -18,6 +18,20 @@ import {
 import { createBacklinksClient } from "../../../../../shared/providers/dataforseo/backlinks.ts";
 import { normalizeBacklinksTarget } from "../../../../../shared/providers/dataforseo/backlinksTarget.ts";
 import { toResearchError } from "../../../../../server/research/providerErrors.ts";
+import type { CreditCharge } from "../../../../../server/billing/credits.ts";
+
+async function refundCharge(charge: CreditCharge | null, reason: string): Promise<void> {
+  if (!charge) return;
+  try {
+    await charge.refund(reason);
+  } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code ?? "")
+        : "";
+    console.error("[billing] credit refund failed", { reason, code: code || null });
+  }
+}
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -85,9 +99,10 @@ export async function POST(
       );
     }
 
+    let charge: CreditCharge | null = null;
     if (!body.cacheOnly) {
       const approveFn = deps?.requireApprovedPrice ?? requireApprovedPrice;
-      await approveFn(
+      const approved = await approveFn(
         "backlinks.page",
         {
           brandKey: workspace.brandKey,
@@ -97,7 +112,9 @@ export async function POST(
         },
         { tab: "pages", pageSize: body.pageSize },
         body.maxUsd,
+        { idempotencyKey: `backlinks.research:${body.requestId}:pages` },
       );
+      charge = approved.charge ?? null;
     }
 
     const client = (deps?.createBacklinksClient ?? createBacklinksClient)();
@@ -127,6 +144,7 @@ export async function POST(
         serviceDeps,
       );
     } catch (err) {
+      await refundCharge(charge, "backlinks_page_failed");
       throw toResearchError(err, {
         unavailableCode: "backlinks_unavailable",
         unavailableMessage: "Backlink data is unavailable right now. Please retry.",
@@ -134,6 +152,7 @@ export async function POST(
     }
 
     if (!result) {
+      await refundCharge(charge, "not_cached");
       const target = normalizeBacklinksTarget(body.target, { scope: body.scope });
       return json({
         status: "not_cached",
@@ -142,6 +161,8 @@ export async function POST(
         scope: target.scope,
       });
     }
+
+    await charge?.complete();
 
     return json({
       status: "ok",

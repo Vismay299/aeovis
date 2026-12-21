@@ -174,7 +174,7 @@ test("decideApproval: approve re-quotes, claims atomically, records F09 and runs
       now: NOW,
       env: {},
       availableTools: async () => [REG],
-      requireApprovedPrice: async () => ({ quote: quote() as never, approvedMaxUsd: 0.09, source: "dialog" }),
+      requireApprovedPrice: async () => ({ quote: quote() as never, approvedMaxUsd: 0.09, source: "dialog", credits: null, charge: null }),
       recordApproval: async (_admin, input) => {
         recorded.push(input as unknown as Record<string, unknown>);
         return "pa-1";
@@ -223,7 +223,7 @@ test("decideApproval: a double approve runs once and the second is approval_not_
     now: NOW,
     env: {},
     availableTools: async () => [REG],
-    requireApprovedPrice: async () => ({ quote: quote() as never, approvedMaxUsd: 0.09, source: "dialog" as const }),
+    requireApprovedPrice: async () => ({ quote: quote() as never, approvedMaxUsd: 0.09, source: "dialog" as const, credits: null, charge: null }),
     recordApproval: async () => "pa-1",
     runTool: async () => {
       runs += 1;
@@ -291,7 +291,7 @@ test("decideApproval: an expired approval is 410 with the exact copy", async () 
         now: NOW,
         env: {},
         availableTools: async () => [REG],
-        requireApprovedPrice: async () => ({ quote: quote() as never, approvedMaxUsd: 0.09, source: "dialog" }),
+        requireApprovedPrice: async () => ({ quote: quote() as never, approvedMaxUsd: 0.09, source: "dialog", credits: null, charge: null }),
       },
     ),
     (error: unknown) => {
@@ -374,7 +374,7 @@ test("decideApproval: an executed result is capped at 100,000 chars", async () =
       now: NOW,
       env: {},
       availableTools: async () => [REG],
-      requireApprovedPrice: async () => ({ quote: quote() as never, approvedMaxUsd: 0.09, source: "dialog" }),
+      requireApprovedPrice: async () => ({ quote: quote() as never, approvedMaxUsd: 0.09, source: "dialog", credits: null, charge: null }),
       runTool: async () => ({
         ok: true,
         output: { rows: Array.from({ length: 40 }, () => "x".repeat(8_000)) },

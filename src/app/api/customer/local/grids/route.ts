@@ -1,7 +1,7 @@
 import { AppError } from "../../../../../shared/http/appError.ts";
 import { listGrids, startGrid } from "../../../../../server/local/grid.ts";
 import { gridsQuery, startGridBody } from "../../../../../server/local/local.contract.ts";
-import { approve, gate, jsonOk, parseBody, parseQuery, respond, type LocalRouteDeps } from "../../../../../server/local/routeKit.ts";
+import { approve, gate, jsonOk, parseBody, parseQuery, refundCharge, respond, type LocalRouteDeps } from "../../../../../server/local/routeKit.ts";
 
 export const dynamic = "force-dynamic";
 // A grid collects its map searches inline for up to 20 seconds.
@@ -16,7 +16,7 @@ export async function POST(request: Request, _ctx?: unknown, deps?: LocalRouteDe
       throw new AppError(400, "grid_target_required", "Choose the business to find in each search.");
     }
     // The grid always needs an approved price (F09 requireApproval).
-    const approvedMaxUsd = await approve(
+    const { approvedMaxUsd, charge } = await approve(
       "local.grid.run",
       ws,
       {
@@ -30,23 +30,31 @@ export async function POST(request: Request, _ctx?: unknown, deps?: LocalRouteDe
       },
       body.maxUsd,
       deps,
+      { idempotencyKey: `local.grid:${body.requestId}` },
     );
-    const view = await startGrid(
-      ws,
-      {
-        keyword: body.keyword,
-        center: body.center,
-        gridSize: body.gridSize,
-        spacingKm: body.spacingKm,
-        device: body.device,
-        zoom: body.zoom,
-        languageCode: body.languageCode,
-        target,
-        maxUsd: approvedMaxUsd,
-        requestId: body.requestId,
-      },
-      deps,
-    );
+    let view;
+    try {
+      view = await startGrid(
+        ws,
+        {
+          keyword: body.keyword,
+          center: body.center,
+          gridSize: body.gridSize,
+          spacingKm: body.spacingKm,
+          device: body.device,
+          zoom: body.zoom,
+          languageCode: body.languageCode,
+          target,
+          maxUsd: approvedMaxUsd,
+          requestId: body.requestId,
+        },
+        deps,
+      );
+    } catch (err) {
+      await refundCharge(charge, "local_grid_failed");
+      throw err;
+    }
+    await charge?.complete();
     return jsonOk(view, view.status === "processing" ? 202 : 200);
   });
 }

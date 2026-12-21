@@ -9,9 +9,17 @@ import type { PriceQuote } from "@/shared/pricing";
 export type MonthlyProjectionProps = {
   monthly: PriceQuote["monthly"] | null | undefined;
   className?: string;
+  /**
+   * F30: for a billing-managed quote, the credits sentence that replaces the
+   * USD monthly estimate ("Included in your plan." / "This extra scan …").
+   */
+  creditsText?: string | null;
 };
 
-export function MonthlyProjection({ monthly, className }: MonthlyProjectionProps) {
+export function MonthlyProjection({ monthly, className, creditsText }: MonthlyProjectionProps) {
+  if (creditsText) {
+    return <p className={className}>{creditsText}</p>;
+  }
   if (!monthly) return null;
 
   return (

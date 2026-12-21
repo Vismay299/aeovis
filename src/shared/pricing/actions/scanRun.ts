@@ -263,6 +263,9 @@ export async function estimateScanRun(
     };
   }
 
+  const engineAnswers: Record<string, number> = {};
+  for (const engine of configured) engineAnswers[engine] = prompts;
+
   const canRunAioOnly = !input.scheduleInterval && !input.aioOnly &&
     blocked?.code === "over_scan_limit" && available.length > 1 && available.includes("aio") &&
     prompts * toMicros(engineReserveUsd("aio", ctx.env as any)) <=
@@ -277,6 +280,7 @@ export async function estimateScanRun(
     monthly,
     warnings,
     blocked,
+    engineAnswers,
   };
 }
 

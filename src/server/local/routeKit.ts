@@ -7,6 +7,7 @@ import { isFeatureEnabled } from "../features/flags.ts";
 import { AppError, jsonOk, readJsonBody, toErrorResponse } from "../../shared/http/errors.ts";
 import "../../shared/pricing/actions/index.ts";
 import { requireApprovedPrice, type PricingContext } from "../../shared/pricing/pricedActions.ts";
+import type { CreditCharge } from "../billing/credits.ts";
 import { toResearchError } from "../research/providerErrors.ts";
 import {
   requireWorkspace,
@@ -62,17 +63,31 @@ export async function gate(request: Request, brandKey: string | undefined, deps?
   return workspace;
 }
 
-/** F09 approval step: returns the maxUsd to pass to the metered call. */
+/** F09 approval step: returns the maxUsd to pass to the metered call and the credit charge, if any. */
 export async function approve(
   key: string,
   ws: Workspace,
   input: Record<string, unknown>,
   maxUsd: number | undefined,
   deps?: LocalRouteDeps,
-): Promise<number> {
+  opts?: { idempotencyKey?: string },
+): Promise<{ approvedMaxUsd: number; charge: CreditCharge | null }> {
   const ctx: PricingContext = { brandKey: ws.brandKey, admin: ws.admin, env: process.env, now: new Date() };
-  const approved = await (deps?.requireApprovedPrice ?? requireApprovedPrice)(key, ctx, input, maxUsd);
-  return approved.approvedMaxUsd;
+  const approved = await (deps?.requireApprovedPrice ?? requireApprovedPrice)(key, ctx, input, maxUsd, opts);
+  return { approvedMaxUsd: approved.approvedMaxUsd, charge: approved.charge ?? null };
+}
+
+export async function refundCharge(charge: CreditCharge | null, reason: string): Promise<void> {
+  if (!charge) return;
+  try {
+    await charge.refund(reason);
+  } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code ?? "")
+        : "";
+    console.error("[billing] credit refund failed", { reason, code: code || null });
+  }
 }
 
 /** Wraps a handler: provider failures map to local_unavailable, everything else through toErrorResponse. */

@@ -117,7 +117,7 @@ test("F26-AC-01 no forbidden property keys and string leaves are code/enum/liter
 
 test("F26-AC-01 registry count equals the table", () => {
   assert.equal(Object.keys(EVENTS).length, EVENT_REGISTRY_COUNT);
-  assert.equal(EVENT_REGISTRY_COUNT, 144);
+  assert.equal(EVENT_REGISTRY_COUNT, 147);
 });
 
 test("F26-AC-02 validateEventProps rejects unknown names and bad props", () => {

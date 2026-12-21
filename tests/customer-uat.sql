@@ -59,6 +59,10 @@ RESET ROLE;
 \ir ../supabase/migrations/149_f22_assistant_milestone_fix.sql
 \ir ../supabase/migrations/150_f23_reports.sql
 \ir ../supabase/migrations/151_f23_report_share_views.sql
+\ir ../supabase/migrations/185_f30_billing_core.sql
+\ir ../supabase/migrations/186_f30_credits.sql
+\ir ../supabase/migrations/187_f30_lifecycle.sql
+\ir ../supabase/migrations/188_f30_float_and_email.sql
 DO $$ BEGIN
  IF (SELECT count(*) FROM public.customer_brands) <> 2 THEN RAISE EXCEPTION 'Idempotency keys must be scoped to each user'; END IF;
  IF public.create_customer_workspace('retry','%', 'https://same.example','same.example',
@@ -1093,5 +1097,108 @@ DO $f23$ BEGIN
 END $f23$;
 RESET ROLE;
 -- End F23 tenant check.
+
+-- F30: every billing/credit/float table is RLS-enabled with no policies and
+-- service-role only. Authenticated users and anon get insufficient_privilege
+-- (or zero rows) on every table, and cannot execute any billing function.
+INSERT INTO public.credit_buckets(account_id, source, granted, remaining, ref, expires_at)
+SELECT a.id, 'plan', 100, 100, 'uat-f30', now() + interval '30 days'
+  FROM public.billing_accounts a
+ WHERE a.owner_user_id = '00000000-0000-0000-0000-000000000001'
+ON CONFLICT (account_id, source, ref) DO NOTHING;
+INSERT INTO public.provider_balance_snapshots(provider, ok, balance_usd)
+VALUES ('dataforseo', true, 100);
+INSERT INTO public.billing_alerts(alert_key, state)
+VALUES ('uat-f30', 'ok') ON CONFLICT (alert_key) DO NOTHING;
+
+DO $f30$ BEGIN
+  IF (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = 'public'
+         AND c.relname = ANY(ARRAY[
+           'billing_accounts','billing_account_workspaces','billing_provider_plans',
+           'billing_subscriptions','billing_orders','billing_payments',
+           'billing_webhook_events','billing_controls','credit_buckets','credit_holds',
+           'credit_ledger','billing_included_scans','provider_balance_snapshots',
+           'billing_alerts'])) <> 14
+  THEN RAISE EXCEPTION 'F30 tables missing'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = 'public'
+         AND c.relname = ANY(ARRAY[
+           'billing_accounts','billing_account_workspaces','billing_provider_plans',
+           'billing_subscriptions','billing_orders','billing_payments',
+           'billing_webhook_events','billing_controls','credit_buckets','credit_holds',
+           'credit_ledger','billing_included_scans','provider_balance_snapshots',
+           'billing_alerts'])
+         AND NOT c.relrowsecurity)
+  THEN RAISE EXCEPTION 'F30 table missing RLS'; END IF;
+  IF (SELECT count(*) FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = ANY(ARRAY[
+         'billing_accounts','billing_account_workspaces','billing_provider_plans',
+         'billing_subscriptions','billing_orders','billing_payments',
+         'billing_webhook_events','billing_controls','credit_buckets','credit_holds',
+         'credit_ledger','billing_included_scans','provider_balance_snapshots',
+         'billing_alerts'])) <> 0
+  THEN RAISE EXCEPTION 'F30 tables must have no RLS policies'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = 'public'
+         AND c.relname = ANY(ARRAY[
+           'billing_accounts','billing_account_workspaces','billing_provider_plans',
+           'billing_subscriptions','billing_orders','billing_payments',
+           'billing_webhook_events','billing_controls','credit_buckets','credit_holds',
+           'credit_ledger','billing_included_scans','provider_balance_snapshots',
+           'billing_alerts'])
+         AND (has_table_privilege('authenticated', c.oid, 'SELECT')
+              OR has_table_privilege('anon', c.oid, 'SELECT')))
+  THEN RAISE EXCEPTION 'F30 customer or anon has table access'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+       WHERE n.nspname = 'public' AND p.proname LIKE 'billing_%'
+         AND (has_function_privilege('authenticated', p.oid, 'EXECUTE')
+              OR has_function_privilege('anon', p.oid, 'EXECUTE')))
+  THEN RAISE EXCEPTION 'F30 customer or anon can call a billing function'; END IF;
+END $f30$;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+DO $f30$ BEGIN
+  BEGIN PERFORM count(*) FROM public.billing_accounts; RAISE EXCEPTION 'F30 authenticated read of billing_accounts was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.billing_account_workspaces; RAISE EXCEPTION 'F30 authenticated read of billing_account_workspaces was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.billing_provider_plans; RAISE EXCEPTION 'F30 authenticated read of billing_provider_plans was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.billing_subscriptions; RAISE EXCEPTION 'F30 authenticated read of billing_subscriptions was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.billing_orders; RAISE EXCEPTION 'F30 authenticated read of billing_orders was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.billing_payments; RAISE EXCEPTION 'F30 authenticated read of billing_payments was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.billing_webhook_events; RAISE EXCEPTION 'F30 authenticated read of billing_webhook_events was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.billing_controls; RAISE EXCEPTION 'F30 authenticated read of billing_controls was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.credit_buckets; RAISE EXCEPTION 'F30 authenticated read of credit_buckets was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.credit_holds; RAISE EXCEPTION 'F30 authenticated read of credit_holds was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.credit_ledger; RAISE EXCEPTION 'F30 authenticated read of credit_ledger was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.billing_included_scans; RAISE EXCEPTION 'F30 authenticated read of billing_included_scans was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.provider_balance_snapshots; RAISE EXCEPTION 'F30 authenticated read of provider_balance_snapshots was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.billing_alerts; RAISE EXCEPTION 'F30 authenticated read of billing_alerts was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM public.billing_account_balance('00000000-0000-0000-0000-000000000001');
+    RAISE EXCEPTION 'F30 authenticated billing function call was allowed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $f30$;
+
+SET LOCAL ROLE anon;
+DO $f30$ BEGIN
+  BEGIN PERFORM count(*) FROM public.billing_accounts; RAISE EXCEPTION 'F30 anon read of billing_accounts was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.billing_account_workspaces; RAISE EXCEPTION 'F30 anon read of billing_account_workspaces was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.billing_provider_plans; RAISE EXCEPTION 'F30 anon read of billing_provider_plans was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.billing_subscriptions; RAISE EXCEPTION 'F30 anon read of billing_subscriptions was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.billing_orders; RAISE EXCEPTION 'F30 anon read of billing_orders was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.billing_payments; RAISE EXCEPTION 'F30 anon read of billing_payments was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.billing_webhook_events; RAISE EXCEPTION 'F30 anon read of billing_webhook_events was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.billing_controls; RAISE EXCEPTION 'F30 anon read of billing_controls was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.credit_buckets; RAISE EXCEPTION 'F30 anon read of credit_buckets was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.credit_holds; RAISE EXCEPTION 'F30 anon read of credit_holds was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.credit_ledger; RAISE EXCEPTION 'F30 anon read of credit_ledger was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.billing_included_scans; RAISE EXCEPTION 'F30 anon read of billing_included_scans was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.provider_balance_snapshots; RAISE EXCEPTION 'F30 anon read of provider_balance_snapshots was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM public.billing_alerts; RAISE EXCEPTION 'F30 anon read of billing_alerts was allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $f30$;
+RESET ROLE;
+-- End F30 tenant check.
 ROLLBACK;
 

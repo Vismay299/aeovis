@@ -1,0 +1,27 @@
+{
+  "range": "30d",
+  "timeZone": "UTC",
+  "from": "2026-11-21T00:00:00.000Z",
+  "to": "2026-12-21T00:00:00.000Z",
+  "totals": {
+    "accountedUsd": 0,
+    "knownUsd": 0,
+    "unknownUsd": 0,
+    "calls": 0,
+    "unknownCalls": 0
+  },
+  "days": [],
+  "features": [],
+  "recent": [],
+  "position": {
+    "todayUsd": 0,
+    "monthUsd": 0,
+    "dailyCapUsd": null,
+    "monthlyCapUsd": null,
+    "openHoldsUsd": 0,
+    "openHolds": 0,
+    "dayStartsAt": "2026-12-21T00:00:00.000Z",
+    "monthStartsAt": "2026-12-01T00:00:00.000Z"
+  },
+  "generatedAt": "2026-12-21T00:00:00.000Z"
+}

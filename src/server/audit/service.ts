@@ -17,6 +17,9 @@ import { AUDIT_MONTHLY_PAGES_DEFAULT, AUDIT_HOST_CAP, MAX_AUDIT_PAGES, RENDERED_
 import { cancelJob } from "../jobs/cancel.ts";
 import { reconcileRunningAudit } from "./reconcile.ts";
 import { allPagesBlocked } from "./results.ts";
+import { beginCharge, type CreditCharge } from "../billing/credits.ts";
+import { getBillingState } from "../billing/state.ts";
+import { rateFor } from "../../shared/billing/rateCard.ts";
 import "../../shared/pricing/actions/index.ts";
 
 export type StartAuditInput = {
@@ -40,6 +43,9 @@ export type StartDeps = {
   enqueueJob?: typeof enqueueJob;
   captureAuditEvent?: typeof captureAuditEvent;
   recordApproval?: typeof recordApproval;
+  getBillingState?: typeof getBillingState;
+  beginCharge?: typeof beginCharge;
+  rateFor?: typeof rateFor;
 };
 
 const FEATURE_OFF = "This page is not available for your workspace yet.";
@@ -121,6 +127,7 @@ export async function startSiteAudit(
       quoteCtx,
       { maxPages: input.maxPages, lighthouse: input.lighthouse, renderJavaScript: input.renderJavaScript },
       input.maxUsd,
+      { charge: false },
     );
   } catch (err) {
     if (err instanceof AppError && err.code === "audit_already_running") {
@@ -143,6 +150,54 @@ export async function startSiteAudit(
   // The start request may run in a different isolate from the job tick.
   registerSiteAuditJob();
   const auditId = (deps?.uuid ?? randomUUID)();
+
+  // Billing-managed audits hold credits for the audit, except onboarding baseline
+  // audits which are free (F30-AC-10/13). Unmanaged workspaces make no credit calls.
+  let charge: CreditCharge | null = null;
+  const refundCharge = async (reason: string) => {
+    if (!charge) return;
+    try {
+      await charge.refund(reason);
+    } catch (refundErr) {
+      console.error(`[audit] credit refund failed ${auditId}:`, refundErr);
+    }
+  };
+  if (input.trigger !== "baseline") {
+    const billingState = await (deps?.getBillingState ?? getBillingState)(
+      ws.admin,
+      ws.brandKey,
+      { env },
+    );
+    if (billingState.managed) {
+      const units = priced.quote.units as Array<{ key: string; count: number }>;
+      const rateEntry = (deps?.rateFor ?? rateFor)("site_audit.run");
+      const credits = rateEntry
+        ? rateEntry.credits({
+            quote: {
+              totalUsd: priced.quote.totalUsd,
+              units: (Array.isArray(units) ? units : []).map((unit) => ({
+                key: unit.key,
+                count: unit.count,
+              })),
+            },
+            input: {
+              maxPages: input.maxPages,
+              lighthouse: input.lighthouse,
+              renderJavaScript: input.renderJavaScript,
+            },
+          })
+        : 0;
+      charge = await (deps?.beginCharge ?? beginCharge)(ws.admin, {
+        brandKey: ws.brandKey,
+        accountId: billingState.accountId,
+        action: "site_audit.run",
+        credits,
+        idempotencyKey: `site_audit:${auditId}:run`,
+        subject: { kind: "site_audit", id: auditId },
+      });
+    }
+  }
+
   const monthStart = new Date(Date.UTC(quoteCtx.now.getUTCFullYear(), quoteCtx.now.getUTCMonth(), 1)).toISOString();
   const monthCap = configInt(env, "SITE_AUDIT_MONTHLY_PAGES", AUDIT_MONTHLY_PAGES_DEFAULT);
   const { data: created, error: createError } = await ws.admin.rpc("site_audit_create", {
@@ -160,8 +215,12 @@ export async function startSiteAudit(
     p_monthly_cap: monthCap,
     p_host_cap: AUDIT_HOST_CAP,
   });
-  if (createError) throw new AppError(503, "audit_unavailable", "Site audits are unavailable right now. Please retry.", { cause: createError });
+  if (createError) {
+    await refundCharge("audit_start_failed");
+    throw new AppError(503, "audit_unavailable", "Site audits are unavailable right now. Please retry.", { cause: createError });
+  }
   if (!created?.created) {
+    await refundCharge("audit_start_failed");
     const reason = created?.reason;
     if (reason === "audit_already_running") {
       throw new AppError(409, reason, "An audit is already running for this workspace.", { details: { activeAuditId: created.activeAuditId } });
@@ -191,6 +250,7 @@ export async function startSiteAudit(
       });
       renderHoldId = hold.holdId;
     } catch (err) {
+      await refundCharge("audit_start_failed");
       await rollbackAuditRow(ws.admin, auditId, ws.brandKey);
       throw err;
     }
@@ -221,6 +281,7 @@ export async function startSiteAudit(
     );
     jobId = queued.jobId;
   } catch (err) {
+    await refundCharge("audit_start_failed");
     if (renderHoldId) {
       try { await (deps?.releaseSpend ?? releaseSpend)(renderHoldId, "audit_start_failed"); } catch { /* preserve the enqueue failure */ }
     }

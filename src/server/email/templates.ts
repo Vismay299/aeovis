@@ -29,6 +29,10 @@ export const TEMPLATE_KEYS: Record<TransactionalTemplate, readonly string[]> = {
     "usageUrl",
     "unsubscribeUrl",
   ],
+  billing_payment_failed: ["stage", "planLabel", "actionUrl"],
+  billing_credits_low: ["available", "actionUrl"],
+  billing_renewal_due: ["amount", "dueDate", "payUrl"],
+  billing_float_low: ["provider", "headroom"],
 };
 
 const MONTH_NAMES = [
@@ -70,6 +74,14 @@ const TEMPLATE_VALUE_PATTERNS: Record<string, (val: string) => boolean> = {
   limitUsd: (v) => v === "your limit" || /^\$\d{1,6}\.\d{2}$/.test(v),
   resumesOn: (v) => /^\d{1,2} [A-Z][a-z]{2} \d{4}$/.test(v),
   usageUrl: (v) => /^https?:\/\/.+/.test(v),
+  stage: (v) => v === "retrying" || v === "halted",
+  planLabel: (v) => v.length > 0 && v.length <= 200,
+  available: (v) => /^\d{1,9}$/.test(v),
+  amount: (v) => v.length > 0 && v.length <= 40 && /\d/.test(v),
+  dueDate: (v) => /^\d{1,2} [A-Z][a-z]{2} \d{4}$/.test(v),
+  payUrl: (v) => /^https?:\/\/.+/.test(v),
+  provider: (v) => v.length > 0 && v.length <= 40,
+  headroom: (v) => /^-?\$[\d,]+(?:\.\d{2})?$/.test(v),
 };
 
 export function validateTemplateData(
@@ -242,5 +254,76 @@ export function buildSpendCapData(
     unsubscribeUrl,
   };
   validateTemplateData("spend_cap_reached", data);
+  return data;
+}
+
+export function buildBillingPaymentFailedData(
+  i: { stage: "retrying" | "halted"; planLabel: string },
+  links: { appUrl?: string; actionUrl?: string },
+): Record<string, string> {
+  const appUrl = (links.appUrl ?? "https://perceev.com").replace(/\/+$/, "");
+  const stage = i.stage === "halted" ? "halted" : "retrying";
+  const data = {
+    stage,
+    planLabel: (i.planLabel || "Your plan").slice(0, 200),
+    actionUrl: links.actionUrl ?? `${appUrl}/portal/settings/billing`,
+  };
+  validateTemplateData("billing_payment_failed", data);
+  return data;
+}
+
+export function buildBillingCreditsLowData(
+  i: { available: number },
+  links: { appUrl?: string; actionUrl?: string },
+): Record<string, string> {
+  const appUrl = (links.appUrl ?? "https://perceev.com").replace(/\/+$/, "");
+  const available = Math.max(0, Math.floor(Number.isFinite(i.available) ? i.available : 0));
+  const data = {
+    available: String(available),
+    actionUrl: links.actionUrl ?? `${appUrl}/portal/settings/billing`,
+  };
+  validateTemplateData("billing_credits_low", data);
+  return data;
+}
+
+export function buildBillingRenewalDueData(
+  i: { amount: string; dueDate: Date | string },
+  links: { appUrl?: string; payUrl?: string },
+): Record<string, string> {
+  const appUrl = (links.appUrl ?? "https://perceev.com").replace(/\/+$/, "");
+  const parsed = i.dueDate instanceof Date ? i.dueDate : new Date(i.dueDate);
+  const dueDate = Number.isNaN(parsed.getTime())
+    ? formatDateUtc(new Date())
+    : formatDateUtc(parsed);
+  const data = {
+    amount: i.amount.slice(0, 40),
+    dueDate,
+    payUrl: links.payUrl ?? `${appUrl}/portal/settings/billing`,
+  };
+  validateTemplateData("billing_renewal_due", data);
+  return data;
+}
+
+export function formatHeadroomUsd(headroomUsd: number): string {
+  const value = Number.isFinite(headroomUsd) ? headroomUsd : 0;
+  const sign = value < 0 ? "-" : "";
+  return `${sign}$${Math.abs(value).toFixed(2)}`;
+}
+
+export function buildBillingFloatLowData(
+  i: { provider: string; headroom: string | number },
+  links: { appUrl?: string } = {},
+): Record<string, string> {
+  const rawProvider = i.provider.trim().toLowerCase();
+  const provider =
+    rawProvider === "dataforseo"
+      ? "DataForSEO"
+      : rawProvider === "openrouter"
+        ? "OpenRouter"
+        : i.provider.slice(0, 40);
+  const headroom =
+    typeof i.headroom === "number" ? formatHeadroomUsd(i.headroom) : i.headroom;
+  const data = { provider, headroom };
+  validateTemplateData("billing_float_low", data);
   return data;
 }

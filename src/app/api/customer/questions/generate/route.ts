@@ -10,7 +10,21 @@ import {
   type GenerateDeps,
 } from "../../../../../server/questions/generate.ts";
 import { captureServerEvent } from "../../../../../shared/telemetry/server.ts";
+import type { CreditCharge } from "../../../../../server/billing/credits.ts";
 import "../../../../../shared/pricing/actions/index.ts";
+
+async function refundCharge(charge: CreditCharge | null, reason: string): Promise<void> {
+  if (!charge) return;
+  try {
+    await charge.refund(reason);
+  } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code ?? "")
+        : "";
+    console.error("[billing] credit refund failed", { reason, code: code || null });
+  }
+}
 
 export const maxDuration = 90;
 export const dynamic = "force-dynamic";
@@ -82,15 +96,24 @@ export async function POST(
       pricingCtx,
       { topic: body.topic },
       body.maxUsd,
+      { idempotencyKey: `questions.generate:${body.requestId}` },
     );
+    const charge: CreditCharge | null = approval.charge ?? null;
 
     const generateFn = deps?.generateQuestions ?? generateQuestions;
-    const result = await generateFn(
-      ws.admin,
-      ws,
-      { ...body, maxUsd: approval.approvedMaxUsd },
-      deps,
-    );
+    let result;
+    try {
+      result = await generateFn(
+        ws.admin,
+        ws,
+        { ...body, maxUsd: approval.approvedMaxUsd },
+        deps,
+      );
+    } catch (err) {
+      await refundCharge(charge, "questions_generate_failed");
+      throw err;
+    }
+    await charge?.complete();
 
     try {
       void captureServerEvent({

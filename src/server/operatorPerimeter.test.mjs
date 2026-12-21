@@ -233,7 +233,11 @@ test("GUARD — every /api route on disk gets a decision, and only the intended 
   );
 
   const publicPost = routes.filter((r) => isPublicRoute("POST", concrete(r)));
-  assert.deepEqual(publicPost.map(concrete).sort(), ["/api/demo/scan", "/api/scan"], "only a real scan and the isolated fixed simulation may be public POST routes");
+  assert.deepEqual(
+    publicPost.map(concrete).sort(),
+    ["/api/billing/razorpay/webhook", "/api/demo/scan", "/api/scan"],
+    "only a real scan, the isolated fixed simulation and the HMAC-gated F30 Razorpay webhook may be public POST routes"
+  );
 
   const exempt = routes.filter((r) => isSelfGated(concrete(r)));
   assert.deepEqual(
@@ -417,9 +421,41 @@ test("GUARD — every /api route on disk gets a decision, and only the intended 
       "/api/customer/reports/generate",
       "/api/customer/reports/templates",
       "/api/customer/reports/templates/[templateId]",
+      // F30 — customer billing routes. Self-gated via requireWorkspace and the billing flag.
+      "/api/customer/billing",
+      "/api/customer/billing/brands",
+      "/api/customer/billing/cancel",
+      "/api/customer/billing/change",
+      "/api/customer/billing/checkout",
+      "/api/customer/billing/confirm",
+      "/api/customer/billing/topup",
+      "/api/customer/billing/usage",
     ].sort(),
     "only cron workers and customer-authenticated routes may bypass the operator token gate"
   );
+});
+
+test("GUARD — F30 operator billing routes stay operator-gated, not public or self-gated", () => {
+  const opsRoutes = [
+    ["GET", "/api/ops/billing"],
+    ["POST", "/api/ops/billing/balances/refresh"],
+    ["PUT", "/api/ops/billing/controls"],
+    ["POST", "/api/ops/billing/accounts/sample/credits"],
+    ["PUT", "/api/ops/billing/accounts/sample/comp"],
+    ["POST", "/api/ops/billing/accounts/sample/resync"],
+  ];
+  for (const [method, pathname] of opsRoutes) {
+    assert.equal(isPublicRoute(method, pathname), false, `${method} ${pathname} must not be public`);
+    assert.equal(isSelfGated(pathname), false, `${method} ${pathname} must not be self-gated`);
+    const out = ask(method, pathname, { headers: {} });
+    assert.equal(out.allow, false, `${method} ${pathname} requires the operator token`);
+    assert.equal(out.reason, PERIMETER.DENY_BAD_TOKEN);
+  }
+  // The webhook is the one F30 route outside the operator perimeter.
+  const webhook = ask("POST", "/api/billing/razorpay/webhook", { headers: {} });
+  assert.equal(webhook.allow, true);
+  assert.equal(webhook.reason, PERIMETER.ALLOW_PUBLIC);
+  assert.equal(isSelfGated("/api/billing/razorpay/webhook"), false);
 });
 
 test("GUARD — middleware.js binds the tested decision and scopes itself to /api", async () => {

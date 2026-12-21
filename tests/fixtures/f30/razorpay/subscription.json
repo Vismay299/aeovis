@@ -1,0 +1,31 @@
+{
+  "id": "sub_00000000000001",
+  "entity": "subscription",
+  "plan_id": "plan_00000000000001",
+  "customer_id": "cust_00000000000001",
+  "status": "active",
+  "current_start": 1766275200,
+  "current_end": 1768953600,
+  "ended_at": null,
+  "quantity": 5,
+  "notes": {
+    "account_id": "11111111-1111-4111-8111-111111111111",
+    "brands": "1",
+    "credits": "1000"
+  },
+  "charge_at": 1768953600,
+  "start_at": 1766275200,
+  "end_at": 1771545600,
+  "auth_attempts": 0,
+  "total_count": 120,
+  "paid_count": 1,
+  "customer_notify": true,
+  "created_at": 1766275200,
+  "expire_by": null,
+  "short_url": "https://rzp.io/i/EXAMPLE0001",
+  "has_scheduled_changes": false,
+  "change_scheduled_at": null,
+  "source": "api",
+  "payment_method": "card",
+  "remaining_count": 119
+}

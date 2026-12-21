@@ -37,6 +37,20 @@ import { appendResearch } from "../../../../../server/projectContext/service.ts"
 import { toResearchError } from "../../../../../server/research/providerErrors.ts";
 import { keepAlive as defaultKeepAlive } from "../../../../../server/keepAlive.js";
 import type { CacheDeps } from "../../../../../server/cache/providerCache.ts";
+import type { CreditCharge } from "../../../../../server/billing/credits.ts";
+
+async function refundCharge(charge: CreditCharge | null, reason: string): Promise<void> {
+  if (!charge) return;
+  try {
+    await charge.refund(reason);
+  } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code ?? "")
+        : "";
+    console.error("[billing] credit refund failed", { reason, code: code || null });
+  }
+}
 
 export const dynamic = "force-dynamic";
 
@@ -156,6 +170,7 @@ export async function POST(
       now: new Date(),
     };
 
+    const requestId = input.requestId ?? crypto.randomUUID();
     const approvePrice =
       deps?.requireApprovedPrice ?? requireApprovedPrice;
     const approval = await approvePrice(
@@ -172,7 +187,9 @@ export async function POST(
         groupKeywords: input.groupKeywords,
       },
       input.maxUsd,
+      { idempotencyKey: `keywords.research:${requestId}` },
     );
+    const charge: CreditCharge | null = approval.charge ?? null;
 
     const labs = deps?.labs ?? createLabsClient();
     const ads = deps?.ads ?? createGoogleAdsClient();
@@ -186,33 +203,40 @@ export async function POST(
         await upsertKeywordMetrics(workspace.admin, upsertRows);
       });
 
-    const res = await research(
-      {
-        keyword: seed,
-        locationCode: market.locationCode,
-        languageCode: market.languageCode,
-        locationName: input.locationName,
-        resultLimit: input.resultLimit,
-        mode: input.mode,
-        clickstream: input.clickstream,
-        groupKeywords: input.groupKeywords,
-      },
-      {
-        labs,
-        ads,
-        upsertMetrics,
-        // F13-AC-20: an area outside the country registry is refused before
-        // any paid call.
-        assertLocalLocation:
-          deps?.assertLocalLocation ??
-          ((code, name) => assertLocalResearchLocation(code, name)),
-        requestId: input.requestId ?? crypto.randomUUID(),
-        maxUsd: approval.approvedMaxUsd,
-        brandKey: workspace.brandKey,
-        keepAlive: defaultKeepAlive,
-        cachedDeps: deps?.cacheDeps ? { cacheDeps: deps.cacheDeps } : undefined,
-      },
-    );
+    let res;
+    try {
+      res = await research(
+        {
+          keyword: seed,
+          locationCode: market.locationCode,
+          languageCode: market.languageCode,
+          locationName: input.locationName,
+          resultLimit: input.resultLimit,
+          mode: input.mode,
+          clickstream: input.clickstream,
+          groupKeywords: input.groupKeywords,
+        },
+        {
+          labs,
+          ads,
+          upsertMetrics,
+          // F13-AC-20: an area outside the country registry is refused before
+          // any paid call.
+          assertLocalLocation:
+            deps?.assertLocalLocation ??
+            ((code, name) => assertLocalResearchLocation(code, name)),
+          requestId,
+          maxUsd: approval.approvedMaxUsd,
+          brandKey: workspace.brandKey,
+          keepAlive: defaultKeepAlive,
+          cachedDeps: deps?.cacheDeps ? { cacheDeps: deps.cacheDeps } : undefined,
+        },
+      );
+    } catch (err) {
+      await refundCharge(charge, "keywords_research_failed");
+      throw err;
+    }
+    await charge?.complete();
 
     if (!res.cached && workspace.admin) {
       const appendFn = deps?.appendResearch ?? appendResearch;

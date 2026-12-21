@@ -164,6 +164,10 @@ export const keys = {
   reports: (brandKey: string) => ["reports", brandKey] as const,
   report: (reportId: string) => ["report", reportId] as const,
   reportTemplates: (brandKey: string) => ["reportTemplates", brandKey] as const,
+  // F30 — plans, credits and billing. Every read is scoped to its workspace.
+  billing: (brandKey: string) => ["billing", brandKey] as const,
+  billingUsage: (brandKey: string, range: string) =>
+    ["billingUsage", brandKey, range] as const,
 } as const;
 
 // F12 §6.2 — question history reads. Workspace data follows
@@ -262,6 +266,8 @@ export const WORKSPACE_DOMAINS: ReadonlySet<string> = new Set([
   "explore",
   "reports",
   "reportTemplates",
+  "billing",
+  "billingUsage",
 ]);
 
 export function isWorkspaceKey(

@@ -437,6 +437,25 @@ const FULL_CATALOG = [
   "set_report_share_token", "clear_report_share_token", "get_shared_report",
   "report_workspace_usage", "record_report_view", "prune_report_share_views",
   "reports_touch_content",
+  // F30 migrations 185–188 — billing accounts, credits, lifecycle and float.
+  "billing_accounts", "billing_account_workspaces", "billing_provider_plans",
+  "billing_subscriptions", "billing_orders", "billing_payments",
+  "billing_webhook_events", "billing_controls", "billing_accounts.trial_scan_used",
+  "billing_account_workspaces_account_idx", "billing_subscriptions_account_idx",
+  "billing_payments_account_idx", "billing_webhook_events_payload_idx", "billing_orders_idem",
+  "credit_buckets", "credit_holds", "credit_ledger", "billing_included_scans",
+  "credit_buckets_live_idx", "credit_holds_open_idx", "credit_holds_subject_idx",
+  "credit_ledger_account_idx", "credit_buckets_ref", "credit_holds_idem", "credit_holds_closed",
+  "billing_grant_credits", "billing_adjust_credits", "billing_hold_credits",
+  "billing_attach_hold", "billing_settle_hold", "billing_claim_included_scan", "billing_unclaim_included_scan",
+  "billing_settle_subject_holds", "billing_expire_credits", "billing_account_balance",
+  "billing_set_slot_states", "billing_attach_workspace", "billing_on_owner_membership",
+  "billing_account_for_brand", "billing_choose_active_brands",
+  "billing_apply_subscription_charge", "billing_apply_order_paid",
+  "billing_apply_renewal_locked", "billing_apply_due_renewals",
+  "billing_monthly_grants", "billing_account_spend",
+  "provider_balance_snapshots", "billing_alerts",
+  "provider_balance_snapshots_latest_idx", "email_outbox_template_check",
 ];
 
 function withRegister(dir) {

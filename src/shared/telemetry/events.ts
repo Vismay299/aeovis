@@ -874,6 +874,33 @@ export const EVENTS = {
     consent: "required",
     props: z.strictObject({}),
   },
+  // F30 — plans, credits and billing.
+  "billing:page_viewed": {
+    side: "client",
+    owner: "F30",
+    consent: "required",
+    props: z.strictObject({
+      status: oneOf(["trial", "active", "past_due", "halted", "cancelled", "comped"]),
+    }),
+  },
+  "billing:checkout_started": {
+    side: "client",
+    owner: "F30",
+    consent: "required",
+    props: z.strictObject({
+      kind: oneOf(["subscription", "order", "topup", "upgrade"]),
+      currency: oneOf(["INR", "USD"]),
+    }),
+  },
+  "billing:checkout_completed": {
+    side: "client",
+    owner: "F30",
+    consent: "required",
+    props: z.strictObject({
+      kind: oneOf(["subscription", "order", "topup", "upgrade"]),
+      currency: oneOf(["INR", "USD"]),
+    }),
+  },
 } as const satisfies Record<string, EventSpec>;
 
 export type EventName = keyof typeof EVENTS;
@@ -899,4 +926,4 @@ export function validateEventProps(
 }
 
 /** Spec table row count; kept for the registry test (F26-AC-01). */
-export const EVENT_REGISTRY_COUNT = 144 as const;
+export const EVENT_REGISTRY_COUNT = 147 as const;

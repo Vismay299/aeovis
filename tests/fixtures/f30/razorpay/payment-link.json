@@ -1,0 +1,32 @@
+{
+  "id": "plink_00000000000001",
+  "entity": "payment_link",
+  "short_url": "https://rzp.io/i/EXAMPLE0002",
+  "amount": 519200,
+  "currency": "INR",
+  "status": "created",
+  "amount_paid": 0,
+  "amount_due": 519200,
+  "customer": {
+    "email": "owner@acme.example",
+    "name": "Acme",
+    "contact": null
+  },
+  "notify": {
+    "email": true,
+    "sms": false
+  },
+  "reminder_enable": true,
+  "notes": {
+    "account_id": "11111111-1111-4111-8111-111111111111",
+    "order_id": "22222222-2222-4222-8222-222222222222"
+  },
+  "reference_id": "22222222-2222-4222-8222-222222222222",
+  "expire_by": 1768953600,
+  "accept_partial": false,
+  "attempts": 0,
+  "created_at": 1766275200,
+  "cancelled_at": null,
+  "expired_at": null,
+  "paid_at": null
+}

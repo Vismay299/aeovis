@@ -28,6 +28,20 @@ import { createLabsClient } from "../../shared/providers/dataforseo/labs.ts";
 import { createGoogleAdsClient } from "../../shared/providers/dataforseo/google-ads.ts";
 import { keepAlive as defaultKeepAlive } from "../keepAlive.js";
 import type { CacheDeps } from "../cache/providerCache.ts";
+import type { CreditCharge } from "../billing/credits.ts";
+
+async function refundCharge(charge: CreditCharge | null, reason: string): Promise<void> {
+  if (!charge) return;
+  try {
+    await charge.refund(reason);
+  } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code ?? "")
+        : "";
+    console.error("[billing] credit refund failed", { reason, code: code || null });
+  }
+}
 
 import {
   saveKeywords,
@@ -119,6 +133,7 @@ export const researchKeywordsTool = {
       },
       input.maxUsd,
     );
+    const charge: CreditCharge | null = approval.charge ?? null;
 
     const labs = ctx.deps?.labs ?? createLabsClient();
     const ads = ctx.deps?.ads ?? createGoogleAdsClient();
@@ -133,29 +148,36 @@ export const researchKeywordsTool = {
       });
 
     const researchFn = ctx.deps?.research ?? research;
-    const res = await researchFn(
-      {
-        keyword: seed,
-        locationCode: market.locationCode,
-        languageCode: market.languageCode,
-        resultLimit: input.resultLimit,
-        mode: "auto",
-        clickstream: false,
-        groupKeywords: false,
-      },
-      {
-        labs,
-        ads,
-        upsertMetrics: upsert,
-        requestId: crypto.randomUUID(),
-        maxUsd: approval.approvedMaxUsd,
-        brandKey: ctx.brand.brandKey,
-        keepAlive: defaultKeepAlive,
-        cachedDeps: ctx.deps?.cacheDeps
-          ? { cacheDeps: ctx.deps.cacheDeps }
-          : undefined,
-      },
-    );
+    let res;
+    try {
+      res = await researchFn(
+        {
+          keyword: seed,
+          locationCode: market.locationCode,
+          languageCode: market.languageCode,
+          resultLimit: input.resultLimit,
+          mode: "auto",
+          clickstream: false,
+          groupKeywords: false,
+        },
+        {
+          labs,
+          ads,
+          upsertMetrics: upsert,
+          requestId: crypto.randomUUID(),
+          maxUsd: approval.approvedMaxUsd,
+          brandKey: ctx.brand.brandKey,
+          keepAlive: defaultKeepAlive,
+          cachedDeps: ctx.deps?.cacheDeps
+            ? { cacheDeps: ctx.deps.cacheDeps }
+            : undefined,
+        },
+      );
+    } catch (err) {
+      await refundCharge(charge, "keywords_research_failed");
+      throw err;
+    }
+    await charge?.complete();
 
     return {
       rows: res.result.rows,

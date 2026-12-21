@@ -794,6 +794,30 @@ The three transactional templates' variables, subject, preview and body copy are
 - Deleting a workspace cascades reports, templates and view rows. Deleting a template never touches a report (there is no FK). View rows are pruned after 395 days by the `reports.retention` job.
 - Verify with scripts/qa/check-f23-db.mjs against a loopback _qa database and tests/customer-uat.sql.
 
+### `185_f30_billing_core` (F30 phase 1)
+- Status: implemented in repo; **not yet applied to production**.
+- Apply 185–188 in order before deploying F30 behind `FEATURE_BILLING`.
+- Objects: `billing_accounts` (including `trial_scan_used`), `billing_account_workspaces`, `billing_provider_plans`, `billing_subscriptions`, `billing_orders`, `billing_payments`, `billing_webhook_events`, `billing_controls` (single seeded row); updated_at triggers; RLS enabled with no policies and all grants revoked from PUBLIC, anon and authenticated.
+- Safety: no production changes made; all F30 tables and functions are service-role only.
+
+### `186_f30_credits` (F30 phase 1)
+- Status: implemented in repo; **not yet applied to production**.
+- Apply after 185 and before 187.
+- Objects: `credit_buckets`, `credit_holds`, `credit_ledger`, `billing_included_scans`; functions `billing_grant_credits`, `billing_adjust_credits`, `billing_hold_credits`, `billing_attach_hold`, `billing_settle_hold`, `billing_claim_included_scan`, `billing_unclaim_included_scan`, `billing_settle_subject_holds`, `billing_expire_credits`, `billing_account_balance`.
+- Safety: service-role only (RLS enabled, no policies; functions revoked from PUBLIC, anon and authenticated); ledger rows are append-only and holds are idempotent on `(account, idempotency_key)`.
+
+### `187_f30_lifecycle` (F30 phase 1)
+- Status: implemented in repo; **not yet applied to production**.
+- Apply after 186 and before 188.
+- Objects: functions `billing_set_slot_states`, `billing_attach_workspace`, `billing_on_owner_membership` (trigger `billing_on_owner_membership` on owner membership inserts), `billing_account_for_brand`, `billing_choose_active_brands`, `billing_apply_subscription_charge`, `billing_apply_order_paid`, `billing_apply_renewal_locked`, `billing_apply_due_renewals`, `billing_monthly_grants`, `billing_account_spend`.
+- Safety: existing workspaces attach lazily on first read; new workspaces attach from the owner membership trigger; no production changes made.
+
+### `188_f30_float_and_email` (F30 phase 1)
+- Status: implemented in repo; **not yet applied to production**.
+- Apply after 187.
+- Objects: `provider_balance_snapshots`, `billing_alerts` (RLS enabled, service-role only), extended `email_outbox.template` check constraint `email_outbox_template_check` with `billing_payment_failed`, `billing_credits_low`, `billing_renewal_due` and `billing_float_low`.
+- Safety: template constraint keeps every existing value; no production changes made.
+
 ## D. Content approval — the human gate, and what it does not yet do
 
 The content pipeline is human-in-the-loop by design. `POST /api/content-items/[id]/decision`

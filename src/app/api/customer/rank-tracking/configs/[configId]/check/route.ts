@@ -7,6 +7,9 @@ import { beginRankCheckRun } from "../../../../../../../shared/rank-tracking/run
 import { createRankTrackingRepository } from "../../../../../../../shared/rank-tracking/repository.ts";
 import { assertTrackedLocation } from "../../../../../../../shared/rank-tracking/market.ts";
 import { quote as quoteAction, requireApprovedPrice } from "../../../../../../../shared/pricing/pricedActions.ts";
+import { getBillingState } from "../../../../../../../server/billing/state.ts";
+import { beginCharge } from "../../../../../../../server/billing/credits.ts";
+import { rateFor } from "../../../../../../../shared/billing/rateCard.ts";
 import "../../../../../../../shared/pricing/actions/index.ts";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +26,10 @@ export type CheckRouteDeps = {
   requireApprovedPrice?: typeof requireApprovedPrice;
   beginRankCheckRun?: typeof beginRankCheckRun;
   assertTrackedLocation?: typeof assertTrackedLocation;
+  getBillingState?: typeof getBillingState;
+  beginCharge?: typeof beginCharge;
+  rateFor?: typeof rateFor;
+  env?: Record<string, string | undefined>;
 };
 
 export async function POST(request: Request, ctx: { params: Promise<{ configId: string }> | { configId: string } }, deps?: CheckRouteDeps): Promise<Response> {
@@ -58,8 +65,25 @@ export async function POST(request: Request, ctx: { params: Promise<{ configId: 
       configId,
       keywordIds: input.keywordIds,
       method: "live",
-    } as any, input.maxUsd);
-    const res = await (deps?.beginRankCheckRun ?? beginRankCheckRun)(ws as any, { configId, trigger: "manual", keywordIds: input.keywordIds, approvedMaxUsd: approved.approvedMaxUsd }, { admin: ws.admin, repo });
+    } as any, input.maxUsd, { charge: false });
+    const res = await (deps?.beginRankCheckRun ?? beginRankCheckRun)(
+      ws as any,
+      {
+        configId,
+        trigger: "manual",
+        keywordIds: input.keywordIds,
+        approvedMaxUsd: approved.approvedMaxUsd,
+        quote: approved.quote,
+      },
+      {
+        admin: ws.admin,
+        repo,
+        ...(deps?.getBillingState ? { getBillingState: deps.getBillingState } : {}),
+        ...(deps?.beginCharge ? { beginCharge: deps.beginCharge } : {}),
+        ...(deps?.rateFor ? { rateFor: deps.rateFor } : {}),
+        ...(deps?.env ? { env: deps.env } : {}),
+      },
+    );
     if (!res.ok) {
       throw new AppError(409, "rank_check_running", "A check is already running.", { details: { activeRunId: res.activeRunId } });
     }

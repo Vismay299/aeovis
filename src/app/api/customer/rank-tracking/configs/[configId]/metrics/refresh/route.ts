@@ -7,7 +7,21 @@ import { refreshKeywordMetrics } from "../../../../../../../../shared/rank-track
 import { createRankTrackingRepository } from "../../../../../../../../shared/rank-tracking/repository.ts";
 import { requireApprovedPrice } from "../../../../../../../../shared/pricing/pricedActions.ts";
 import { toResearchError } from "../../../../../../../../server/research/providerErrors.ts";
+import type { CreditCharge } from "../../../../../../../../server/billing/credits.ts";
 import "../../../../../../../../shared/pricing/actions/index.ts";
+
+async function refundCharge(charge: CreditCharge | null, reason: string): Promise<void> {
+  if (!charge) return;
+  try {
+    await charge.refund(reason);
+  } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code ?? "")
+        : "";
+    console.error("[billing] credit refund failed", { reason, code: code || null });
+  }
+}
 
 export const dynamic = "force-dynamic";
 
@@ -52,13 +66,22 @@ export async function POST(request: Request, ctx: { params: Promise<{ configId: 
       pricingCtx as any,
       { configId },
       input.maxUsd,
+      { idempotencyKey: `rank_tracking.metrics:${input.requestId}` },
     );
-    const out = await (deps?.refreshKeywordMetrics ?? refreshKeywordMetrics)(
-      ws as any,
-      configId,
-      { maxUsd: approved.approvedMaxUsd, requestId: input.requestId },
-      { repo },
-    );
+    const charge: CreditCharge | null = approved.charge ?? null;
+    let out;
+    try {
+      out = await (deps?.refreshKeywordMetrics ?? refreshKeywordMetrics)(
+        ws as any,
+        configId,
+        { maxUsd: approved.approvedMaxUsd, requestId: input.requestId },
+        { repo },
+      );
+    } catch (err) {
+      await refundCharge(charge, "rank_metrics_failed");
+      throw err;
+    }
+    await charge?.complete();
     return Response.json(out, { headers: { "cache-control": "no-store" } });
   } catch (err) {
     return toErrorResponse(

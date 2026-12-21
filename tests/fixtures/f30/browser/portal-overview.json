@@ -1,0 +1,12 @@
+{
+  "brand": {
+    "brand_key": "acme",
+    "display_name": "Acme",
+    "website": "https://acme.example"
+  },
+  "scans": [],
+  "latest_scan": null,
+  "content_items": [],
+  "metrics": {},
+  "scan_jobs": []
+}

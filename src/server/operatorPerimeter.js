@@ -37,6 +37,9 @@ const PUBLIC_EXACT = [
   { method: "POST", path: "/api/scan" },
   { method: "GET", path: "/api/industries" },
   { method: "GET", path: "/api/health" },
+  // F30 — Razorpay webhook. Carries its own raw-body HMAC signature gate
+  // (RAZORPAY_WEBHOOK_SECRET); no cookie session or operator token can exist.
+  { method: "POST", path: "/api/billing/razorpay/webhook" },
 ];
 
 /** Public route patterns, by method. */

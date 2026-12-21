@@ -10,6 +10,8 @@ import { keepAlive } from "../../server/keepAlive.js";
 import { runInBackground } from "../../server/background.js";
 import { runScanChunk } from "../../server/workers/scanWorker.js";
 import { AppError } from "../http/errors.ts";
+import { startScanCharge, type CreditCharge } from "../../server/billing/credits.ts";
+import { getBillingState } from "../../server/billing/state.ts";
 
 export type ScanStartDeps = {
   reserveSpend?: typeof reserveSpend;
@@ -20,7 +22,22 @@ export type ScanStartDeps = {
   keepAlive?: typeof keepAlive;
   runScanChunk?: (jobId: string) => Promise<unknown> | void;
   randomUUID?: () => string;
+  getBillingState?: typeof getBillingState;
+  startScanCharge?: typeof startScanCharge;
+  env?: Record<string, string | undefined>;
+  now?: () => Date;
 };
+
+async function unclaimIncludedScan(admin: SupabaseClient, jobId: string): Promise<void> {
+  try {
+    // Also resets trial_scan_used for a trial claim, so a failed start never burns the free scan.
+    const { error } = await admin.rpc("billing_unclaim_included_scan", { p_scan_job: jobId });
+    if (error) throw error;
+  } catch (error) {
+    // Best effort: a stuck included-scan row costs one week's included scan, never the job.
+    console.error(`[customer] included scan unclaim failed for ${jobId}:`, error);
+  }
+}
 
 export async function startCustomerScan(
   args: {
@@ -35,6 +52,8 @@ export async function startCustomerScan(
     brandDisplayName?: string;
     url?: string;
     legacy?: { industry?: string; competitors?: string };
+    env?: Record<string, string | undefined>;
+    now?: Date;
   },
   deps?: ScanStartDeps,
 ): Promise<{ jobId: string; approvedMaxUsd: number; quotedUsd: number }> {
@@ -82,6 +101,43 @@ export async function startCustomerScan(
     }
   };
 
+  // Billing-managed workspaces hold credits for the scan before its row exists;
+  // a credit refusal releases the USD hold (F30-AC-11/13). Unmanaged workspaces
+  // make no credit calls.
+  const env = args.env ?? deps?.env ?? process.env;
+  const now = args.now ?? (deps?.now ? deps.now() : new Date());
+  let charge: CreditCharge | null = null;
+  let included = false;
+  try {
+    const billingState = await (deps?.getBillingState ?? getBillingState)(
+      args.admin,
+      args.brandKey,
+      { env },
+    );
+    if (billingState.managed) {
+      const scanBilling = await (deps?.startScanCharge ?? startScanCharge)(args.admin, {
+        brandKey: args.brandKey,
+        scanJobId: jobId,
+        engineAnswers:
+          (args.quote as { engineAnswers?: Record<string, number> }).engineAnswers ?? {},
+        questions: args.quote.units.find((unit) => unit.key === "questions")?.count ?? 0,
+        now,
+        env,
+        state: billingState,
+      });
+      charge = scanBilling.charge;
+      included = scanBilling.included;
+    }
+  } catch (error) {
+    if (error instanceof AppError && error.status === 402) {
+      await releaseHold("credits_refused");
+      throw error;
+    }
+    await releaseHold("scan_create_failed");
+    console.error(`[customer] scan billing failed for ${args.brandKey}:`, error);
+    throw new AppError(500, "internal_error", "Could not start the scan. Please retry.");
+  }
+
   try {
     await createJobFn({
       panelSnapshot: panel,
@@ -96,6 +152,18 @@ export async function startCustomerScan(
       priceQuote: args.quote,
     });
   } catch (error) {
+    if (charge) {
+      const reason =
+        error instanceof DuplicateScanError ? "scan_already_running" : "scan_create_failed";
+      try {
+        await charge.refund(reason);
+      } catch (refundErr) {
+        console.error(`[customer] credit refund failed for ${args.brandKey}:`, refundErr);
+      }
+    }
+    // The included-scan claim is keyed by the scan_job id; if the row was never
+    // created the claim must not stick for the rest of the week.
+    if (included) await unclaimIncludedScan(args.admin, jobId);
     if (error instanceof DuplicateScanError) {
       await releaseHold("scan_already_running");
       throw new AppError(
