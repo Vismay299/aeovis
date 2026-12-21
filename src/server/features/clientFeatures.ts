@@ -50,6 +50,7 @@ export const CLIENT_FEATURES: readonly FeatureName[] = [
   "report_sharing",
   "report_generate",
   "assistant",
+  "billing",
 ];
 
 export type ClientFeatureName = FeatureName;

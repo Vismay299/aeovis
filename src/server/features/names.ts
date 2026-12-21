@@ -75,6 +75,8 @@ export const FEATURES = {
   report_sharing: { spend: [] as const },
   // F23: "Generate report" buttons and their kickoff.
   report_generate: { spend: ["assistant.turn"] as const },
+  // F30: plans, credits and billing.
+  billing: { spend: [] as const },
 } as const;
 
 export type FeatureName = keyof typeof FEATURES;

@@ -17,6 +17,10 @@ export function readEmailConfig(
     scan_finished: env.LOOPS_TX_SCAN_FINISHED_ID?.trim() || null,
     schedule_skipped: env.LOOPS_TX_SCHEDULE_SKIPPED_ID?.trim() || null,
     spend_cap_reached: env.LOOPS_TX_SPEND_CAP_ID?.trim() || null,
+    billing_payment_failed: env.LOOPS_TX_BILLING_PAYMENT_FAILED_ID?.trim() || null,
+    billing_credits_low: env.LOOPS_TX_BILLING_CREDITS_LOW_ID?.trim() || null,
+    billing_renewal_due: env.LOOPS_TX_BILLING_RENEWAL_DUE_ID?.trim() || null,
+    billing_float_low: env.LOOPS_TX_BILLING_FLOAT_LOW_ID?.trim() || null,
   };
   const rawSecret = env.EMAIL_LINK_SECRET?.trim() || null;
   const linkSecret = rawSecret && rawSecret.length >= 32 ? rawSecret : null;

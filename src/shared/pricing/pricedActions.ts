@@ -2,7 +2,7 @@
 //   src/server/features/ai-visibility/services/aiVisibilityRuns.ts:190-208
 // Modified for Perceev. See THIRD_PARTY_NOTICES.md.
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { ZodType } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -17,6 +17,15 @@ import {
   formatUsd,
   type PriceQuote,
 } from "../pricing.ts";
+import { rateFor } from "../billing/rateCard.ts";
+import {
+  beginCharge,
+  computeQuoteCredits,
+  creditsRefusal,
+  type CreditCharge,
+  type QuoteCredits,
+} from "../../server/billing/credits.ts";
+import { getBillingState } from "../../server/billing/state.ts";
 
 export type PricingContext = {
   brandKey: string;
@@ -35,6 +44,7 @@ export type PricedActionEstimateResult = {
   monthly: { interval: "daily" | "weekly" | "monthly"; runsPerMonth: number; totalUsd: number } | null;
   warnings: Array<{ code: string; message: string }>;
   blocked: { code: string; message: string; recovery?: string } | null;
+  engineAnswers?: Record<string, number>;
 };
 
 export type PricedAction<I> = {
@@ -80,6 +90,10 @@ export function getPricedAction(key: string): PricedAction<unknown> | null {
   return registry.get(key) ?? null;
 }
 
+export function listPricedActionKeys(): string[] {
+  return [...registry.keys()].sort();
+}
+
 /** Clear all registered priced actions. For unit testing only. */
 export function clearPricedActionsForTesting(): void {
   registry.clear();
@@ -113,7 +127,25 @@ export async function quote<I>(
   if (!checked.success) {
     throw new Error(`Priced action ${key} produced an invalid quote`, { cause: checked.error });
   }
-  return checked.data as PriceQuote;
+  let result = checked.data as PriceQuote;
+  const credits = await computeQuoteCredits({
+    admin: ctx.admin,
+    brandKey: ctx.brandKey,
+    action: key,
+    input,
+    quote: result,
+    env: ctx.env,
+    now: ctx.now ?? new Date(),
+  });
+  if (credits !== null) {
+    const withCredits = { ...result, credits };
+    const rechecked = priceQuoteSchema.safeParse(withCredits);
+    if (!rechecked.success) {
+      throw new Error(`Priced action ${key} produced invalid credits`, { cause: rechecked.error });
+    }
+    result = rechecked.data as PriceQuote;
+  }
+  return result;
 }
 
 export async function requireApprovedPrice<I>(
@@ -121,7 +153,14 @@ export async function requireApprovedPrice<I>(
   ctx: PricingContext,
   rawInput: unknown,
   maxUsd: number | undefined,
-): Promise<{ quote: PriceQuote; approvedMaxUsd: number; source: "dialog" | "implicit" }> {
+  opts?: { idempotencyKey?: string; charge?: boolean },
+): Promise<{
+  quote: PriceQuote;
+  approvedMaxUsd: number;
+  source: "dialog" | "implicit";
+  credits: QuoteCredits | null;
+  charge: CreditCharge | null;
+}> {
   const action = getPricedAction(key);
   if (!action) {
     throw new AppError(404, "unknown_price_action", "This action cannot be priced.");
@@ -135,6 +174,8 @@ export async function requireApprovedPrice<I>(
     });
   }
 
+  let approvedMaxUsd: number;
+  let source: "dialog" | "implicit";
   if (maxUsd === undefined) {
     if (action.requireApproval) {
       throw new AppError(
@@ -144,26 +185,50 @@ export async function requireApprovedPrice<I>(
         { details: { quote: freshQuote } },
       );
     }
-    return { quote: freshQuote, approvedMaxUsd: freshQuote.totalUsd, source: "implicit" };
+    approvedMaxUsd = freshQuote.totalUsd;
+    source = "implicit";
+  } else {
+    if (typeof maxUsd !== "number" || !Number.isFinite(maxUsd) || maxUsd <= 0 || maxUsd > MAX_ESTIMATE_USD) {
+      throw new AppError(400, "invalid_request", "The approved maximum is invalid.");
+    }
+
+    if (quoteExceeds(freshQuote.totalUsd, maxUsd)) {
+      throw new AppError(
+        409,
+        "price_changed",
+        `This now costs up to ${formatUsd(freshQuote.totalUsd)}, more than the ${formatUsd(maxUsd)} you approved. Review the new price.`,
+        {
+          recovery: "Review the new price and approve it to continue.",
+          details: { approvedMaxUsd: maxUsd, quote: freshQuote },
+        },
+      );
+    }
+    approvedMaxUsd = maxUsd;
+    source = "dialog";
   }
 
-  if (typeof maxUsd !== "number" || !Number.isFinite(maxUsd) || maxUsd <= 0 || maxUsd > MAX_ESTIMATE_USD) {
-    throw new AppError(400, "invalid_request", "The approved maximum is invalid.");
+  const credits = (freshQuote as PriceQuote & { credits?: QuoteCredits | null }).credits ?? null;
+  if (credits?.blocked) {
+    throw creditsRefusal(credits);
   }
 
-  if (quoteExceeds(freshQuote.totalUsd, maxUsd)) {
-    throw new AppError(
-      409,
-      "price_changed",
-      `This now costs up to ${formatUsd(freshQuote.totalUsd)}, more than the ${formatUsd(maxUsd)} you approved. Review the new price.`,
-      {
-        recovery: "Review the new price and approve it to continue.",
-        details: { approvedMaxUsd: maxUsd, quote: freshQuote },
-      },
-    );
+  let charge: CreditCharge | null = null;
+  const mode = rateFor(key)?.mode ?? null;
+  if ((mode === "sync" || mode === "job") && opts?.charge !== false && credits && credits.required > 0) {
+    const state = await getBillingState(ctx.admin, ctx.brandKey, { env: ctx.env });
+    if (state.managed) {
+      charge = await beginCharge(ctx.admin, {
+        brandKey: ctx.brandKey,
+        accountId: state.accountId,
+        action: key,
+        credits: credits.required,
+        idempotencyKey: opts?.idempotencyKey ?? `${key}:${randomUUID()}`,
+        subject: null,
+      });
+    }
   }
 
-  return { quote: freshQuote, approvedMaxUsd: maxUsd, source: "dialog" };
+  return { quote: freshQuote, approvedMaxUsd, source, credits, charge };
 }
 
 export async function recordApproval(

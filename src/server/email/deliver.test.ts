@@ -150,6 +150,10 @@ function baseConfig(overrides?: Partial<EmailConfig>): EmailConfig {
       scan_finished: "tmpl-scan-finished",
       schedule_skipped: "tmpl-schedule-skipped",
       spend_cap_reached: "tmpl-spend-cap",
+      billing_payment_failed: "tmpl-billing-payment-failed",
+      billing_credits_low: "tmpl-billing-credits-low",
+      billing_renewal_due: "tmpl-billing-renewal-due",
+      billing_float_low: "tmpl-billing-float-low",
     },
     linkSecret: "a-secret-that-is-at-least-32-characters-long",
     appUrl: "https://app.perceev.com",
@@ -193,7 +197,17 @@ test("deliverOutboxRow skips with template_not_configured when transactional tem
 
   const res = await deliverOutboxRow(row, {
     admin,
-    config: baseConfig({ templateIds: { scan_finished: null, schedule_skipped: null, spend_cap_reached: null } }),
+    config: baseConfig({
+      templateIds: {
+        scan_finished: null,
+        schedule_skipped: null,
+        spend_cap_reached: null,
+        billing_payment_failed: null,
+        billing_credits_low: null,
+        billing_renewal_due: null,
+        billing_float_low: null,
+      },
+    }),
     isFeatureEnabled: async () => true,
   });
 

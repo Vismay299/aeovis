@@ -1,0 +1,27 @@
+{
+  "id": "plan_00000000000001",
+  "entity": "plan",
+  "interval": 1,
+  "period": "monthly",
+  "item": {
+    "id": "item_00000000000001",
+    "active": true,
+    "name": "Perceev plan unit",
+    "description": "One $10 plan unit per month",
+    "amount": 103840,
+    "unit_amount": 103840,
+    "currency": "INR",
+    "type": "service",
+    "unit": null,
+    "tax_inclusive": false,
+    "hsn_code": null,
+    "sac_code": null,
+    "tax_rate": null,
+    "tax_id": null,
+    "tax_group_id": null,
+    "created_at": 1766275200,
+    "updated_at": 1766275200
+  },
+  "notes": {},
+  "created_at": 1766275200
+}
