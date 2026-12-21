@@ -4,6 +4,8 @@ import { hashIdentity } from "../../server/db/probeDispatch.js";
 import { isFeatureEnabled } from "../../server/features/flags.ts";
 import { QUEUED_COLLECTION_READY } from "../../server/workers/queuedCollection.js";
 import {
+  ALLOWED_ANSWER_ROUTES,
+  allowedAnswerRoutes,
   DATAFORSEO_APPROVED_ENGINES,
   DEFAULT_ROUTE_ORDER,
   isRouteConfigured,
@@ -26,7 +28,7 @@ export const DATAFORSEO_SCAN_MODES: Record<EngineName, DataforseoRouteMode> = {
   gemini: "scraper_queued",
   perplexity: "model_live",
 };
-export { DATAFORSEO_APPROVED_ENGINES, DEFAULT_ROUTE_ORDER, isRouteConfigured, parseAnswerEngineRoutes, routeOrder };
+export { ALLOWED_ANSWER_ROUTES, allowedAnswerRoutes, DATAFORSEO_APPROVED_ENGINES, DEFAULT_ROUTE_ORDER, isRouteConfigured, parseAnswerEngineRoutes, routeOrder };
 export function isRouteScanCapable(engine: EngineName, route: RouteId): boolean {
   if (route !== "dataforseo") return true;
   const mode = DATAFORSEO_SCAN_MODES[engine];

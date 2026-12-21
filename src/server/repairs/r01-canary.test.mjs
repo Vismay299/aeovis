@@ -71,7 +71,9 @@ function scriptedProbe(answers) {
 }
 
 test("R01-04 — a shared gateway with no direct vendor keys selects the shared adapter, exactly once", async () => {
-  for (const engine of ["chatgpt", "perplexity"]) {
+  // Perplexity is the one model engine that still answers through the shared
+  // gateway; ChatGPT and Gemini answer only from DataForSEO (checked below).
+  for (const engine of ["perplexity"]) {
     const plan = planEngineCanary(engine, SHARED_GATEWAY_ENV);
 
     assert.equal(plan.refusal, null, `${engine}: a missing direct key must not disable the shared route`);
@@ -90,11 +92,16 @@ test("R01-04 — a shared gateway with no direct vendor keys selects the shared 
     assert.deepEqual(planEngineCanary(engine, SHARED_GATEWAY_ENV).dispatch_plan, plan.dispatch_plan, "stable");
   }
 
-  // The offered Gemini surface also uses the shared gateway. The standalone
-  // native utility is not the scan adapter.
-  const gemini = validateEngineConfig("gemini", SHARED_GATEWAY_ENV);
-  assert.equal(gemini.ok, true);
-  assert.equal(planEngineCanary("gemini",SHARED_GATEWAY_ENV).provider,"openrouter");
+  // ChatGPT and Gemini no longer have a shared-gateway route: the OpenRouter
+  // credential alone leaves them blocked, naming the DataForSEO key that fixes it.
+  for (const engine of ["chatgpt", "gemini"]) {
+    const verdict = validateEngineConfig(engine, SHARED_GATEWAY_ENV);
+    assert.equal(verdict.ok, false, `${engine}: OpenRouter alone must not configure it`);
+    assert.deepEqual(verdict.missing, ["DATAFORSEO_API_KEY"]);
+    const plan = planEngineCanary(engine, SHARED_GATEWAY_ENV);
+    assert.equal(plan.dispatch, false);
+    assert.deepEqual(plan.dispatch_plan, []);
+  }
 });
 
 test("R01-09 — a Bright Data capacity envelope stays a failure with no no-AIO answer and no geography change", async () => {
@@ -201,7 +208,7 @@ test("R01-10 — a 503 then a valid fixture keeps BOTH calls and reads ready off
   ]);
 
   const result = await runCanary({
-    engine: "chatgpt",
+    engine: "perplexity",
     env: SHARED_GATEWAY_ENV,
     probe,
     now: clock.now,
@@ -227,7 +234,7 @@ test("R01-10 — a 503 then a valid fixture keeps BOTH calls and reads ready off
   assert.equal(result.canary.observed_at, new Date(clock.at).toISOString());
 
   const read = readinessForEngine({
-    engine: "chatgpt",
+    engine: "perplexity",
     env: SHARED_GATEWAY_ENV,
     canary: result.canary,
     now: new Date(clock.at).toISOString(),
@@ -250,7 +257,7 @@ test("R01-11 — a body that never arrives is aborted by the deadline and cannot
   };
 
   const result = await runCanary({
-    engine: "chatgpt",
+    engine: "perplexity",
     env: SHARED_GATEWAY_ENV,
     probe,
     now: clock.now,
@@ -269,7 +276,7 @@ test("R01-11 — a body that never arrives is aborted by the deadline and cannot
   assert.equal(lateSettled, true, "the abandoned probe did settle");
 
   const read = readinessForEngine({
-    engine: "chatgpt",
+    engine: "perplexity",
     env: SHARED_GATEWAY_ENV,
     canary: result.canary,
     now: new Date(clock.at).toISOString(),
@@ -285,7 +292,7 @@ test("R01-11 — a malformed 200 is rejected by the parser on every attempt and 
   const probe = scriptedProbe([{ valid: false, text: "", citations: [] }]);
 
   const result = await runCanary({
-    engine: "chatgpt",
+    engine: "perplexity",
     env: SHARED_GATEWAY_ENV,
     probe,
     now: clock.now,
@@ -304,7 +311,7 @@ test("R01-11 — a malformed 200 is rejected by the parser on every attempt and 
   assert.notEqual(result.readiness, READINESS.READY);
 
   const read = readinessForEngine({
-    engine: "chatgpt",
+    engine: "perplexity",
     env: SHARED_GATEWAY_ENV,
     canary: result.canary,
     now: new Date(clock.at).toISOString(),
@@ -397,8 +404,8 @@ test("R01-11 — an already-expired deadline refuses before any dispatch", async
   const probe = scriptedProbe([{ valid: true, answer: "fixture answer" }]);
 
   const result = await runCanary({
-    engine: "chatgpt",
-    env: { OPENAI_API_KEY: FAKE },
+    engine: "perplexity",
+    env: { PERPLEXITY_API_KEY: FAKE },
     probe,
     // The clock is already past the deadline, the reviewer's exact shape.
     now: () => 10_000,
@@ -429,7 +436,7 @@ test("R01-11 — a measurement that lands after the deadline is rejected, not re
   };
 
   const result = await runCanary({
-    engine: "chatgpt",
+    engine: "perplexity",
     env: SHARED_GATEWAY_ENV,
     probe,
     now: () => state.at,
@@ -448,7 +455,7 @@ test("R01-10 — a backoff that overruns the deadline earns no further dispatch"
   const probe = scriptedProbe([{ valid: false, failure: { status: 503, body: "upstream exploded" } }]);
 
   const result = await runCanary({
-    engine: "chatgpt",
+    engine: "perplexity",
     env: SHARED_GATEWAY_ENV,
     probe,
     now: () => state.at,

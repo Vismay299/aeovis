@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import {
   resolveExploreModelRoute,
   resolveExploreRoutes,
-  getExploreOpenRouterReserveUsd,
 } from "./routes.ts";
 import { hashIdentity } from "../db/probeDispatch.js";
 import { circuitIdentity } from "../../shared/engines/providerReadiness.js";
@@ -39,20 +38,20 @@ describe("src/server/explore/routes.ts", () => {
     assert.equal(res.skipped, null);
   });
 
-  it("falls back to OpenRouter when DataForSEO flag is off", async () => {
+  it("never falls back to OpenRouter when the DataForSEO flag is off, even with OpenRouter configured", async () => {
     const res = await resolveExploreModelRoute({
       model: "chatgpt",
       env: baseOrEnv,
       webSearch: true,
       country: null,
     });
-    assert.equal(res.route, "openrouter");
-    assert.equal(res.modelName, "openai/gpt-4o");
-    assert.equal(res.reserveUsd, 0.10);
-    assert.equal(res.skipped, null);
+    assert.equal(res.route, null);
+    assert.equal(res.modelName, null);
+    assert.equal(res.reserveUsd, 0);
+    assert.equal(res.skipped, "NOT_AVAILABLE");
   });
 
-  it("falls back to OpenRouter when DataForSEO circuit is open", async () => {
+  it("never falls back to OpenRouter when the DataForSEO circuit is open", async () => {
     const dfsCircuit = circuitIdentity("chatgpt", baseDfsEnv, { route: "dataforseo" });
     const dfsCircuitKey = hashIdentity(dfsCircuit);
 
@@ -63,8 +62,9 @@ describe("src/server/explore/routes.ts", () => {
       webSearch: true,
       country: null,
     });
-    assert.equal(res.route, "openrouter");
-    assert.equal(res.skipped, null);
+    assert.equal(res.route, null);
+    assert.equal(res.reserveUsd, 0);
+    assert.equal(res.skipped, "NOT_AVAILABLE");
   });
 
   it("skips Gemini when a country is provided", async () => {
@@ -102,19 +102,6 @@ describe("src/server/explore/routes.ts", () => {
     });
     assert.equal(res.route, null);
     assert.equal(res.skipped, "NOT_AVAILABLE");
-  });
-
-  it("validates EXPLORE_OPENROUTER_RESERVE_USD and rejects invalid values", () => {
-    assert.equal(getExploreOpenRouterReserveUsd({}), 0.10);
-    assert.equal(getExploreOpenRouterReserveUsd({ EXPLORE_OPENROUTER_RESERVE_USD: "0.25" }), 0.25);
-
-    assert.throws(() => {
-      getExploreOpenRouterReserveUsd({ EXPLORE_OPENROUTER_RESERVE_USD: "-1" });
-    }, /Invalid EXPLORE_OPENROUTER_RESERVE_USD/);
-
-    assert.throws(() => {
-      getExploreOpenRouterReserveUsd({ EXPLORE_OPENROUTER_RESERVE_USD: "not-a-number" });
-    }, /Invalid EXPLORE_OPENROUTER_RESERVE_USD/);
   });
 
   it("resolves multiple explore routes concurrently", async () => {

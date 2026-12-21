@@ -187,7 +187,8 @@ test("readiness canary stops after one ambiguous DataForSEO outcome", async () =
 
   const result = await runCanary({
     engine: "chatgpt",
-    env: { OPENAI_API_KEY: "test-key" },
+    // ChatGPT answers only from DataForSEO, so DataForSEO is what configures it.
+    env: { DATAFORSEO_API_KEY: "test-key", FEATURE_DATAFORSEO_ENGINES: "on" },
     now: () => nowMs,
     deadlineMs: nowMs + 60_000,
     probe: async () => {

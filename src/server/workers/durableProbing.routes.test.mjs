@@ -13,6 +13,8 @@ import {
 import { circuitIdentity } from "../../shared/engines/providerReadiness.js";
 
 // Google AI Overview routes to DataForSEO by default; this file exercises Bright Data.
+// ChatGPT and Gemini answer only from DataForSEO, so the generic route-fallback
+// cases below run on Perplexity, the one engine that still has a fallback.
 process.env.ANSWER_ENGINE_ROUTES = "aio=brightdata";
 
 function createMockStore({ circuits = [], claimHandler } = {}) {
@@ -105,7 +107,7 @@ function createMockStore({ circuits = [], claimHandler } = {}) {
 
 test("P3.T3.S1 Case 1: checkpoint without routes behaves exactly as before (snapshot of claim calls)", async () => {
   const env = {
-    OPENAI_API_KEY: "sk-openai-test",
+    PERPLEXITY_API_KEY: "pplx-test",
     SCAN_PROBE_RESERVATION_USD: "1",
     SCAN_MAX_COST_PER_SCAN: "5",
   };
@@ -113,10 +115,10 @@ test("P3.T3.S1 Case 1: checkpoint without routes behaves exactly as before (snap
   const checkpoint = {
     brand: "Acme",
     url: "https://acme.example",
-    engines: ["chatgpt"],
+    engines: ["perplexity"],
     queries,
     stats: { cost: 0 },
-    dispatch: freezeDispatch({ engines: ["chatgpt"], env }),
+    dispatch: freezeDispatch({ engines: ["perplexity"], env }),
   };
   // Ensure checkpoint has dispatch, but NO routes field
   assert.equal(checkpoint.dispatch.routes, undefined);
@@ -125,11 +127,11 @@ test("P3.T3.S1 Case 1: checkpoint without routes behaves exactly as before (snap
   const store = createMockStore();
   const engines = [
     {
-      name: "chatgpt",
+      name: "perplexity",
       probe: async (_q, _b, _a, _d, _c, _s, opts) => {
         probeOpts = opts;
         return {
-          engine: "chatgpt",
+          engine: "perplexity",
           answer_present: true,
           answer_text: "Answer text",
           cost: 0.002,
@@ -165,7 +167,7 @@ test("P3.T3.S1 Case 1: checkpoint without routes behaves exactly as before (snap
 
 test("P3.T3.S1 Case 2: frozen route reused across chunks", async () => {
   const env1 = {
-    ANSWER_ENGINE_ROUTES: "chatgpt=openrouter",
+    ANSWER_ENGINE_ROUTES: "perplexity=openrouter",
     LLM_API_KEY: "openrouter-key",
     LLM_BASE_URL: "https://openrouter.ai/api/v1",
   };
@@ -175,11 +177,11 @@ test("P3.T3.S1 Case 2: frozen route reused across chunks", async () => {
 
   const engines = [
     {
-      name: "chatgpt",
+      name: "perplexity",
       probe: async (_q, _b, _a, _d, _c, _s, opts) => {
         probeRoutes.push(opts.route);
         return {
-          engine: "chatgpt",
+          engine: "perplexity",
           answer_present: true,
           cost: 0.002,
         };
@@ -193,7 +195,7 @@ test("P3.T3.S1 Case 2: frozen route reused across chunks", async () => {
     checkpoint: {
       brand: "Acme",
       url: "https://acme.example",
-      engines: ["chatgpt"],
+      engines: ["perplexity"],
       queries,
     },
     engines,
@@ -206,13 +208,13 @@ test("P3.T3.S1 Case 2: frozen route reused across chunks", async () => {
     env: env1,
   });
 
-  assert.equal(outcome1.checkpoint.dispatch.routes.chatgpt.route, "openrouter");
+  assert.equal(outcome1.checkpoint.dispatch.routes.perplexity.route, "openrouter");
   assert.equal(probeRoutes[0], "openrouter");
 
   // Chunk 2: environment changes or circuit opens for openrouter, but frozen route must be reused
   const env2 = {
-    ANSWER_ENGINE_ROUTES: "chatgpt=vendor_api",
-    OPENAI_API_KEY: "sk-openai-key",
+    ANSWER_ENGINE_ROUTES: "perplexity=vendor_api",
+    PERPLEXITY_API_KEY: "pplx-key",
   };
   const store2 = createMockStore();
   probeRoutes = [];
@@ -223,7 +225,7 @@ test("P3.T3.S1 Case 2: frozen route reused across chunks", async () => {
     engines,
     store: store2,
     getResults: async () => [
-      { engine: "chatgpt", query: "Q1?", raw: { answer_present: true, cost: 0.002 } },
+      { engine: "perplexity", query: "Q1?", raw: { answer_present: true, cost: 0.002 } },
     ],
     updateJob: async () => {},
     now: () => 1000000,
@@ -232,17 +234,17 @@ test("P3.T3.S1 Case 2: frozen route reused across chunks", async () => {
     env: env2,
   });
 
-  assert.equal(outcome2.checkpoint.dispatch.routes.chatgpt.route, "openrouter");
+  assert.equal(outcome2.checkpoint.dispatch.routes.perplexity.route, "openrouter");
 });
 
 test("P3.T3.S1 Case 3: circuit open at freeze -> fallback frozen with fallbackFrom", async () => {
   const env = {
-    ANSWER_ENGINE_ROUTES: "chatgpt=vendor_api>openrouter",
-    OPENAI_API_KEY: "sk-openai-key",
+    ANSWER_ENGINE_ROUTES: "perplexity=vendor_api>openrouter",
+    PERPLEXITY_API_KEY: "pplx-key",
     LLM_API_KEY: "openrouter-key",
     LLM_BASE_URL: "https://openrouter.ai/api/v1",
   };
-  const vendorCircuitKey = hashIdentity(circuitIdentity("chatgpt", env, { route: "vendor_api" }));
+  const vendorCircuitKey = hashIdentity(circuitIdentity("perplexity", env, { route: "vendor_api" }));
   const store = createMockStore({
     circuits: [
       {
@@ -258,13 +260,13 @@ test("P3.T3.S1 Case 3: circuit open at freeze -> fallback frozen with fallbackFr
     checkpoint: {
       brand: "Acme",
       url: "https://acme.example",
-      engines: ["chatgpt"],
+      engines: ["perplexity"],
       queries: [{ text: "Q1?" }],
     },
     engines: [
       {
-        name: "chatgpt",
-        probe: async () => ({ engine: "chatgpt", answer_present: true }),
+        name: "perplexity",
+        probe: async () => ({ engine: "perplexity", answer_present: true }),
       },
     ],
     store,
@@ -278,18 +280,18 @@ test("P3.T3.S1 Case 3: circuit open at freeze -> fallback frozen with fallbackFr
     env,
   });
 
-  assert.ok(savedCheckpoint?.dispatch?.routes?.chatgpt);
-  assert.equal(savedCheckpoint.dispatch.routes.chatgpt.route, "openrouter");
-  assert.equal(savedCheckpoint.dispatch.routes.chatgpt.fallbackFrom, "vendor_api");
+  assert.ok(savedCheckpoint?.dispatch?.routes?.perplexity);
+  assert.equal(savedCheckpoint.dispatch.routes.perplexity.route, "openrouter");
+  assert.equal(savedCheckpoint.dispatch.routes.perplexity.fallbackFrom, "vendor_api");
 });
 
 test("P3.T3.S1 Case 4: circuit opening mid-scan -> remaining rows of that engine blocked, no switch", async () => {
   const env = {
-    ANSWER_ENGINE_ROUTES: "chatgpt=vendor_api>openrouter",
-    OPENAI_API_KEY: "sk-openai-key",
+    ANSWER_ENGINE_ROUTES: "perplexity=vendor_api>openrouter",
+    PERPLEXITY_API_KEY: "pplx-key",
     LLM_API_KEY: "openrouter-key",
     LLM_BASE_URL: "https://openrouter.ai/api/v1",
-    OPENROUTER_CHATGPT_MODEL: "openai/gpt-4o-mini",
+    OPENROUTER_PERPLEXITY_MODEL: "perplexity/sonar",
   };
   let claimCount = 0;
   const store = createMockStore({
@@ -308,13 +310,13 @@ test("P3.T3.S1 Case 4: circuit opening mid-scan -> remaining rows of that engine
     checkpoint: {
       brand: "Acme",
       url: "https://acme.example",
-      engines: ["chatgpt"],
+      engines: ["perplexity"],
       queries: [{ text: "Q1?" }, { text: "Q2?" }],
     },
     engines: [
       {
-        name: "chatgpt",
-        probe: async () => ({ engine: "chatgpt", answer_present: true }),
+        name: "perplexity",
+        probe: async () => ({ engine: "perplexity", answer_present: true }),
       },
     ],
     store,
@@ -329,8 +331,57 @@ test("P3.T3.S1 Case 4: circuit opening mid-scan -> remaining rows of that engine
   });
 
   // Second row blocked by provider_circuit_open; route did NOT switch to openrouter
-  assert.equal(outcome.checkpoint.dispatch.routes.chatgpt.route, "vendor_api");
+  assert.equal(outcome.checkpoint.dispatch.routes.perplexity.route, "vendor_api");
   assert.equal(outcome.checkpoint.blocked?.reason, "provider_circuit_open");
+});
+
+test("ChatGPT never falls back to OpenRouter: an open DataForSEO circuit blocks the rows instead", async () => {
+  const env = {
+    FEATURE_DATAFORSEO_ENGINES: "on",
+    DATAFORSEO_API_KEY: "test-dfs-key",
+    LLM_API_KEY: "openrouter-key",
+    LLM_BASE_URL: "https://openrouter.ai/api/v1",
+    // The cutover runbook's old value: the fallback it names must be ignored.
+    ANSWER_ENGINE_ROUTES: "chatgpt=dataforseo>openrouter",
+  };
+  const dfsCircuitKey = hashIdentity(circuitIdentity("chatgpt", env, { route: "dataforseo" }));
+  const store = createMockStore({
+    circuits: [{ circuit_key: dfsCircuitKey, open_until: new Date(Date.now() + 3600000).toISOString() }],
+    // The database refuses claims while the circuit is open.
+    claimHandler: async () => ({ granted: false, reason: "provider_circuit_open" }),
+  });
+  let probed = false;
+
+  const outcome = await runDurableProbing({
+    jobId: "job-no-fallback-1",
+    checkpoint: {
+      brand: "Acme",
+      url: "https://acme.example",
+      engines: ["chatgpt"],
+      queries: [{ text: "Q1?" }, { text: "Q2?" }],
+    },
+    engines: [
+      {
+        name: "chatgpt",
+        probe: async () => {
+          probed = true;
+          return { engine: "chatgpt", answer_present: true };
+        },
+      },
+    ],
+    store,
+    getResults: async () => [],
+    updateJob: async () => {},
+    now: () => 1000000,
+    chunkStartMs: 1000000,
+    budgetMs: 120000,
+    env,
+  });
+
+  assert.equal(outcome.checkpoint.dispatch.routes.chatgpt.route, "dataforseo");
+  assert.equal(outcome.checkpoint.dispatch.routes.chatgpt.fallbackFrom, null);
+  assert.equal(probed, false);
+  assert.ok(store.claims.every((claim) => claim.budget.reserve === 0.0036));
 });
 
 // Deferred to phase 4 (owner decision, 2026-11-11). Every approved DataForSEO
@@ -444,8 +495,8 @@ test("P3.T3.S1 Case 6: renewal every 60 s (fake timers)", { skip: DEFERRED_TO_PH
 
 test("P3.T3.S1 Case 7: lane stops new claims after an opens_circuit result", async () => {
   const env = {
-    OPENAI_API_KEY: "sk-test",
-    ANSWER_ENGINE_ROUTES: "chatgpt=vendor_api",
+    PERPLEXITY_API_KEY: "pplx-test",
+    ANSWER_ENGINE_ROUTES: "perplexity=vendor_api",
   };
   const store = createMockStore();
   let probeAttempts = 0;
@@ -455,16 +506,16 @@ test("P3.T3.S1 Case 7: lane stops new claims after an opens_circuit result", asy
     checkpoint: {
       brand: "Acme",
       url: "https://acme.example",
-      engines: ["chatgpt"],
+      engines: ["perplexity"],
       queries: [{ text: "Q1?" }, { text: "Q2?" }, { text: "Q3?" }],
     },
     engines: [
       {
-        name: "chatgpt",
+        name: "perplexity",
         probe: async () => {
           probeAttempts++;
           return {
-            engine: "chatgpt",
+            engine: "perplexity",
             error: "Spend limit exceeded",
             provider_failure: {
               kind: "spend_limit",
@@ -550,7 +601,7 @@ test("P4.T2.S2: approved DataForSEO scraper routes enter the queued lane", async
   assert.equal(probed, false);
   assert.equal(store.claims.length, 1);
   assert.equal(store.claims[0].budget.leaseSeconds, 120);
-  assert.equal(store.claims[0].budget.reserve, 0.12, "queued tasks use the per-engine quote");
+  assert.equal(store.claims[0].budget.reserve, 0.0036, "queued tasks use the per-engine quote: $0.0012 for each of 3 attempts");
   assert.equal(store.posted.length, 1);
   assert.equal(outcome.budgetHit, true);
   assert.equal(outcome.resumeAt, new Date(1000000 + 120000).toISOString());
