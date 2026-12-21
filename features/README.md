@@ -62,6 +62,7 @@ Waves are the build order. A feature may start when everything in its **Depends 
 | [F26](./F26-product-analytics.md) | Product analytics and error tracking | Product analytics | 5 | F01 | 165–169 | In progress |
 | [F27](./F27-onboarding-wizard.md) | Onboarding wizard | Onboarding | 5 | F07, F08, F09, F18, F20, F24, F25, F26 | 170–174 | In progress |
 | [F28](./F28-operator-console.md) | Operator console: workspaces, feature access, plans, client onboarding | None (Perceev-specific) | 6 | F01, F03, F04, F24, F26, F27 | 175–179 | Spec |
+| [F30](./F30-plans-credits-billing.md) | Plans, credits and billing (Razorpay): brand + credit sliders, fixed-price credit wallet, provider float | Billing (owner decision 21 Dec 2026) | 6 | F01, F03, F09, F10, F11, F15, F16, F18, F25 | 185–189 | In progress |
 
 Status values: **Spec** (written), **In progress** (first PR open), **Merged** (all phases merged), **Accepted** (acceptance criteria verified on a deployment).
 
@@ -73,7 +74,7 @@ Also covered: backend patterns (F01), frontend patterns and the UI/UX decision (
 
 ### Excluded by decision
 
-- **Billing** (Autumn/Stripe credits). Spend is still estimated, held, settled and capped per workspace (F01, F03), so billing can attach later without rework.
+- **Billing** (Autumn/Stripe credits). Spend is still estimated, held, settled and capped per workspace (F01, F03), so billing can attach later without rework. *Superseded 21 December 2026:* the owner chose Razorpay billing with fixed-price credits — see [F30](./F30-plans-credits-billing.md).
 - **MCP server, OAuth for agents, API keys, ChatGPT widgets, external plugin distribution.** F22's tool layer uses MCP-compatible tool definitions so a server can be added later.
 
 ### Deferred "Mixed" rows (owner to decide)
