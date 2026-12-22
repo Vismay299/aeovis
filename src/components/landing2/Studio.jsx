@@ -51,13 +51,13 @@ export default function Studio() {
     <section ref={root} id="studio" className="lp2-studio lp2-section" aria-labelledby="lp2-studio-title">
       <div className="lp2-wrap">
         <div className="lp2-studio__head">
-          <p className="lp2-eyebrow">Content Studio</p>
+          <p className="lp2-eyebrow">Content Studio <span className="lp2-chip">Coming soon</span></p>
           <h2 id="lp2-studio-title" className="lp2-h2">
             Then close the gap.<br /><span className="lp2-dim">Agents do the work. You make the call.</span>
           </h2>
           <p className="lp2-lede">
-            Every answer a rival holds becomes an opportunity. Agents research it, plan the angle and draft the
-            page. You approve, and approving never means publishing on its own.
+            We&rsquo;re building this now. Every answer a rival holds will become an opportunity: agents research it,
+            plan the angle and draft the page. You approve, and approving never means publishing on its own.
           </p>
         </div>
 
