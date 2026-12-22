@@ -23,8 +23,8 @@ const ITEMS = [
     a: "It depends on how many engines are asked. Progress is reported live while it runs, and if the run is interrupted it picks up where it stopped.",
   },
   {
-    q: "Do the agents publish content for me?",
-    a: "No. Agents research, plan and draft. You approve or send a draft back, then export and publish it yourself. Approval never triggers publishing.",
+    q: "Will the agents publish content for me?",
+    a: "No. Content Studio is coming soon. In it, agents will research, plan and draft. You'll approve or send a draft back, then export and publish it yourself. Approval will never trigger publishing.",
   },
   {
     q: "Are the brands on this page real?",
