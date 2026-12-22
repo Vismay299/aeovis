@@ -72,7 +72,7 @@ function KpiSkeleton() {
 export default function ScanReportPage() {
   const params = useParams();
   const scanId = typeof params?.scanId === "string" ? params.scanId : "";
-  const { brandKey } = usePortal();
+  const { brandKey, features } = usePortal();
 
   const query = useQuery(scanReportQueryOptions(scanId));
   const runExportRows = useExportRows();
@@ -354,6 +354,7 @@ export default function ScanReportPage() {
             questionIdByQuery={report?.questionIdByQuery}
             scanId={scanId}
             brandKey={brandKey}
+            canDraft={features?.content_studio !== false}
             filters={{ view: filters.view, search, engine: filters.engine }}
             onFiltersChange={(p) => {
               if ("search" in p) setSearch(p.search);

@@ -47,16 +47,18 @@ export async function GET(
       throw new AppError(404, "feature_unavailable", "The setup checklist is not available.");
     }
 
-    const [siteAudit, schedule, ga4] = await Promise.all([
+    const [siteAudit, schedule, ga4, contentStudio] = await Promise.all([
       isFlagOn("site_audit", ws.brandKey),
       isFlagOn("customer_scheduling", ws.brandKey),
       isFlagOn("ga4", ws.brandKey),
+      isFlagOn("content_studio", ws.brandKey),
     ]);
 
     const features: Record<string, boolean> = {
       site_audit: siteAudit,
       customer_scheduling: schedule,
       ga4: ga4,
+      content_studio: contentStudio,
     };
 
     const getActivation = deps?.getSetupActivation ?? defaultGetSetupActivation;

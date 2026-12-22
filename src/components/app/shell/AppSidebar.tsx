@@ -104,7 +104,12 @@ export function AppSidebar({ ready }: { ready: boolean }) {
                       brandKey={brandKey}
                       active={item.id === activeId}
                       placeholder={placeholder}
-                      badge={navBadge(item, { scan, awaitingReview, gsc })}
+                      badge={navBadge(item, {
+                        scan,
+                        awaitingReview,
+                        contentComingSoon: features?.content_studio === false,
+                        gsc,
+                      })}
                     />
                   ))}
                 </SidebarMenu>
@@ -132,6 +137,7 @@ export function AppSidebar({ ready }: { ready: boolean }) {
 type NavBadgeContext = {
   scan: { active: boolean; percent: number | null };
   awaitingReview: number;
+  contentComingSoon: boolean;
   gsc: { connected?: boolean } | null;
 };
 
@@ -158,6 +164,7 @@ function navBadge(
     );
   }
   if (item.badge === "content") {
+    if (context.contentComingSoon) return <SidebarMenuBadge>Soon</SidebarMenuBadge>;
     if (context.awaitingReview <= 0) return null;
     return (
       <SidebarMenuBadge className="tabular-nums">

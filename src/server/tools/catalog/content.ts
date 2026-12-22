@@ -14,6 +14,7 @@ export const registrations: ToolRegistration[] = [
     def: startContentDraftTool as never,
     area: "content",
     feature: "assistant_content_drafts",
+    alsoRequires: "content_studio",
     effect: "paid",
     approval: (_ctx, input) => ({
       kind: "price",

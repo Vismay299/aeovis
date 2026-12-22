@@ -62,6 +62,8 @@ export type ToolRegistration = {
   def: ToolDefinition;
   area: ToolArea;
   feature: FeatureName | null;
+  /** A second flag that must also be on, such as the product area the tool opens. */
+  alsoRequires?: FeatureName;
   ownerOnly?: boolean;
   effect: ToolEffect;
   approval: (ctx: ToolHandlerContext, input: Record<string, unknown>) => ApprovalDecision | Promise<ApprovalDecision>;

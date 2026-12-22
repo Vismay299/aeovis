@@ -25,7 +25,7 @@ export const SETUP_STEPS: readonly {
     | "ChartLine"
     | "PenLine"
     | "Users";
-  flag?: "site_audit" | "customer_scheduling" | "ga4";
+  flag?: "site_audit" | "customer_scheduling" | "ga4" | "content_studio";
   ownerOnly?: boolean;
 }[] = [
   {
@@ -77,6 +77,7 @@ export const SETUP_STEPS: readonly {
     detail:
       "Turn a question you're losing into an article AI engines can cite.",
     icon: "PenLine",
+    flag: "content_studio",
   },
   {
     id: "team",

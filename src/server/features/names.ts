@@ -5,6 +5,9 @@ export const FEATURES = {
   assistant_skills: { spend: [] as const },
   // F07: gates the context page, its two routes and the assistant tools. Memory spends nothing.
   project_memory: { spend: [] as const },
+  // Content Studio. Off shows "Coming soon" and refuses new drafts. Set per Worker
+  // in wrangler.jsonc: off on production, on for dev while the studio is rebuilt.
+  content_studio: { spend: [] as const },
   // F07: lets Content Studio read project memory. The digest is free.
   project_memory_content: { spend: [] as const },
   // F09: shows the cost review dialog before running a paid scan

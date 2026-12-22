@@ -60,6 +60,10 @@ export const priceQuoteSchema = z.looseObject({
       scheduledScan: z
         .looseObject({ full: z.int().min(0), includedWeekly: z.int().min(0) })
         .optional(),
+      // Scan and schedule quotes: the plan's weekly allowance and its value.
+      weeklyAllowance: z
+        .looseObject({ questions: z.int().min(1), credits: z.int().min(0) })
+        .optional(),
       // Credits of requests the same click starts and charges separately.
       alsoCharged: z
         .array(z.looseObject({ label: z.string(), credits: z.int().min(0) }))

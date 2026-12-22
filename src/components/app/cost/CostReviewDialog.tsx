@@ -73,13 +73,24 @@ export function quotePriceText(
 const WEEKLY_INCLUDED_QUESTIONS = 30;
 
 const INCLUDED_REASON_TEXT: Record<
-  NonNullable<QuoteCredits["includedReason"]>,
+  Exclude<NonNullable<QuoteCredits["includedReason"]>, "weekly_scan">,
   string
 > = {
-  weekly_scan: "It's your weekly scan, included in your plan.",
   trial_scan: "Your trial includes this scan.",
   first_setup: "Your first question setup is included in your plan.",
 };
+
+// The allowance goes to the first scan that runs in the week, by hand or on
+// schedule, so this never promises that every scheduled scan uses 0 credits.
+function weeklyAllowanceSentence(credits: QuoteCredits, extra = ""): string {
+  const allowance = credits.weeklyAllowance;
+  const questions = allowance?.questions ?? WEEKLY_INCLUDED_QUESTIONS;
+  const worth =
+    allowance && allowance.credits > 0
+      ? ` (worth ${formatCredits(allowance.credits)})`
+      : "";
+  return `Included in your plan: one scan a week, up to ${questions} questions${worth}. ${extra}Extra scans that week use credits.`;
+}
 
 export function creditsPriceSentence(
   quote: PriceQuote,
@@ -91,18 +102,19 @@ export function creditsPriceSentence(
     quote.action === "ai_visibility.schedule.save" ||
     quote.units.some((unit) => unit.key === "answers");
   if (quote.action === "ai_visibility.schedule.save" && credits.scheduledScan) {
-    return scheduledScanSentence(quote, credits.scheduledScan);
+    return scheduledScanSentence(quote, credits, credits.scheduledScan);
   }
   if (credits.scheduledRun && creditsIncluded(credits)) {
     return scheduledRunSentence(quote, credits.scheduledRun);
   }
   if (creditsIncluded(credits)) {
-    const subject =
-      quote.action === "ai_visibility.schedule.save"
-        ? "Each weekly scan"
-        : isScan
-          ? "This scan"
-          : "This";
+    if (quote.action === "ai_visibility.schedule.save") {
+      return weeklyAllowanceSentence(credits);
+    }
+    const subject = isScan ? "This scan" : "This";
+    if (credits.includedReason === "weekly_scan") {
+      return `${subject} uses 0 credits. ${weeklyAllowanceSentence(credits)}`;
+    }
     const reason =
       (credits.includedReason && INCLUDED_REASON_TEXT[credits.includedReason]) ??
       "It's included in your plan.";
@@ -134,19 +146,21 @@ export function creditsPriceSentence(
 // every engine); any other scan that week pays in full.
 function scheduledScanSentence(
   quote: PriceQuote,
+  credits: QuoteCredits,
   scan: { full: number; includedWeekly: number },
 ): string {
   const interval = quote.monthly?.interval ?? "weekly";
   if (interval === "daily") {
     return `Each daily scan uses ${formatCredits(scan.full)}. One scan a week is covered by your plan and uses ${formatCredits(scan.includedWeekly)}.`;
   }
-  if (scan.includedWeekly <= 0) {
-    return `Each ${interval} scan uses 0 credits. It's included in your plan.`;
-  }
+  if (scan.includedWeekly <= 0) return weeklyAllowanceSentence(credits);
   const questions =
     quote.units.find((unit) => unit.key === "questions")?.count ?? 0;
   const extraQuestions = Math.max(0, questions - WEEKLY_INCLUDED_QUESTIONS);
-  return `Each ${interval} scan uses ${formatCredits(scan.includedWeekly)}. Your plan covers ${WEEKLY_INCLUDED_QUESTIONS} questions; the ${extraQuestions} extra questions are charged.`;
+  return weeklyAllowanceSentence(
+    credits,
+    `The ${extraQuestions} extra ${extraQuestions === 1 ? "question uses" : "questions use"} ${formatCredits(scan.includedWeekly)} each scan. `,
+  );
 }
 
 const SCHEDULED_RUN_COPY: Record<string, { start: string; run: string }> = {

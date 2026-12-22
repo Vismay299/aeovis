@@ -25,6 +25,7 @@ export const CLIENT_FEATURES: readonly FeatureName[] = [
   "indexnow",
   "price_review",
   "project_memory",
+  "content_studio",
   "keyword_research",
   "keyword_clustering",
   "domain_research",
