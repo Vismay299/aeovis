@@ -8,6 +8,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppError } from "../../shared/http/errors.ts";
 import type { PriceQuote } from "../../shared/pricing.ts";
+import { BILLING } from "../../shared/billing/plans.ts";
 import { floorCredits, rateFor, scanAnswerCredits } from "../../shared/billing/rateCard.ts";
 import {
   createAccountStore,
@@ -38,6 +39,11 @@ export type QuoteCredits = {
    * (0 unless the panel has more than 30 questions).
    */
   scheduledScan?: { full: number; includedWeekly: number };
+  /**
+   * Scan and schedule quotes: what the plan's weekly allowance covers, and the
+   * credits those answers would otherwise use on this workspace's engines.
+   */
+  weeklyAllowance?: { questions: number; credits: number };
   /**
    * Saves that are free but start runs charged on a schedule
    * (backlinks.snapshots.track, rank_tracking.config.save): the credits each
@@ -295,6 +301,20 @@ export async function computeQuoteCredits(i: {
     };
   }
 
+  let weeklyAllowance: QuoteCredits["weeklyAllowance"];
+  if (
+    engineAnswers &&
+    (i.action === "ai_visibility.schedule.save" || includedReason === "weekly_scan")
+  ) {
+    const covered = Object.fromEntries(
+      Object.keys(engineAnswers).map((engine) => [engine, BILLING.questionsPerBrand]),
+    );
+    weeklyAllowance = {
+      questions: BILLING.questionsPerBrand,
+      credits: normalizeCredits(scanAnswerCredits(covered)),
+    };
+  }
+
   const scheduledRun = scheduledRunCredits(i.action, i.quote);
 
   return {
@@ -306,6 +326,7 @@ export async function computeQuoteCredits(i: {
     status,
     blocked,
     ...(scheduledScan ? { scheduledScan } : {}),
+    ...(weeklyAllowance ? { weeklyAllowance } : {}),
     ...(scheduledRun ? { scheduledRun } : {}),
     ...(alsoCharged ? { alsoCharged } : {}),
   };

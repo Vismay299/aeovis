@@ -122,7 +122,9 @@ export function NextRunBadge(props?: NextRunBadgeProps) {
       : null;
     const tooltipText = billingManaged
       ? creditsPerScan !== null
-        ? `${intervalText} · ${formatCredits(creditsPerScan)} per scan`
+        ? creditsPerScan > 0
+          ? `${intervalText} · ${formatCredits(creditsPerScan)} per scan`
+          : `${intervalText} · one scan a week included in your plan`
         : `${intervalText} · billed in credits`
       : `${intervalText} · up to ${maxUsdText} per scan`;
 

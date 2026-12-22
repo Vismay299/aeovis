@@ -491,6 +491,7 @@ test("the weekly included scan covers the first 30 answers per engine and charge
     sufficient: true,
     status: "active",
     blocked: null,
+    weeklyAllowance: { questions: 30, credits: 30 * 1 + 30 * 10 },
   });
   assert.equal(noRow.queries.length, 1);
   assert.equal(noRow.queries[0].table, "billing_included_scans");
@@ -1589,11 +1590,13 @@ test("computeQuoteCredits gives a schedule quote the credits each scheduled scan
   assert.equal(covered?.required, 0);
   assert.equal(covered?.blocked, null);
   assert.deepEqual(covered?.scheduledScan, { full: 30 * 1 + 30 * 10, includedWeekly: 0 });
+  assert.deepEqual(covered?.weeklyAllowance, { questions: 30, credits: 30 * 1 + 30 * 10 });
 
   // 40 questions: the 10 extra questions per engine are charged each week.
   const extra = await quoteFor(40);
   assert.equal(extra?.required, 0);
   assert.deepEqual(extra?.scheduledScan, { full: 40 * 1 + 40 * 10, includedWeekly: 10 * 1 + 10 * 10 });
+  assert.deepEqual(extra?.weeklyAllowance, { questions: 30, credits: 30 * 1 + 30 * 10 });
 });
 
 test("computeQuoteCredits adds no scheduledScan to other actions", async () => {

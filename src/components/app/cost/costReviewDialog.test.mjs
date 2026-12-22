@@ -105,6 +105,7 @@ const activeCredits = {
   required: 0, included: true, includedReason: "weekly_scan", available: 940,
   sufficient: true, status: "active", blocked: null,
 };
+const allowance = { questions: 30, credits: 420 };
 
 test("F30: a credits quote replaces USD copy with the exact credits sentence and available balance", async () => {
   const { CostReviewDialog } = await loadDialog();
@@ -112,7 +113,7 @@ test("F30: a credits quote replaces USD copy with the exact credits sentence and
     quote: { data: withCredits(quote("ai_visibility.schedule.save", scanQuote(30).units), activeCredits) },
   });
   assert.equal(included.confirmDisabled, false);
-  assert.match(included.text, /Each weekly scan uses 0 credits\. It's your weekly scan, included in your plan\./);
+  assert.match(included.text, /Included in your plan: one scan a week, up to 30 questions\. Extra scans that week use credits\./);
   assert.match(included.text, /940 credits available/);
   assert.doesNotMatch(included.text, /Up to \$|Cost/);
 
@@ -214,7 +215,12 @@ test("every included credits sentence names the credit count and the reason", as
   const run = withCredits(scanQuote(30), activeCredits);
   assert.equal(
     creditsPriceSentence(run, activeCredits),
-    "This scan uses 0 credits. It's your weekly scan, included in your plan.",
+    "This scan uses 0 credits. Included in your plan: one scan a week, up to 30 questions. Extra scans that week use credits.",
+  );
+  const valued = { ...activeCredits, weeklyAllowance: allowance };
+  assert.equal(
+    creditsPriceSentence(withCredits(scanQuote(30), valued), valued),
+    "This scan uses 0 credits. Included in your plan: one scan a week, up to 30 questions (worth 420 credits). Extra scans that week use credits.",
   );
   const trial = { ...activeCredits, includedReason: "trial_scan", status: "trial" };
   assert.equal(
@@ -247,17 +253,17 @@ test("a schedule quote names the credits each scheduled scan uses", async () => 
         ]),
         monthly: { interval, runsPerMonth: 4, totalUsd: 1 },
       },
-      { ...activeCredits, included: false, includedReason: null, scheduledScan },
+      { ...activeCredits, included: false, includedReason: null, scheduledScan, weeklyAllowance: allowance },
     );
     return creditsPriceSentence(q, q.credits);
   };
   assert.equal(
-    schedule(30, "weekly", { full: 330, includedWeekly: 0 }),
-    "Each weekly scan uses 0 credits. It's included in your plan.",
+    schedule(30, "weekly", { full: 420, includedWeekly: 0 }),
+    "Included in your plan: one scan a week, up to 30 questions (worth 420 credits). Extra scans that week use credits.",
   );
   assert.equal(
-    schedule(40, "weekly", { full: 440, includedWeekly: 110 }),
-    "Each weekly scan uses 110 credits. Your plan covers 30 questions; the 10 extra questions are charged.",
+    schedule(40, "weekly", { full: 560, includedWeekly: 140 }),
+    "Included in your plan: one scan a week, up to 30 questions (worth 420 credits). The 10 extra questions use 140 credits each scan. Extra scans that week use credits.",
   );
   assert.equal(
     schedule(30, "daily", { full: 330, includedWeekly: 0 }),
