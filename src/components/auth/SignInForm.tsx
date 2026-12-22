@@ -18,6 +18,7 @@ import {
   verifyEmailHref,
 } from "@/shared/auth-redirect";
 import { AuthMethodChooser } from "./AuthMethodChooser";
+import { PasswordInput } from "./PasswordInput";
 import { TermsAgreementNotice } from "./TermsAgreementNotice";
 import { TurnstileWidget, useTurnstileCaptcha } from "./TurnstileWidget";
 import { useGoogleAuth } from "./useGoogleAuth";
@@ -52,11 +53,12 @@ export function SignInForm({
   const isTurnstileEnabled = Boolean(turnstileSiteKey);
   const captcha = useTurnstileCaptcha();
 
+  // The form mounts only once the signed-in check finishes, so wait for it.
   useEffect(() => {
-    if (showEmailForm) {
+    if (showEmailForm && !checking) {
       emailInputRef.current?.focus();
     }
-  }, [showEmailForm]);
+  }, [showEmailForm, checking]);
 
   if (checking) {
     return <PageLoading />;
@@ -181,7 +183,7 @@ export function SignInForm({
           ref={emailInputRef}
           id="email"
           type="email"
-          placeholder="Email address…"
+          placeholder="Work email…"
           autoComplete="email"
           required
           value={email}
@@ -194,9 +196,8 @@ export function SignInForm({
         <label htmlFor="password" className="sr-only">
           Password
         </label>
-        <Input
+        <PasswordInput
           id="password"
-          type="password"
           placeholder="Password…"
           autoComplete="current-password"
           required

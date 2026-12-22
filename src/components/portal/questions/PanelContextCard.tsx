@@ -60,6 +60,7 @@ export function PanelContextCard({
       <button
         type="button"
         className="flex w-full items-center justify-between p-3 text-left font-medium"
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
         Audience and market
@@ -73,9 +74,9 @@ export function PanelContextCard({
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label>Country</Label>
-              <Select value={country} onValueChange={(v) => setCountry(v ?? "in")}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+              <Label htmlFor="panel-country">Country</Label>
+              <Select value={country} items={COUNTRIES} onValueChange={(v) => setCountry(v ?? "in")}>
+                <SelectTrigger id="panel-country" aria-label="Country" className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {COUNTRIES.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
                 </SelectContent>

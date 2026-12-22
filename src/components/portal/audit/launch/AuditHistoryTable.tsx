@@ -23,7 +23,7 @@ import { RowActionsMenu } from "@/components/app/RowActionsMenu";
 import { DataTable, useDataTable } from "@/components/app/table/DataTable";
 import type { AuditListRow } from "../hooks/useAuditList";
 import type { LaunchController } from "./useLaunchController";
-import { StatusBadge, formatAuditDate, hostOf } from "../shared";
+import { StatusBadge, formatAuditDate, formatAuditDateTime, hostOf } from "../shared";
 import { pagesRead } from "../coverage";
 
 const ACTIVE = new Set(["queued", "running"]);
@@ -32,6 +32,12 @@ function pagesLabel(row: AuditListRow): string {
   if (ACTIVE.has(row.status)) return `${row.pagesCrawled} of ${row.pagesTotal}`;
   const read = pagesRead(row.pagesCrawled, row);
   return read < row.pagesCrawled ? `${read} of ${row.pagesCrawled} read` : String(row.pagesCrawled);
+}
+
+/** Names one row for screen readers, so repeated controls stay distinct. */
+function auditRowName(row: AuditListRow): string {
+  const pages = ACTIVE.has(row.status) ? `${row.pagesCrawled} pages so far` : `${row.pagesCrawled} ${row.pagesCrawled === 1 ? "page" : "pages"}`;
+  return `audit of ${hostOf(row.startUrl) || row.startUrl} from ${formatAuditDateTime(row.createdAt)} (${pages})`;
 }
 
 export function AuditHistoryTable({
@@ -175,7 +181,7 @@ export function AuditHistoryTable({
         return (
           <label className="inline-flex min-h-8 items-center gap-2 whitespace-nowrap text-sm">
             <Checkbox
-              aria-label="Compare"
+              aria-label={`Compare ${auditRowName(audit)}`}
               checked={checked}
               disabled={disabled}
               onCheckedChange={(value) =>
@@ -196,11 +202,12 @@ export function AuditHistoryTable({
             variant="outline"
             size="sm"
             nativeButton={false}
+            aria-label={`View ${auditRowName(row.original)}`}
             render={<Link href={`/portal/audit/${row.original.id}`} />}
           >
             View
           </Button>
-          <RowActionsMenu label={`Actions for ${row.original.startUrl}`}>
+          <RowActionsMenu label={`Actions for ${auditRowName(row.original)}`}>
             <DropdownMenuItem onClick={() => setDeleteTarget(row.original)}>
               Delete audit
             </DropdownMenuItem>

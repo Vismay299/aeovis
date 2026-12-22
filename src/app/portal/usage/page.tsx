@@ -7,12 +7,11 @@ import { UsagePage, UsageSkeleton } from "@/components/portal/usage/UsagePage";
 
 const UNAVAILABLE_TITLE = "Usage is not available for this workspace yet.";
 
+// The portal shell's PageFrame already supplies the padding and max width.
 function UsageRouteLoading() {
   return (
-    <div className="overflow-x-hidden px-4 py-4 pb-24 md:px-6 md:py-6 md:pb-8">
-      <div className="mx-auto max-w-7xl space-y-4" aria-busy="true">
-        <UsageSkeleton />
-      </div>
+    <div className="space-y-4" aria-busy="true">
+      <UsageSkeleton />
     </div>
   );
 }

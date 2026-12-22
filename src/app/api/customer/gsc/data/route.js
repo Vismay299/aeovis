@@ -73,9 +73,12 @@ export async function GET(request) {
     }
     // Note: average position from query-dimension data omits anonymized queries.
     // Label as query-data totals, not property totals.
-    const positions = (rows || []).filter((r) => r.position > 0);
-    totals.avg_position = positions.length > 0
-      ? positions.reduce((s, r) => s + r.position, 0) / positions.length
+    // Impression-weighted, like Search Console itself and the page's query
+    // table: a row seen 100 times counts 100 times, not once.
+    const positions = (rows || []).filter((r) => r.position > 0 && r.impressions > 0);
+    const weight = positions.reduce((s, r) => s + r.impressions, 0);
+    totals.avg_position = weight > 0
+      ? positions.reduce((s, r) => s + r.position * r.impressions, 0) / weight
       : null;
     totals.note = "Query totals exclude anonymized queries. Average position is from available query data only.";
 

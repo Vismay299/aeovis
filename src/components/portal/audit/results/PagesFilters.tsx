@@ -56,6 +56,33 @@ export const PAGES_DEFAULTS: PagesSearchState = {
   limit: 100,
 };
 
+const STATUS_ITEMS: { value: PagesSearchState["status"]; label: string }[] = [
+  { value: "all", label: "All statuses" },
+  { value: "ok", label: "OK (2xx)" },
+  { value: "redirect", label: "Redirect (3xx)" },
+  { value: "error", label: "Error (4xx+)" },
+  { value: "missing", label: "Missing" },
+];
+
+const FETCH_CLASS_ITEMS: { value: PagesSearchState["fetchClass"]; label: string }[] = [
+  { value: "all", label: "All results" },
+  { value: "ok", label: "OK" },
+  { value: "blocked", label: "Blocked" },
+  { value: "rate_limited", label: "Rate limited" },
+  { value: "error", label: "Failed" },
+];
+
+const MISSING_ALT_ITEMS: { value: PagesSearchState["missingAlt"]; label: string }[] = [
+  { value: "all", label: "All pages" },
+  { value: "yes", label: "Has missing alt" },
+  { value: "no", label: "No missing alt" },
+];
+
+/** "1 page", "12 pages". */
+export function pagesCountLabel(total: number): string {
+  return `${total.toLocaleString("en-US")} ${total === 1 ? "page" : "pages"}`;
+}
+
 export function PagesFilters({
   state,
   setState,
@@ -80,7 +107,7 @@ export function PagesFilters({
           onToggle={() => setOpen((value) => !value)}
         />
         <span className="text-sm text-muted-foreground tabular-nums">
-          {`${total.toLocaleString("en-US")} pages`}
+          {pagesCountLabel(total)}
         </span>
       </DataTableToolbar>
 
@@ -105,8 +132,9 @@ export function PagesFilters({
             </div>
 
             <div className="space-y-1">
-              <Label>Status</Label>
+              <Label htmlFor="audit-pages-status">Status</Label>
               <Select
+                items={STATUS_ITEMS}
                 value={state.status}
                 onValueChange={(value) =>
                   setState({
@@ -115,22 +143,23 @@ export function PagesFilters({
                   })
                 }
               >
-                <SelectTrigger aria-label="Status">
+                <SelectTrigger id="audit-pages-status" aria-label="Status" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All statuses</SelectItem>
-                  <SelectItem value="ok">OK (2xx)</SelectItem>
-                  <SelectItem value="redirect">Redirect (3xx)</SelectItem>
-                  <SelectItem value="error">Error (4xx+)</SelectItem>
-                  <SelectItem value="missing">Missing</SelectItem>
+                  {STATUS_ITEMS.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-1">
-              <Label>Crawl result</Label>
+              <Label htmlFor="audit-pages-fetch-class">Crawl result</Label>
               <Select
+                items={FETCH_CLASS_ITEMS}
                 value={state.fetchClass}
                 onValueChange={(value) =>
                   setState({
@@ -139,15 +168,15 @@ export function PagesFilters({
                   })
                 }
               >
-                <SelectTrigger aria-label="Crawl result">
+                <SelectTrigger id="audit-pages-fetch-class" aria-label="Crawl result" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All results</SelectItem>
-                  <SelectItem value="ok">OK</SelectItem>
-                  <SelectItem value="blocked">Blocked</SelectItem>
-                  <SelectItem value="rate_limited">Rate limited</SelectItem>
-                  <SelectItem value="error">Failed</SelectItem>
+                  {FETCH_CLASS_ITEMS.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -205,8 +234,9 @@ export function PagesFilters({
             />
 
             <div className="space-y-1">
-              <Label>Missing alt</Label>
+              <Label htmlFor="audit-pages-missing-alt">Missing alt</Label>
               <Select
+                items={MISSING_ALT_ITEMS}
                 value={state.missingAlt}
                 onValueChange={(value) =>
                   setState({
@@ -215,13 +245,15 @@ export function PagesFilters({
                   })
                 }
               >
-                <SelectTrigger aria-label="Missing alt">
+                <SelectTrigger id="audit-pages-missing-alt" aria-label="Missing alt" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All pages</SelectItem>
-                  <SelectItem value="yes">Has missing alt</SelectItem>
-                  <SelectItem value="no">No missing alt</SelectItem>
+                  {MISSING_ALT_ITEMS.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>

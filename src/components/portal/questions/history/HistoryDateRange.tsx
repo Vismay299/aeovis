@@ -57,6 +57,7 @@ export function HistoryDateRange({
     <div className="flex flex-wrap items-center gap-2">
       <Select
         value={value.preset}
+        items={HISTORY_RANGES.map((range) => ({ value: range, label: HISTORY_RANGE_LABELS[range] }))}
         onValueChange={(next) => {
           if (!next) return;
           const preset = next as HistoryRange;

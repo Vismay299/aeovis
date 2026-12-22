@@ -6,6 +6,10 @@
 import {terminalOutcomeFromRecord} from "../../../shared/scanOutcome.js";
 import {validateMetric,METRIC_REASON_DETAIL} from "../../../shared/scoring/metricContract.js";
 
+// Answer display clean-up and cited sources, re-exported so the report cards
+// and the export share one implementation.
+export { answerSources, cleanAnswerText } from "../../app/markdown/answerText.ts";
+
 const ENGINE_LABELS = {
   google_ai_overview: "Google AI Overviews",
   aio: "Google AI Overviews",
@@ -43,7 +47,12 @@ export function customerReportQuality(scan){
   // stored scan-level scalars the report has always shown.
   const sliced=Object.values(scan?.engines || {}).filter(slice=>isRecord(slice?.metrics)).length===1;
   const metrics=sliced ? scan?.summary_stats?.metrics || {} : null;
-  return {outcome:terminalOutcomeFromRecord(scan),headline:qualifiedMetricValue(scan?.summary_stats?.headline_metric),
+  const outcome=terminalOutcomeFromRecord(scan);
+  // A run that collected no usable answer (blocked, failed) measured nothing:
+  // a stored 0 there is not a measured absence, so it reads "—" (rq04-3).
+  // Legacy rows (no work matrix) keep their stored figures.
+  if(outcome?.legacy!==true && outcome?.metrics?.measured===false)return {outcome,headline:null,share:null,citation:null};
+  return {outcome,headline:qualifiedMetricValue(scan?.summary_stats?.headline_metric),
     share:metrics ? qualifiedMetricValue(metrics.share_of_voice) : finiteNumber(scan?.share_of_voice_pct),
     citation:metrics ? qualifiedMetricValue(metrics.owned_citation) : finiteNumber(scan?.brand_citation_share_pct)};
 }

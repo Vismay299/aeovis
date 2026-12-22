@@ -95,7 +95,7 @@ export const MARKDOWN_COMPONENTS = {
   ),
   table: ({ children }: { children?: ReactNode }) => (
     <div className="my-3 overflow-x-auto">
-      <table className="w-full border border-border text-xs">{children}</table>
+      <table className="w-full min-w-[32rem] border border-border text-xs">{children}</table>
     </div>
   ),
   thead: ({ children }: { children?: ReactNode }) => <thead>{children}</thead>,

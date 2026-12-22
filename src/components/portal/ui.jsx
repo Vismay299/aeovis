@@ -45,7 +45,7 @@ export function Card({ title, description, actions, footer, flush, className, ch
       {title || actions ? (
         <div
           data-slot="card-header"
-          className="group/card-header @container/card-header grid auto-rows-min items-start gap-1 rounded-t-xl border-border px-(--card-spacing) has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] border-b pb-(--card-spacing) pv-card__header"
+          className="group/card-header @container/card-header grid auto-rows-min items-start gap-1 rounded-t-xl border-border px-(--card-spacing) sm:has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] border-b pb-(--card-spacing) pv-card__header"
         >
           <div>
             {title ? <h2 data-slot="card-title" className="text-base leading-snug font-semibold group-data-[size=sm]/card:text-sm pv-card__title">{title}</h2> : null}

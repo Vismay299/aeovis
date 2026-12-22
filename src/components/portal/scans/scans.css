@@ -1,23 +1,5 @@
-/* Scan report meter rules kept from F04 Phase 5. */
+/* Scan history page rule kept from F06. The report cards are Tailwind only. */
 
 .f06-scans-page [role="toolbar"][aria-label="Bulk actions"] {
   margin-bottom: env(safe-area-inset-bottom, 0px);
 }
-
-.pv-scans-meter {
-  position: relative;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--muted);
-  overflow: hidden;
-}
-.pv-scans-meter__fill {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--chart-you);
-  transform-origin: left center;
-  transition: transform 420ms cubic-bezier(.2, .7, .2, 1);
-}
-.pv-scans-meter.is-you .pv-scans-meter__fill { background: var(--chart-you); }
-.pv-scans-meter.is-rival .pv-scans-meter__fill { background: var(--chart-rival-1); }

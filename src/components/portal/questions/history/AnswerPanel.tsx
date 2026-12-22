@@ -24,6 +24,18 @@ import {
   type ExecutionItem,
 } from "./hooks/useQuestionHistory";
 
+function formatCollectedAt(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Unknown date";
+  return date.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export function AnswerPanel({
   brandKey,
   questionId,
@@ -88,6 +100,13 @@ export function AnswerPanel({
     return suffix;
   };
 
+  // Trigger labels: Base UI shows the raw value unless `items` maps it.
+  const engineItems = availableEngines.map((engine) => ({ value: engine, label: engineLabel(engine) }));
+  const answerItems = engineExecutions.map((item) => ({
+    value: item.answerId,
+    label: `${formatCollectedAt(item.collectedAt)}${statusLabel(item)}`,
+  }));
+
   const handleEngineChange = (nextEngine: string | null) => {
     if (!nextEngine) return;
     const forEngine = executions.filter((e) => e.engine === nextEngine);
@@ -117,6 +136,7 @@ export function AnswerPanel({
           {availableEngines.length > 0 && (
             <Select
               value={currentEngine}
+              items={engineItems}
               onValueChange={handleEngineChange}
             >
               <SelectTrigger size="sm" aria-label="Engine" className="w-auto">
@@ -136,6 +156,7 @@ export function AnswerPanel({
           {engineExecutions.length > 0 && (
             <Select
               value={selectedExecution?.answerId || ""}
+              items={answerItems}
               onValueChange={(val) => {
                 if (val) onSelectAnswer(val, currentEngine);
               }}
@@ -144,10 +165,9 @@ export function AnswerPanel({
                 <SelectValue placeholder="Answer date" />
               </SelectTrigger>
               <SelectContent>
-                {engineExecutions.map((item) => (
-                  <SelectItem key={item.answerId} value={item.answerId}>
-                    {new Date(item.collectedAt).toLocaleString()}
-                    {statusLabel(item)}
+                {answerItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
                   </SelectItem>
                 ))}
               </SelectContent>

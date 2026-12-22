@@ -84,7 +84,10 @@ export function DomainKeywordsTable({
 
   const columns = useMemo<ColumnDef<DomainKeywordItem, any>[]>(
     () => [
-      makeSelectionColumn<DomainKeywordItem>(selectAnchorRef),
+      makeSelectionColumn<DomainKeywordItem>(
+        selectAnchorRef,
+        (row) => `Select ${row.original.keyword}`,
+      ),
       keywordColumnHelper.accessor("keyword", {
         header: () => "Keyword",
         cell: ({ getValue }) => (

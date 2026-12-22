@@ -11,8 +11,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { KeywordPricedButton } from "./KeywordResearchSearchBar";
 import type { KeywordSerpResponse } from "./hooks/useKeywordSerpAnalysis";
 import { formatUsd } from "@/shared/pricing";
+import { formatCredits } from "@/components/app/cost/CostReviewDialog";
+import { useCreditsBilling, estimateCredits } from "@/components/app/cost/useCreditsBilling";
 
-export function SerpAnalysisCard({ brandKey, keyword, locationCode, languageCode, result, top20Result, pending, cacheOnlyMiss, maxUsd, depth, onRun, onLoadTop100, onShowTop20, onRetry, error, deepCrawlFailed }: {
+export function SerpAnalysisCard({ brandKey, keyword, locationCode, languageCode, result, top20Result, pending, cacheOnlyMiss, maxUsd, credits = null, depth, onRun, onLoadTop100, onShowTop20, onRetry, error, deepCrawlFailed }: {
   brandKey: string;
   keyword: string;
   locationCode: number;
@@ -22,6 +24,8 @@ export function SerpAnalysisCard({ brandKey, keyword, locationCode, languageCode
   pending: boolean;
   cacheOnlyMiss: boolean;
   maxUsd?: number;
+  /** The same estimate in credits, from the quote, when the workspace is billed in credits. */
+  credits?: number | null;
   depth: 20 | 100;
   onRun: (usd: number) => void;
   onLoadTop100: (usd: number) => void;
@@ -31,6 +35,7 @@ export function SerpAnalysisCard({ brandKey, keyword, locationCode, languageCode
   deepCrawlFailed: boolean;
 }) {
   const [page, setPage] = useState(0);
+  const creditsBilling = useCreditsBilling();
   useEffect(() => { setPage(0); }, [keyword, depth]);
 
   const items = deepCrawlFailed ? (top20Result?.items ?? []) : (result?.items ?? []);
@@ -39,7 +44,7 @@ export function SerpAnalysisCard({ brandKey, keyword, locationCode, languageCode
   const start = items.length ? page * 10 + 1 : 0;
   const end = Math.min((page + 1) * 10, items.length);
 
-  return <Card><CardHeader><CardTitle>SERP Analysis: {keyword}</CardTitle><p className="text-xs text-muted-foreground">{items.length} organic results</p><p className="text-xs text-muted-foreground">Each new keyword's results cost up to {formatUsd(maxUsd ?? 0)}. Results are reused for 12 hours.</p></CardHeader><CardContent className="space-y-3">
+  return <Card><CardHeader><CardTitle>SERP Analysis: {keyword}</CardTitle><p className="text-xs text-muted-foreground">{items.length} organic results</p><p className="text-xs text-muted-foreground">{credits !== null ? `Each new keyword's results use up to ${formatCredits(credits)}. ` : creditsBilling === null ? "" : creditsBilling ? `Each new keyword's results use up to ${formatCredits(estimateCredits("keywords.serp.run", maxUsd ?? 0, { input: { depth: 20 } }) ?? 0)}. ` : `Each new keyword's results cost up to ${formatUsd(maxUsd ?? 0)}. `}Results are reused for 12 hours.</p></CardHeader><CardContent className="space-y-3">
     {cacheOnlyMiss ? <div><p className="text-sm">Google results for “{keyword}” are not loaded.</p><KeywordPricedButton label="Load results" pendingLabel="Loading results…" brandKey={brandKey} action="keywords.serp.run" input={{ keyword, locationCode, languageCode, depth: 20 }} pending={pending} onRun={onRun} dialogTitle="Load search results" confirmLabel="Load results" /></div> : null}
     {!cacheOnlyMiss && !pending && !error && items.length === 0 ? <div className="space-y-2 text-sm text-muted-foreground"><p>No SERP details available for this keyword yet.</p><p>Try clicking another keyword to load data.</p></div> : null}
     {/* T4: with nothing on screen yet, the results' shape shimmers; while more load under existing results, the line says so. */}

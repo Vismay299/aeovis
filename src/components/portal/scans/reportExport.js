@@ -1,4 +1,5 @@
 import {
+  cleanAnswerText,
   engineLabel,
   groupQuestions,
   questionHasAnswer,
@@ -39,7 +40,7 @@ function rowForAnswer(question, row) {
       && Number.isFinite(Number(row.position))
       ? Number(row.position)
       : "",
-    hasAnswer && typeof row.answer_text === "string" ? row.answer_text : "",
+    hasAnswer && typeof row.answer_text === "string" ? cleanAnswerText(row.answer_text) : "",
   ];
 }
 

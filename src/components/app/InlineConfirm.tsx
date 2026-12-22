@@ -91,7 +91,8 @@ export function InlineConfirm({
     <Button
       variant="ghost"
       size="icon-xs"
-      className="text-destructive hover:text-destructive"
+      // 44px touch target on phones; the compact 24px icon from sm up.
+      className="size-11 text-destructive hover:text-destructive sm:size-6"
       aria-label={label}
       autoFocus={returnFocus}
       disabled={pending || disabled}

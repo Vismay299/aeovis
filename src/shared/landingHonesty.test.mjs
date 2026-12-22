@@ -840,7 +840,7 @@ test("GUARD — the sample answer card is labelled, and carries no fake timestam
     "Unbranded.jsx": /Sample report · verbatim/,
     "Evidence.jsx": /Sample report · verbatim/,
     "Verdict.jsx": /Sample report · \{BRAND\}/,
-    "Sorting.jsx": /Sample report\. Brightwave, NorthPeak and Lumen IQ are fictional/,
+    "Sorting.jsx": /Sample report\. Every brand on this page is fictional/,
   };
   for (const [file, label] of Object.entries(LABELLED)) {
     assert.match(renderableText(landing2Code(file)), label, file + " must declare itself a sample");
@@ -855,7 +855,8 @@ test("GUARD — the sample answer card is labelled, and carries no fake timestam
   // The brands on those cards are invented; they may stay, but only as samples.
   assert.equal(SAMPLE_RESULT.brand, "Brightwave");
   assert.ok(SAMPLE_RESULT.competitors.some((c) => c.name === "NorthPeak"));
-  assert.match(landing2Code("Faq.jsx"), /Brightwave, NorthPeak and Lumen IQ are fictional/);
+  // Every brand, not a partial list: the Verdict also plots the long-tail rivals.
+  assert.match(landing2Code("Faq.jsx"), /Every brand on this page is fictional/);
 });
 
 test("GUARD — the advertised question count is the count a scan tracks", async () => {

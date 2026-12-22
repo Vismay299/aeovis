@@ -9,7 +9,6 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/app/EmptyState";
-import { PageFrame } from "@/components/app/PageFrame";
 import { QueryError } from "@/components/app/QueryState";
 import { copyList } from "@/components/app/export/useExportRows";
 import { fetchJson, withBrand } from "@/shared/query/fetchJson";
@@ -32,7 +31,8 @@ export function SavedKeywordsPage() {
   const tagManage = useTagManage(saved.brandKey);
   const refresh = useRefreshStats({
     brandKey: saved.brandKey,
-    enabled: saved.featureEnabled && saved.totalCount > 0,
+    // The refresh covers every saved keyword, so filters never disable it.
+    enabled: saved.featureEnabled && (saved.workspaceTotal ?? 0) > 0,
   });
   const exporter = useSavedKeywordsExport({
     brandKey: saved.brandKey,
@@ -83,12 +83,10 @@ export function SavedKeywordsPage() {
 
   if (!saved.featureEnabled) {
     return (
-      <PageFrame>
-        <EmptyState
-          title="This page is not available for your workspace yet."
-          description="Ask Perceev support to turn on keyword research."
-        />
-      </PageFrame>
+      <EmptyState
+        title="This page is not available for your workspace yet."
+        description="Ask Perceev support to turn on keyword research."
+      />
     );
   }
 
@@ -112,9 +110,11 @@ export function SavedKeywordsPage() {
   ) : undefined;
 
   return (
-    <PageFrame className="min-w-0 overflow-x-hidden">
+    // The portal shell supplies the page frame; a second one indented this page.
+    <div className="min-w-0 space-y-5 overflow-x-hidden">
       <SavedKeywordsHeader
         refresh={refresh}
+        nothingSaved={saved.workspaceTotal === 0}
         exportEnabled={saved.totalCount > 0}
         exportBusy={exporter.busy}
         onExport={(format) => void exporter.exportFiltered(format)}
@@ -137,7 +137,9 @@ export function SavedKeywordsPage() {
           sort={saved.search.sort}
           order={saved.search.order}
           isLoading={isInitialLoading || isOutOfRange}
-          isFiltered={saved.activeFilterCount > 0}
+          // With nothing saved at all, filters cannot be why the table is
+          // empty: keep "No saved keywords yet" and its way to research.
+          isFiltered={saved.activeFilterCount > 0 && saved.workspaceTotal !== 0}
           selectedIds={selectedRows.map((row) => row.id)}
           filters={saved.filters.draft}
           activeFilterCount={saved.activeFilterCount}
@@ -197,6 +199,6 @@ export function SavedKeywordsPage() {
         selectedRows={selectedRows}
         onApplied={clearSelection}
       />
-    </PageFrame>
+    </div>
   );
 }

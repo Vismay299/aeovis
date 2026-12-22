@@ -11,6 +11,8 @@ import {
 import { usePortal } from "@/components/portal/PortalShell";
 import { useBillingOverview } from "@/components/portal/billing/hooks/useBilling";
 import { formatUsd } from "@/shared/pricing";
+import { formatCredits } from "@/components/app/cost/CostReviewDialog";
+import { usePriceQuote } from "@/components/app/cost/usePriceQuote";
 import { formatNextRun, scheduleLabel } from "@/shared/schedule";
 import type { CustomerScheduleView } from "@/server/schedules/schedule.contract";
 import { useSchedule } from "./hooks/useSchedule";
@@ -60,6 +62,17 @@ export function NextRunBadge(props?: NextRunBadgeProps) {
       schedule?.status === "on",
   });
   const billingManaged = billingQuery.data?.managed === true;
+  // Same quote the schedule panel reads (shared cache), for the credits each
+  // scheduled scan uses.
+  const creditsQuote = usePriceQuote(
+    {
+      brandKey: portalBrandKey,
+      action: "ai_visibility.schedule.save",
+      input: { scheduleInterval: schedule?.interval ?? "weekly" },
+    },
+    { enabled: billingManaged && schedule?.status === "on" },
+  );
+  const scheduledScan = creditsQuote.data?.credits?.scheduledScan ?? null;
 
   // Rendered only when customer_scheduling is true
   if (!isFeatureEnabled) return null;
@@ -100,8 +113,17 @@ export function NextRunBadge(props?: NextRunBadgeProps) {
 
     const intervalText = scheduleLabel(schedule.interval ?? "weekly");
     const maxUsdText = formatUsd(schedule.approvedMaxUsd ?? 0);
+    // Daily schedules pay the full scan on most days; one scan a week takes
+    // the plan's allowance.
+    const creditsPerScan = scheduledScan
+      ? schedule.interval === "daily"
+        ? scheduledScan.full
+        : scheduledScan.includedWeekly
+      : null;
     const tooltipText = billingManaged
-      ? `${intervalText} · billed in credits`
+      ? creditsPerScan !== null
+        ? `${intervalText} · ${formatCredits(creditsPerScan)} per scan`
+        : `${intervalText} · billed in credits`
       : `${intervalText} · up to ${maxUsdText} per scan`;
 
     return (

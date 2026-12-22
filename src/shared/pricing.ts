@@ -56,6 +56,23 @@ export const priceQuoteSchema = z.looseObject({
           recovery: z.string(),
         })
         .nullable(),
+      // Schedule quotes: credits each scheduled scan uses when it runs.
+      scheduledScan: z
+        .looseObject({ full: z.int().min(0), includedWeekly: z.int().min(0) })
+        .optional(),
+      // Credits of requests the same click starts and charges separately.
+      alsoCharged: z
+        .array(z.looseObject({ label: z.string(), credits: z.int().min(0) }))
+        .optional(),
+      // Free-to-save trackers (backlink snapshots, rank tracking): credits
+      // each scheduled run uses when it runs.
+      scheduledRun: z
+        .looseObject({
+          credits: z.int().min(0),
+          interval: z.enum(["daily", "weekly", "monthly"]),
+          runsPerMonth: z.int().min(1),
+        })
+        .optional(),
     })
     .optional(),
   priceVersion: z.string(),

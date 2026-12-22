@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { AlertTriangle, Info, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -214,12 +215,12 @@ export function ScheduleSettings() {
                   </span>
                   <div className="flex flex-wrap gap-2">
                     {BILLING_SKIP_COPY[schedule.lastSkip.reason] && (
-                      <a
+                      <Link
                         href="/portal/settings/billing"
                         className={buttonVariants({ variant: "outline", size: "sm" })}
                       >
                         Go to billing
-                      </a>
+                      </Link>
                     )}
                     {schedule.lastSkip.reason === "price_changed" && (
                       <Button
@@ -238,7 +239,7 @@ export function ScheduleSettings() {
                         variant="outline"
                         size="sm"
                         nativeButton={false}
-                        render={<a href="/portal/measurement" />}
+                        render={<Link href="/portal/measurement" />}
                       >
                         Review questions
                       </Button>
@@ -250,7 +251,7 @@ export function ScheduleSettings() {
                           variant="outline"
                           size="sm"
                           nativeButton={false}
-                          render={<a href="/portal/usage" />}
+                          render={<Link href="/portal/usage" />}
                         >
                           View usage
                         </Button>
@@ -270,7 +271,7 @@ export function ScheduleSettings() {
                     variant="outline"
                     size="sm"
                     nativeButton={false}
-                    render={<a href="/portal/measurement" />}
+                    render={<Link href="/portal/measurement" />}
                   >
                     Review questions
                   </Button>
@@ -308,6 +309,16 @@ export function ScheduleSettings() {
                   <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
                     {quote.isLoading ? (
                       <Skeleton className="h-4 w-40" />
+                    ) : quote.isPlaceholderData ? (
+                      // A new interval is being priced: never show the
+                      // previous interval's price as this one's (qa20-6).
+                      <p
+                        className="inline-flex items-center gap-1.5 text-muted-foreground"
+                        aria-live="polite"
+                      >
+                        <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                        Updating price…
+                      </p>
                     ) : quote.isError ? (
                       <div className="flex items-center justify-between gap-2 text-destructive">
                         <span>The price could not be calculated.</span>
@@ -380,6 +391,7 @@ export function ScheduleSettings() {
                           Boolean(creditsBlock) ||
                           saveSchedule.isPending ||
                           quote.isLoading ||
+                          quote.isPlaceholderData ||
                           quote.isError
                         }
                         onClick={() => {
@@ -456,18 +468,10 @@ export function ScheduleSettings() {
           setDialogErrorCredits(false);
         }}
         detail={(q) => {
-          const credits = quoteCreditsOf(q);
-          if (credits) {
-            return (
-              <div className="space-y-2 pt-2">
-                <MonthlyProjection
-                  monthly={q.monthly}
-                  creditsText={creditsPriceSentence(q, credits)}
-                />
-                <CreditsAvailableLine credits={credits} />
-              </div>
-            );
-          }
+          // The dialog body already states each scheduled scan's credits and
+          // the credits available; repeating them here showed both twice
+          // (qa20-5).
+          if (quoteCreditsOf(q)) return null;
           return (
             <div className="space-y-2 pt-2">
               <MonthlyProjection monthly={q.monthly} />

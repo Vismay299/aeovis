@@ -36,7 +36,15 @@ export function profileResearchSummary(input: {
   votes?: number | null;
   identifier?: string;
 }): string {
-  if (!input.title) return `No Google Business Profile matched ${input.identifier ?? "the lookup"}.`;
+  if (!input.title) {
+    // A name reads well in the research log; a raw Maps CID or place id does
+    // not, so those become "this business" (QA finding qa18-1).
+    const id = input.identifier?.trim();
+    const looksLikeId = !id || /^\d+$/.test(id) || /^ChIJ/.test(id) || /^0x[0-9a-f]+:0x[0-9a-f]+$/i.test(id);
+    return looksLikeId
+      ? "No Google Business Profile matched this business."
+      : `No Google Business Profile matched ${id}.`;
+  }
   return `Google Business Profile for ${input.title}: ${input.category ?? "no category"}, ${stars(input.rating)} from ${count(input.votes)} reviews.`;
 }
 

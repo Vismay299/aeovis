@@ -123,7 +123,18 @@ function MessageActions({
   );
 }
 
-function CostLine({ message }: { message: AssistantMessage }) {
+// The rate card has no credit price for an assistant reply, so a
+// billing-managed workspace (prices in credits) gets no cost line at all
+// rather than a dollar figure, and neither does one whose billing is still
+// loading (`null`).
+function CostLine({
+  message,
+  creditsBilling,
+}: {
+  message: AssistantMessage;
+  creditsBilling: boolean | null;
+}) {
+  if (creditsBilling !== false) return null;
   const metadata = metadataOf(message);
   const reported = typeof metadata.costUsd === "number" && Number.isFinite(metadata.costUsd);
   const line = reported
@@ -155,6 +166,7 @@ export function ChatMessage({
   streaming,
   stopped,
   brandKey,
+  creditsBilling = false,
   onUndo,
   onEdit,
   onApprovalDecided,
@@ -166,6 +178,8 @@ export function ChatMessage({
   /** The user stopped this reply: the assistant message ends with "Stopped.". */
   stopped?: boolean;
   brandKey: string;
+  /** The workspace is billed in credits (or not known yet): no dollar cost line. */
+  creditsBilling?: boolean | null;
   onUndo?: () => void;
   onEdit?: (newText: string) => void;
   onApprovalDecided?: (approvalId: string) => void;
@@ -308,7 +322,7 @@ export function ChatMessage({
       {streaming ? null : (
         <>
           <MessageActions message={message} />
-          <CostLine message={message} />
+          <CostLine message={message} creditsBilling={creditsBilling} />
         </>
       )}
     </div>

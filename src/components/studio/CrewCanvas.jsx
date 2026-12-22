@@ -6,7 +6,7 @@ import { validatePipeline } from "@/shared/content/agents/blocks";
 
 const mono = {
   fontFamily: "var(--font-mono)",
-  fontSize: "10px",
+  fontSize: "12px",
   fontWeight: 500,
   textTransform: "uppercase",
   letterSpacing: "0.12em",
@@ -138,7 +138,7 @@ export function CrewCanvas({ blocks, pipeline, blockConfig, onChange, onConfigCh
                     </button>
                   )}
                 </div>
-                <span style={{ fontSize: "8px", textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-3)" }}>
+                <span style={{ fontSize: "11px", textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--text-3)" }}>
                   {b.kind}
                 </span>
                 {schema &&
@@ -168,7 +168,7 @@ export function CrewCanvas({ blocks, pipeline, blockConfig, onChange, onConfigCh
       </div>
 
       {error && (
-        <div data-testid="crew-canvas-error" style={{ fontSize: "11px", color: "var(--crit)", marginTop: "var(--space-2)" }}>
+        <div data-testid="crew-canvas-error" style={{ fontSize: "12px", color: "var(--crit)", marginTop: "var(--space-2)" }}>
           {error}
         </div>
       )}
@@ -176,7 +176,7 @@ export function CrewCanvas({ blocks, pipeline, blockConfig, onChange, onConfigCh
       {/* The palette */}
       {palette.length > 0 && (
         <div style={{ marginTop: "var(--space-3)" }}>
-          <span style={{ ...mono, fontSize: "9px" }}>Add a specialist</span>
+          <span style={mono}>Add a specialist</span>
           <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "6px" }}>
             {palette.map((b) => (
               <button
@@ -193,13 +193,13 @@ export function CrewCanvas({ blocks, pipeline, blockConfig, onChange, onConfigCh
                   border: "1px dashed var(--border-3)",
                   background: "transparent",
                   color: "var(--text-2)",
-                  fontSize: "11px",
+                  fontSize: "12px",
                   cursor: "pointer",
                 }}
               >
                 <Plus size={10} />
                 {b.emoji} {b.name}
-                <span style={{ fontSize: "8px", textTransform: "uppercase", color: "var(--text-3)" }}>{b.kind}</span>
+                <span style={{ fontSize: "11px", textTransform: "uppercase", color: "var(--text-3)" }}>{b.kind}</span>
               </button>
             ))}
           </div>

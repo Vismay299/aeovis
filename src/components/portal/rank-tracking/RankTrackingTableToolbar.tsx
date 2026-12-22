@@ -28,6 +28,8 @@ export function RankTrackingTableToolbar({
   onCheckRankings,
   onRefreshMetrics,
   metricsRefreshing,
+  metricsPriceText = null,
+  metricsBlocked = false,
   trackedKeywordCount,
   checkBusy,
   hasData,
@@ -45,6 +47,8 @@ export function RankTrackingTableToolbar({
   onCheckRankings: () => void;
   onRefreshMetrics: (opts?: { maxUsd?: number }) => void;
   metricsRefreshing: boolean;
+  metricsPriceText?: string | null;
+  metricsBlocked?: boolean;
   trackedKeywordCount: number;
   checkBusy: boolean;
   hasData: boolean;
@@ -72,6 +76,8 @@ export function RankTrackingTableToolbar({
           ]}
           value={viewMode}
           onChange={(v) => onViewModeChange(v as "table" | "history")}
+          // Visible words: icons alone are unclear on touch, where the title tooltip never shows.
+          showLabels
         />
       )}
 
@@ -124,6 +130,8 @@ export function RankTrackingTableToolbar({
         checkBusy={checkBusy}
         onRefreshMetrics={onRefreshMetrics}
         metricsRefreshing={metricsRefreshing}
+        metricsPriceText={metricsPriceText}
+        metricsBlocked={metricsBlocked}
         trackedKeywordCount={trackedKeywordCount}
         hasData={hasData}
       />

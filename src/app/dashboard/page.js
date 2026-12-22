@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import DashboardShell from "@/components/dashboard/DashboardShell";
 import { loadScan, clearScan } from "@/shared/api";
+import { getSupabaseBrowserClient } from "@/shared/supabase/browser";
 
 /**
  * /dashboard — legacy one-time migration shim (P0.3).
@@ -18,6 +19,10 @@ import { loadScan, clearScan } from "@/shared/api";
  *   - src/app/scan/page.js  (a fresh scan just completed, and its sample card)
  *   - the landing page's "see a sample report" button (src/app/page.js)
  *     — SAMPLE_RESULT, isSample: true
+ *
+ * With nothing in sessionStorage, a signed-in visitor goes to /portal (their
+ * reports live in the workspace); only a visitor with no session sees the
+ * first-run empty state.
  *
  * Sample reports are deliberately NOT part of the redirect: they're
  * synthetic (no DB row, nothing to fetch), so this route renders them
@@ -40,10 +45,31 @@ export default function LegacyDashboardRedirect() {
 
   useEffect(() => {
     const current = loadScan();
+    let cancelled = false;
 
     if (!current) {
-      setMode("empty");
-      return;
+      // Nothing handed over. A signed-in customer's reports live in their
+      // workspace, so send them there rather than telling someone with a
+      // workspace that they have never scanned. Visitors without a session
+      // keep the first-run empty state.
+      const supabase = getSupabaseBrowserClient();
+      if (!supabase) {
+        setMode("empty");
+        return;
+      }
+      supabase.auth
+        .getSession()
+        .then(({ data }) => {
+          if (cancelled) return;
+          if (data?.session) router.replace("/portal");
+          else setMode("empty");
+        })
+        .catch(() => {
+          if (!cancelled) setMode("empty");
+        });
+      return () => {
+        cancelled = true;
+      };
     }
 
     if (current.isSample) {

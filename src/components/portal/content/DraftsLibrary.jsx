@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { FileText } from "lucide-react";
-import { Badge, Card, EmptyState, SkeletonRows, Tabs, formatRelative } from "../ui";
+import { Badge, Card, EmptyState, SkeletonRows, formatRelative } from "../ui";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { contentItemStatus } from "../status";
 import { playbookLabel } from "./shared";
 
@@ -31,13 +32,21 @@ export default function DraftsLibrary({ items, onOpen }) {
 
   return (
     <Card flush title="Drafts" description="Open a draft to edit, preview and review it.">
-      <div className="overflow-x-auto px-4 pb-3">
-        <Tabs items={tabs} value={filter} onChange={setFilter} label="Filter drafts" />
-      </div>
+      <Tabs value={filter} onValueChange={(value) => { if (FILTERS[value]) setFilter(value); }} className="px-4 pb-3">
+        {/* Two rows of two on a phone, one row from sm up: every filter stays visible. */}
+        <TabsList aria-label="Filter drafts" className="grid w-full grid-cols-2 group-data-horizontal/tabs:h-auto sm:inline-flex sm:w-fit">
+          {tabs.map((tab) => (
+            <TabsTrigger key={tab.value} value={tab.value} className="h-7 px-2.5">
+              {tab.label}
+              {tab.count !== undefined ? <span className="text-xs tabular-nums text-muted-foreground">{tab.count}</span> : null}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
       {items === null ? <SkeletonRows rows={4} /> : null}
       {items && items.length === 0 ? (
         <EmptyState icon={FileText} title="No drafts yet">
-          Create your first draft from the panel on the right.
+          Choose a topic under Create a draft. Your first draft will appear here, ready for your review.
         </EmptyState>
       ) : null}
       {items && items.length > 0 && visible.length === 0 ? (

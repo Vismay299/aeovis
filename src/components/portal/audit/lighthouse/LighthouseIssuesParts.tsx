@@ -4,13 +4,13 @@
 
 "use client";
 
-import { BackLink } from "@/components/app/PageHeader";
+import { BackLink, PageHeader } from "@/components/app/PageHeader";
 import { ExportMenu } from "@/components/app/ExportMenu";
 import { SkeletonTableRows } from "@/components/app/SkeletonPresets";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
+import { SeverityBadge } from "../shared.tsx";
 import type { CategoryTab, LighthouseIssue, LighthouseMetrics, LighthouseScores } from "./types.ts";
 import { LighthouseIssueRow } from "./LighthouseIssueRow.tsx";
 import { LighthouseIssuesSummary } from "./LighthouseIssuesSummary.tsx";
@@ -22,6 +22,7 @@ export function LighthouseIssuesHeader({
   isLoading,
   scannedAt,
   finalUrl,
+  strategyLabel,
   scores,
   metrics,
   severityCounts,
@@ -30,6 +31,8 @@ export function LighthouseIssuesHeader({
   isLoading: boolean;
   scannedAt?: string;
   finalUrl?: string | null;
+  /** "Mobile" or "Desktop": the strategy this Lighthouse run used. */
+  strategyLabel?: string;
   scores?: LighthouseScores | null;
   metrics?: LighthouseMetrics | null;
   severityCounts: { critical: number; warning: number; info: number };
@@ -40,33 +43,34 @@ export function LighthouseIssuesHeader({
   } catch {
     path = finalUrl ?? "";
   }
+  const scanned = scannedAt ? `Scanned ${new Date(scannedAt).toLocaleString()}` : isLoading ? "Reading latest issues..." : null;
   return (
     <>
-      <div className="flex items-center justify-between gap-3">
-        <BackLink href={`/portal/audit/${auditId}?view=performance`}>Back to audit</BackLink>
-        <span className="text-xs text-muted-foreground">
-          {scannedAt ? `Scanned ${new Date(scannedAt).toLocaleString()}` : isLoading ? "Reading latest issues..." : null}
-        </span>
-      </div>
+      <PageHeader
+        backLink={<BackLink href={`/portal/audit/${auditId}?view=performance`}>Back to audit</BackLink>}
+        title={`${path || "Page"} · ${isLoading ? "…" : (strategyLabel ?? "Mobile")}`}
+        description={
+          <div className="space-y-0.5">
+            <p className="break-all">{finalUrl ?? (isLoading ? "Loading URL..." : null)}</p>
+            {scanned ? <p className="text-xs">{scanned}</p> : null}
+          </div>
+        }
+      />
       <Card>
         <CardContent className="space-y-4">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-semibold">
-              {path} · {isLoading ? "…" : "Mobile"}
-            </h1>
-            <p className="text-sm text-muted-foreground break-all">{finalUrl ?? (isLoading ? "Loading URL..." : null)}</p>
-          </div>
           <LighthouseIssuesSummary scores={scores} metrics={metrics} />
           <div className="flex flex-wrap gap-2">
-            <Badge variant="destructive">Critical {severityCounts.critical}</Badge>
-            <Badge variant="outline">Warning {severityCounts.warning}</Badge>
-            <Badge variant="secondary">Info {severityCounts.info}</Badge>
+            <SeverityBadge severity="critical" count={severityCounts.critical} />
+            <SeverityBadge severity="warning" count={severityCounts.warning} />
+            <SeverityBadge severity="info" count={severityCounts.info} />
           </div>
         </CardContent>
       </Card>
     </>
   );
 }
+
+export type LighthouseExportMode = "full" | "issues" | "category";
 
 export function LighthouseIssuesToolbar({
   category,
@@ -78,9 +82,21 @@ export function LighthouseIssuesToolbar({
   category: CategoryTab;
   categoryCounts: Record<CategoryTab, number>;
   onCategoryChange: (next: CategoryTab) => void;
-  onExport: (mode: "full" | "issues" | "category") => void;
+  onExport: (mode: LighthouseExportMode) => void;
   busy: boolean;
 }) {
+  // One Export menu, one labelled item per download the export route offers.
+  const scopes: { id: LighthouseExportMode; label: string; labels: { json: string } }[] = [
+    { id: "full", label: "Full report", labels: { json: "Download full report (JSON)" } },
+    { id: "issues", label: "Issues", labels: { json: "Download all issues (JSON)" } },
+  ];
+  if (category !== "all") {
+    scopes.push({
+      id: "category",
+      label: categoryLabel(category),
+      labels: { json: `Download ${categoryLabel(category)} issues (JSON)` },
+    });
+  }
   return (
     <div className="border-b border-border px-4 py-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -97,7 +113,8 @@ export function LighthouseIssuesToolbar({
         <ExportMenu
           actions={["json"]}
           busy={busy}
-          onExport={() => onExport(category === "all" ? "issues" : "category")}
+          scopes={scopes}
+          onExport={(_action, scope) => onExport((scope as LighthouseExportMode | undefined) ?? "full")}
         />
       </div>
     </div>

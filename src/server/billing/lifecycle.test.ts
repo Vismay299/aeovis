@@ -1955,6 +1955,66 @@ test("cancelPlan is owner-only and refuses a trial account", async () => {
   );
 });
 
+test("cancelPlan refuses a comped account with no paid subscription and leaves it untouched", async () => {
+  const h = createHarness();
+  const account = seedBase(h, {
+    status: "comped",
+    billing_mode: null,
+    currency: null,
+    billing_interval: null,
+    price_minor: null,
+    tax_minor: null,
+    current_period_start: null,
+    current_period_end: null,
+  });
+  const rzp = fakeRazorpay();
+  await assert.rejects(
+    () =>
+      cancelPlan(h.admin, {
+        userId: "user_owner",
+        brandKey: "acme",
+        env: ENV,
+        razorpay: rzp.client,
+        store: h.store,
+        now: NOW,
+      }),
+    (err: unknown) => {
+      assert.ok(err instanceof AppError);
+      assert.equal(err.status, 409);
+      assert.equal(err.code, "no_active_plan");
+      return true;
+    }
+  );
+  assert.equal(account.cancel_at_period_end, false);
+  assert.equal(rzp.calls.cancelSubscription, undefined);
+});
+
+test("getOverview shows a comped plan as no charge, never as a free trial", async () => {
+  const h = createHarness();
+  seedBase(h, {
+    status: "comped",
+    billing_mode: null,
+    currency: null,
+    billing_interval: null,
+    price_minor: null,
+    tax_minor: null,
+    current_period_start: null,
+    current_period_end: null,
+  });
+  const overview = await getOverview(h.admin, {
+    userId: "user_owner",
+    email: "owner@acme.example",
+    brandKey: "acme",
+    role: "owner",
+    env: ENV,
+    store: h.store,
+  });
+  assert.equal(overview.managed, true);
+  if (!overview.managed) return;
+  assert.equal(overview.status, "comped");
+  assert.equal(overview.plan?.display, "No charge");
+});
+
 test("startTopup creates a topup order in the account currency and reuses it within 30 minutes", async () => {
   const h = createHarness();
   seedBase(h, {}, { activeSub: true });

@@ -5,6 +5,9 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+const PAGE_SIZE_OPTIONS = [50, 100, 300, 500].map((size) => ({ value: String(size), label: String(size) }));
 
 export function KeywordResearchPagination({ page, pageSize, total, pageEnds, onPage, onPageSize }: {
   page: number;
@@ -20,7 +23,11 @@ export function KeywordResearchPagination({ page, pageSize, total, pageEnds, onP
   return <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border p-3 text-sm text-muted-foreground">
     <span>{total ? `${start + 1}-${end} of ${total}` : "0 results"}</span>
     <div className="flex items-center gap-2">
-      <label>Rows per page <select className="rounded border border-input bg-background p-1" value={pageSize} onChange={(event) => onPageSize(Number(event.target.value) as 50 | 100 | 300 | 500)}>{[50, 100, 300, 500].map((size) => <option key={size}>{size}</option>)}</select></label>
+      <span id="keyword-research-page-size">Rows per page</span>
+      <Select value={String(pageSize)} items={PAGE_SIZE_OPTIONS} onValueChange={(next) => onPageSize(Number(next) as 50 | 100 | 300 | 500)}>
+        <SelectTrigger size="sm" aria-labelledby="keyword-research-page-size"><SelectValue /></SelectTrigger>
+        <SelectContent>{PAGE_SIZE_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
+      </Select>
       <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Previous page">Previous</Button>
       <span>Page {page} of {pages}</span>
       <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label="Next page">Next</Button>

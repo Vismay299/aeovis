@@ -12,6 +12,7 @@ import { z } from "zod";
 import { usePortal } from "@/components/portal/PortalShell";
 import { EmptyState } from "@/components/app/EmptyState";
 import { NotFound } from "@/components/app/NotFound";
+import { PageHeader } from "@/components/app/PageHeader";
 import { SkeletonPage } from "@/components/app/SkeletonPresets";
 import { useUrlSearchState } from "@/components/app/hooks/useUrlSearchState";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -88,28 +89,38 @@ export function AuditPage({ auditId }: { auditId: string | null }) {
     visibleTabs.find((tab) => tab.id === state.tab) ?? visibleTabs[0];
   if (!activeTab) return <NotFound />;
 
-  return (
-    <div className="px-4 py-4 pb-24 md:px-6 md:py-6 md:pb-8">
-      <div className="mx-auto max-w-7xl space-y-4">
-        {visibleTabs.length > 1 ? (
-          <Tabs
-            value={activeTab.id}
-            onValueChange={(value) => setState({ tab: value })}
-          >
-            <TabsList variant="line">
-              {visibleTabs.map((tab) => (
-                <TabsTrigger key={tab.id} value={tab.id}>
-                  {tab.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-        ) : null}
+  const tabs =
+    visibleTabs.length > 1 ? (
+      <Tabs
+        value={activeTab.id}
+        onValueChange={(value) => setState({ tab: value })}
+      >
+        <TabsList variant="line">
+          {visibleTabs.map((tab) => (
+            <TabsTrigger key={tab.id} value={tab.id}>
+              {tab.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+    ) : null;
 
-        <Suspense fallback={<SkeletonPage />}>
-          <activeTab.Panel brandKey={brandKey} auditId={auditId} />
-        </Suspense>
-      </div>
+  // The portal shell already wraps every page in PageFrame, so this renders
+  // no padding of its own. On the list the page title leads and the tabs sit
+  // under it; an audit's detail panel renders its own title and back link.
+  return (
+    <div className="space-y-4">
+      {auditId ? null : (
+        <PageHeader
+          title="Site Audit"
+          description="Crawl your website for technical SEO problems and see what AI crawlers can read."
+        />
+      )}
+      {tabs}
+
+      <Suspense fallback={<SkeletonPage />}>
+        <activeTab.Panel brandKey={brandKey} auditId={auditId} />
+      </Suspense>
     </div>
   );
 }

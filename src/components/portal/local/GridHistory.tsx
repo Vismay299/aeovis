@@ -1,6 +1,8 @@
 "use client";
 
+import { Grid3x3 } from "lucide-react";
 import { CardShell } from "@/components/app/CardShell";
+import { EmptyState } from "@/components/app/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/shared/utils";
@@ -29,9 +31,13 @@ export function GridHistory({
             <Skeleton className="h-8 w-full" />
           </div>
         ) : grids.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No map ranking grids yet.
-          </p>
+          <EmptyState
+            variant="plain"
+            size="sm"
+            icon={Grid3x3}
+            title="No map ranking grids yet"
+            description="Run a grid above to see where you rank across the area. Earlier grids stay here and are free to open."
+          />
         ) : (
           <div className="flex flex-col gap-1">
             {grids.map((grid) => {

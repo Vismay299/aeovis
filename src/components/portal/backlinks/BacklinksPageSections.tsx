@@ -9,6 +9,7 @@ import { AlertTriangle, List, Rows3 } from "lucide-react";
 import type { OnChangeFn, SortingState } from "@tanstack/react-table";
 import { useWorkspace } from "@/components/app/workspace/WorkspaceContext";
 import { usePriceQuote } from "@/components/app/cost/usePriceQuote";
+import { quoteCreditsOf, creditsAmountLabel } from "@/components/app/cost/CostReviewDialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -257,7 +258,10 @@ export function BacklinksResultsCard({
           ) : null}
         </DataTableToolbar>
         <div className="px-4 py-1.5 text-xs text-muted-foreground border-b border-border/50">
-          Each new page, sort or filter costs up to {pageQuote.data ? formatPageEstimate(pageQuote.data.totalUsd) : "…"}. Results are reused for 6 hours.
+          {quoteCreditsOf(pageQuote.data)
+            ? `Each new page, sort or filter uses ${creditsAmountLabel(quoteCreditsOf(pageQuote.data)!)}.`
+            : `Each new page, sort or filter costs up to ${pageQuote.data ? formatPageEstimate(pageQuote.data.totalUsd) : "…"}.`}{" "}
+          Results are reused for 6 hours.
         </div>
         {filters.showFilters ? (
           <BacklinksFilterPanel

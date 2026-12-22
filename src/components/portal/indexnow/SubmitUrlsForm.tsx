@@ -158,7 +158,7 @@ export function SubmitUrlsForm({
           Submit to IndexNow
         </Button>
         <p className="text-xs text-muted-foreground">
-          Free. Up to {maxUrlsPerDay} URLs a day; {urlsToday} used today.
+          Free. Up to {maxUrlsPerDay.toLocaleString("en-US")} URLs a day; {urlsToday.toLocaleString("en-US")} used today.
         </p>
       </div>
     </form>

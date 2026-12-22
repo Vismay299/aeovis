@@ -4,6 +4,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { QuestionHistoryLink } from "./history/QuestionHistoryLink";
+import { ArchiveConfirm } from "./ArchiveConfirm";
 
 export type QuestionRowQuestion = {
   id: string;
@@ -30,24 +31,26 @@ export function QuestionRowActions({
   onArchive?: (q: any) => void;
   onRestore?: (q: any) => void;
 }) {
+  // Each action names its question, so a screen-reader list of buttons is not
+  // thirty identical "Edit"s. The name starts with the visible word.
+  const quoted = `“${question.text}”`;
+  const pauseLabel = question.status === "paused" ? "Resume" : "Pause";
   return (
-    <div className="flex flex-wrap items-center gap-1">
-      <QuestionHistoryLink questionId={question.id} />
+    <div className="flex flex-nowrap items-center justify-end gap-1 whitespace-nowrap">
+      <QuestionHistoryLink questionId={question.id} questionText={question.text} />
       {tab === "archived" ? (
-        <Button variant="ghost" size="sm" onClick={() => onRestore?.(question)}>
+        <Button variant="ghost" size="sm" aria-label={`Restore ${quoted}`} onClick={() => onRestore?.(question)}>
           Restore
         </Button>
       ) : (
         <>
-          <Button variant="ghost" size="sm" onClick={() => onEdit?.(question)}>
+          <Button variant="ghost" size="sm" aria-label={`Edit ${quoted}`} onClick={() => onEdit?.(question)}>
             Edit
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => onPauseResume?.(question)}>
-            {question.status === "paused" ? "Resume" : "Pause"}
+          <Button variant="ghost" size="sm" aria-label={`${pauseLabel} ${quoted}`} onClick={() => onPauseResume?.(question)}>
+            {pauseLabel}
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => onArchive?.(question)}>
-            Archive
-          </Button>
+          <ArchiveConfirm ariaLabel={`Archive ${quoted}`} onConfirm={() => onArchive?.(question)} />
         </>
       )}
     </div>

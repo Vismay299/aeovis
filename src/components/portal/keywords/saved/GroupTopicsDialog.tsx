@@ -281,7 +281,7 @@ export function GroupTopicsDialog({
                       </ul>
                     ) : null}
                     {c.targetPage ? (
-                      <a href={c.targetPage} className="block truncate text-xs text-blue-600" target="_blank" rel="noreferrer">
+                      <a href={c.targetPage} className="block truncate text-xs text-primary underline underline-offset-4" target="_blank" rel="noreferrer">
                         {c.targetPage}
                       </a>
                     ) : (

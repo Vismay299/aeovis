@@ -24,6 +24,9 @@ test("profile key and summaries", () => {
     "Google Business Profile for Acme Cafe: Coffee shop, 4.6★ from 210 reviews.",
   );
   assert.equal(profileResearchSummary({ identifier: "Acme" }), "No Google Business Profile matched Acme.");
+  assert.equal(profileResearchSummary({ identifier: "1000000000000000001" }), "No Google Business Profile matched this business.");
+  assert.equal(profileResearchSummary({ identifier: "ChIJN1t_tDeuEmsRUsoyG83frY4" }), "No Google Business Profile matched this business.");
+  assert.equal(profileResearchSummary({}), "No Google Business Profile matched this business.");
 });
 
 test("fetch summaries and the spend feature per kind", () => {

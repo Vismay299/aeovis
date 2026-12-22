@@ -705,6 +705,10 @@ export function subscriptionPatchFromEntity(
 // ---------------------------------------------------------------------------
 
 function planDisplay(account: BillingAccount): string {
+  // A complimentary (comped) plan with no price is never charged: never call
+  // it a trial. A comped account that still carries a paid subscription keeps
+  // showing that price, so the customer is not told they are not charged.
+  if (account.status === "comped" && !account.priceMinor) return "No charge";
   if (account.priceMinor === null || account.priceMinor === undefined) return "Free trial";
   const currency = account.currency ?? "USD";
   const suffix = account.interval === "year" ? "a year" : "a month";
@@ -2060,6 +2064,16 @@ export async function cancelPlan(
   const cancellable = subscriptions.filter(
     (row) => isLiveSubscriptionStatus(row.status) && !row.cancelAtCycleEnd
   );
+  // A complimentary plan is granted by an operator and has no billing period to
+  // run out, so "cancel at period end" would mean nothing. Only a live paid
+  // subscription still attached to a comped account can be cancelled.
+  if (account.status === "comped" && cancellable.length === 0) {
+    throw new AppError(
+      409,
+      "no_active_plan",
+      "Your complimentary plan has no payment to cancel."
+    );
+  }
   if (cancellable.length > 0) {
     const cfg = requireConfig(i.env);
     const client = clientFor(cfg, i.razorpay);

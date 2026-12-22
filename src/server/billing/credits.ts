@@ -8,7 +8,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppError } from "../../shared/http/errors.ts";
 import type { PriceQuote } from "../../shared/pricing.ts";
-import { rateFor, scanAnswerCredits } from "../../shared/billing/rateCard.ts";
+import { floorCredits, rateFor, scanAnswerCredits } from "../../shared/billing/rateCard.ts";
 import {
   createAccountStore,
   type AccountStatus,
@@ -29,6 +29,30 @@ export type QuoteCredits = {
     code: "subscription_required" | "brand_slot_required" | "insufficient_credits";
     message: string;
     recovery: string;
+  };
+  /**
+   * Schedule quotes only. Saving a schedule charges nothing; each scheduled
+   * scan is charged when it runs, the same way a manual scan is (see
+   * startScanCharge): `full` for a scan outside the weekly allowance, and
+   * `includedWeekly` for the scan that takes the week's included allowance
+   * (0 unless the panel has more than 30 questions).
+   */
+  scheduledScan?: { full: number; includedWeekly: number };
+  /**
+   * Saves that are free but start runs charged on a schedule
+   * (backlinks.snapshots.track, rank_tracking.config.save): the credits each
+   * scheduled run uses, so the price names what tracking really costs.
+   */
+  /**
+   * Credits of the priced requests the same click starts and charges
+   * separately (quote.followUpCharges), e.g. a backlink lookup's first rows
+   * page. Not part of `required`; shown with it so the price is complete.
+   */
+  alsoCharged?: Array<{ label: string; credits: number }>;
+  scheduledRun?: {
+    credits: number;
+    interval: "daily" | "weekly" | "monthly";
+    runsPerMonth: number;
   };
 };
 
@@ -169,8 +193,16 @@ export async function computeQuoteCredits(i: {
   if (!state.managed) return null;
 
   const rawEngineAnswers = (i.quote as { engineAnswers?: Record<string, number> }).engineAnswers;
+  const rawBillableModels = (i.quote as { billableModels?: unknown }).billableModels;
+  const billableModels = Array.isArray(rawBillableModels)
+    ? rawBillableModels.map(String)
+    : undefined;
   const engineAnswers = hasEngineAnswers(rawEngineAnswers) ? rawEngineAnswers : undefined;
   const entry = rateFor(i.action);
+  // A follow-up request the same click starts (a lookup's first results page)
+  // is charged by its own route, so it must not also price this action:
+  // otherwise a lookup above its credit floor bills the page twice.
+  const ownTotalUsd = Math.max(0, i.quote.totalUsd - followUpUsd(i.quote));
   const questions = scanQuestions(i.quote, engineAnswers);
   const fullCredits =
     i.action === "ai_visibility.scan.run"
@@ -183,9 +215,10 @@ export async function computeQuoteCredits(i: {
         ? normalizeCredits(
             entry.credits({
               quote: {
-                totalUsd: i.quote.totalUsd,
+                totalUsd: ownTotalUsd,
                 units: i.quote.units,
                 ...(engineAnswers ? { engineAnswers } : {}),
+                ...(billableModels ? { billableModels } : {}),
               },
               input: i.input,
             }),
@@ -242,18 +275,104 @@ export async function computeQuoteCredits(i: {
   if (required === 0 && i.action !== "ai_visibility.scan.run") {
     blocked = null;
   }
-  if (!blocked && required > available) {
-    blocked = insufficientBlock(required, available);
+  const alsoCharged = followUpCredits(i.quote);
+  const clickTotal =
+    required + (alsoCharged ?? []).reduce((sum, item) => sum + item.credits, 0);
+  if (!blocked && clickTotal > available) {
+    blocked = insufficientBlock(clickTotal, available);
   }
+
+  let scheduledScan: QuoteCredits["scheduledScan"];
+  if (i.action === "ai_visibility.schedule.save") {
+    const full = scanFullCredits({
+      engineAnswers,
+      answers: scanAnswersUnit(i.quote),
+      questions,
+    });
+    scheduledScan = {
+      full,
+      includedWeekly: scanExtraCredits(engineAnswers, questions, full),
+    };
+  }
+
+  const scheduledRun = scheduledRunCredits(i.action, i.quote);
 
   return {
     required,
     included,
     includedReason,
     available,
-    sufficient: available >= required,
+    sufficient: available >= clickTotal,
     status,
     blocked,
+    ...(scheduledScan ? { scheduledScan } : {}),
+    ...(scheduledRun ? { scheduledRun } : {}),
+    ...(alsoCharged ? { alsoCharged } : {}),
+  };
+}
+
+/**
+ * Credits of each follow-up request (see QuoteCredits.alsoCharged), priced by
+ * the same rate card entry that charges it. A $0 follow-up (cached) is 0.
+ */
+function followUpUsd(quote: PriceQuote): number {
+  const raw = (quote as { followUpCharges?: unknown }).followUpCharges;
+  if (!Array.isArray(raw)) return 0;
+  return raw.reduce((sum, item) => {
+    const usd = Number(item?.usd);
+    return Number.isFinite(usd) && usd > 0 ? sum + usd : sum;
+  }, 0);
+}
+
+function followUpCredits(quote: PriceQuote): QuoteCredits["alsoCharged"] {
+  const raw = (quote as { followUpCharges?: unknown }).followUpCharges;
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const items: NonNullable<QuoteCredits["alsoCharged"]> = [];
+  for (const item of raw) {
+    const action = typeof item?.action === "string" ? item.action : "";
+    const usd = Number(item?.usd);
+    const entry = rateFor(action);
+    if (!entry || !Number.isFinite(usd)) continue;
+    items.push({
+      label: typeof item?.label === "string" ? item.label : entry.label,
+      credits: normalizeCredits(
+        entry.credits({ quote: { totalUsd: usd, units: [] }, input: {} }),
+      ),
+    });
+  }
+  return items.length > 0 ? items : undefined;
+}
+
+function unitCountOf(quote: PriceQuote, key: string): number {
+  const count = Number(quote.units.find((u) => u.key === key)?.count ?? 0);
+  return Number.isFinite(count) && count > 0 ? count : 0;
+}
+
+/**
+ * Credits each scheduled run of a free-to-save tracker uses, charged the same
+ * way the run is charged when it starts:
+ * - a backlink snapshot: max(5, floorCredits(per-run USD)) (backlinks/jobs.ts);
+ * - a scheduled rank check: 1 credit per keyword per device, because
+ *   scheduled checks run queued (rate card rank_tracking.check.run).
+ */
+export function scheduledRunCredits(
+  action: string,
+  quote: PriceQuote,
+): QuoteCredits["scheduledRun"] | undefined {
+  const monthly = quote.monthly;
+  if (!monthly) return undefined;
+  let credits: number;
+  if (action === "backlinks.snapshots.track") {
+    credits = Math.max(5, floorCredits(quote.totalUsd));
+  } else if (action === "rank_tracking.config.save") {
+    credits = unitCountOf(quote, "keywords") * Math.max(1, unitCountOf(quote, "devices"));
+  } else {
+    return undefined;
+  }
+  return {
+    credits: normalizeCredits(credits),
+    interval: monthly.interval,
+    runsPerMonth: monthly.runsPerMonth,
   };
 }
 

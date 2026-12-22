@@ -43,6 +43,7 @@ test("F12-AC-11 report history link appears only for linked questions with from_
       ],
     ]),
     autoNull: ["lucide-react"],
+    autoStub: ["@/components/ui/", "@/components/app/markdown/MarkdownAnswer"],
     exposeInternals: ["QuestionRow"],
   });
 
@@ -141,6 +142,7 @@ test("F12-AC-11 report history link appears only for linked questions with from_
       ],
     ]),
     autoNull: ["lucide-react"],
+    autoStub: ["@/components/ui/", "@/components/app/markdown/MarkdownAnswer"],
     exposeInternals: ["QuestionRow"],
   });
 

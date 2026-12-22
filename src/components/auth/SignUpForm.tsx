@@ -20,6 +20,7 @@ import {
 import { isDisposableEmailDomain } from "@/shared/disposable-email";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/shared/password";
 import { AuthMethodChooser } from "./AuthMethodChooser";
+import { PasswordInput } from "./PasswordInput";
 import { TermsAgreementNotice } from "./TermsAgreementNotice";
 import { TurnstileWidget, useTurnstileCaptcha } from "./TurnstileWidget";
 import { useGoogleAuth } from "./useGoogleAuth";
@@ -49,6 +50,7 @@ export function SignUpForm({
 
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
+  const [confirmError, setConfirmError] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
   const emailInputRef = useRef<HTMLInputElement>(null);
@@ -57,11 +59,12 @@ export function SignUpForm({
   const isTurnstileEnabled = Boolean(turnstileSiteKey);
   const captcha = useTurnstileCaptcha();
 
+  // The form mounts only once the signed-in check finishes, so wait for it.
   useEffect(() => {
-    if (showEmailForm) {
+    if (showEmailForm && !checking) {
       emailInputRef.current?.focus();
     }
-  }, [showEmailForm]);
+  }, [showEmailForm, checking]);
 
   if (checking) {
     return <PageLoading />;
@@ -77,6 +80,7 @@ export function SignUpForm({
     e.preventDefault();
     setEmailError("");
     setPasswordError("");
+    setConfirmError("");
     setErrorMessage("");
 
     const trimmedEmail = email.trim();
@@ -99,7 +103,7 @@ export function SignUpForm({
     }
 
     if (password !== confirmPassword) {
-      setPasswordError("Passwords do not match.");
+      setConfirmError("Passwords do not match.");
       return;
     }
 
@@ -193,10 +197,12 @@ export function SignUpForm({
           ref={emailInputRef}
           id="email"
           type="email"
-          placeholder="Email address…"
+          placeholder="Work email…"
           autoComplete="email"
           required
           value={email}
+          aria-invalid={emailError ? true : undefined}
+          aria-describedby={emailError ? "email-error" : undefined}
           onChange={(e) => {
             setEmail(e.target.value);
             if (emailError) setEmailError("");
@@ -204,7 +210,7 @@ export function SignUpForm({
           className="border-foreground/20 bg-card text-base md:text-base"
         />
         {emailError ? (
-          <p role="alert" className="text-sm text-destructive">
+          <p id="email-error" role="alert" className="text-sm text-destructive">
             {emailError}
           </p>
         ) : null}
@@ -214,44 +220,52 @@ export function SignUpForm({
         <label htmlFor="password" className="sr-only">
           Password
         </label>
-        <Input
+        <PasswordInput
           id="password"
-          type="password"
           placeholder="Password…"
           minLength={PASSWORD_MIN_LENGTH}
           maxLength={PASSWORD_MAX_LENGTH}
           autoComplete="new-password"
           required
           value={password}
+          aria-invalid={passwordError ? true : undefined}
+          aria-describedby={passwordError ? "password-hint password-error" : "password-hint"}
           onChange={(e) => {
             setPassword(e.target.value);
             if (passwordError) setPasswordError("");
           }}
           className="border-foreground/20 bg-card text-base md:text-base"
         />
-        <span className="text-xs text-muted-foreground">At least {PASSWORD_MIN_LENGTH} characters.</span>
+        <span id="password-hint" className="block text-xs text-muted-foreground">At least {PASSWORD_MIN_LENGTH} characters.</span>
+        {passwordError ? (
+          <p id="password-error" role="alert" className="text-sm text-destructive">
+            {passwordError}
+          </p>
+        ) : null}
       </div>
 
       <div className="space-y-1">
         <label htmlFor="confirmPassword" className="sr-only">
           Confirm password
         </label>
-        <Input
+        <PasswordInput
           id="confirmPassword"
-          type="password"
+          toggleLabel="confirmation password"
           placeholder="Confirm password…"
           autoComplete="new-password"
           required
           value={confirmPassword}
+          aria-invalid={confirmError ? true : undefined}
+          aria-describedby={confirmError ? "confirmPassword-error" : undefined}
           onChange={(e) => {
             setConfirmPassword(e.target.value);
-            if (passwordError) setPasswordError("");
+            if (confirmError) setConfirmError("");
           }}
           className="border-foreground/20 bg-card text-base md:text-base"
         />
-        {passwordError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {passwordError}
+        {confirmError ? (
+          <p id="confirmPassword-error" role="alert" className="text-sm text-destructive">
+            {confirmError}
           </p>
         ) : null}
       </div>
@@ -284,6 +298,7 @@ export function SignUpForm({
               setErrorMessage("");
               setEmailError("");
               setPasswordError("");
+              setConfirmError("");
             }}
             className="text-xs text-muted-foreground hover:text-foreground"
           >

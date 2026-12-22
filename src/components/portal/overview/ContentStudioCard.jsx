@@ -23,7 +23,7 @@ export default function ContentStudioCard({ overview }) {
     );
   } else {
     body = (
-      <div className="divide-y divide-border pv-list">
+      <div className="divide-y divide-border">
         {items.map((item) => {
           const status = contentItemStatus(item.status);
           const when = item.updated_at || item.created_at;
@@ -31,13 +31,13 @@ export default function ContentStudioCard({ overview }) {
             <Link
               key={item.id}
               href={`/portal/content?item=${encodeURIComponent(item.id)}`}
-              className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/50 pv-list__row"
+              className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/50"
             >
-              <span className="flex flex-col min-w-0 pv-list__main">
-                <span className="text-sm font-medium text-foreground truncate pv-list__title">
+              <span className="flex flex-col min-w-0">
+                <span className="text-sm font-medium text-foreground truncate">
                   {item.title || "Untitled draft"}
                 </span>
-                <span className="text-xs text-muted-foreground pv-list__meta">
+                <span className="text-xs text-muted-foreground">
                   {when ? `Updated ${formatRelative(when)}` : "Updated —"}
                 </span>
               </span>

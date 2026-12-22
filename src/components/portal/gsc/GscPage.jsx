@@ -8,9 +8,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { CircleCheck, Link2, RefreshCw, Search, ShieldCheck, Unplug } from "lucide-react";
 import { usePortal } from "../PortalShell";
-import { Badge, Banner, Button, Card, PageHeader, SkeletonRows, formatDate, formatRelative } from "../ui";
+import { Badge, Banner, SkeletonRows, formatDate, formatRelative } from "../ui";
+import { PageHeader } from "@/components/app/PageHeader";
+import { ConfirmDialog } from "@/components/app/ConfirmDialog";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import PropertyPicker from "./PropertyPicker";
 import PerformanceCard from "./PerformanceCard";
+import { friendlyCallbackError, pageDescription } from "./gscView";
 import { trackEvent } from "@/shared/telemetry/client";
 
 const CALLBACK_PARAMS = ["gsc_attempt", "gsc_connected", "gsc_error", "brand_key"];
@@ -40,6 +45,7 @@ export default function GscPage() {
   const [callback, setCallback] = useState(null);
   const [banner, setBanner] = useState(null); // { tone, text }
   const [busy, setBusy] = useState(""); // connect | sync | disconnect
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
   useEffect(() => {
     setCallback(readCallbackParams());
@@ -100,7 +106,6 @@ export default function GscPage() {
   }
 
   async function disconnect() {
-    if (!window.confirm("Disconnect Google Search Console? New data will stop syncing. You can reconnect at any time.")) return;
     setBusy("disconnect");
     setBanner(null);
     try {
@@ -117,6 +122,7 @@ export default function GscPage() {
       setBanner({ tone: "error", text: error.message || "Could not disconnect Google Search Console." });
     } finally {
       setBusy("");
+      setConfirmDisconnect(false);
     }
   }
 
@@ -147,7 +153,11 @@ export default function GscPage() {
   let content;
   if (!callback || !gsc) {
     content = (
-      <Card title="Search Console" description="Loading your connection…">
+      <Card className="gap-0">
+        <CardHeader className="border-b">
+          <CardTitle><h2>Search Console</h2></CardTitle>
+          <CardDescription>Loading your connection…</CardDescription>
+        </CardHeader>
         <SkeletonRows rows={3} />
       </Card>
     );
@@ -207,7 +217,7 @@ export default function GscPage() {
           busy={busy}
           onSync={syncNow}
           onChange={startConnect}
-          onDisconnect={disconnect}
+          onDisconnect={() => setConfirmDisconnect(true)}
         />
         <PerformanceCard brandKey={brandKey} syncKey={syncKey} redirectToLogin={redirectToLogin} />
       </>
@@ -218,18 +228,30 @@ export default function GscPage() {
     <>
       <PageHeader
         title="Google Search Console"
-        description="Connect your own Google account to bring search clicks and impressions into this workspace."
+        description={pageDescription({ connected, isOwner })}
         actions={badge}
       />
       {callback?.error ? (
         <Banner tone="error" title="Search Console could not be connected" onDismiss={dismissCallbackError}>
-          {callback.error}
+          {friendlyCallbackError(callback.error)}
         </Banner>
       ) : null}
       {banner ? (
         <Banner tone={banner.tone} onDismiss={() => setBanner(null)}>{banner.text}</Banner>
       ) : null}
       {content}
+      {confirmDisconnect ? (
+        <ConfirmDialog
+          title="Disconnect Google Search Console?"
+          confirmLabel="Disconnect"
+          destructive
+          pending={busy === "disconnect"}
+          onConfirm={() => void disconnect()}
+          onClose={() => setConfirmDisconnect(false)}
+        >
+          New data will stop syncing. You can reconnect at any time.
+        </ConfirmDialog>
+      ) : null}
     </>
   );
 }
@@ -237,7 +259,7 @@ export default function GscPage() {
 function ConnectCard({ onConnect, busy, disabled }) {
   return (
     <Card className="text-center">
-      <div className="mx-auto grid max-w-md justify-items-center gap-4 py-4">
+      <CardContent className="mx-auto grid max-w-md justify-items-center gap-4 py-4">
         <div className="grid size-11 place-items-center rounded-xl border border-border bg-muted text-muted-foreground" aria-hidden="true">
           <Search className="size-5" />
         </div>
@@ -248,10 +270,11 @@ function ConnectCard({ onConnect, busy, disabled }) {
           <li className="flex items-start gap-2.5"><CircleCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />Compare Google Search queries with your separately collected AI observations.</li>
           <li className="flex items-start gap-2.5"><CircleCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />Read-only access. Disconnect any time.</li>
         </ul>
-        <Button icon={Link2} loading={busy} disabled={disabled} onClick={onConnect}>
+        <Button pending={busy} disabled={disabled} onClick={onConnect}>
+          {busy ? null : <Link2 data-icon="inline-start" aria-hidden="true" />}
           Connect with Google
         </Button>
-      </div>
+      </CardContent>
     </Card>
   );
 }
@@ -259,52 +282,60 @@ function ConnectCard({ onConnect, busy, disabled }) {
 function ConnectionCard({ connection, owner = false, busy = "", onSync, onChange, onDisconnect }) {
   const status = syncStatus(connection);
   return (
-    <Card
-      title="Connection"
-      description={owner ? "The property this workspace reads search data from." : "Managed by a workspace owner."}
-      footer={owner ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" icon={RefreshCw} loading={busy === "sync"} disabled={!!busy && busy !== "sync"} onClick={onSync}>
+    <Card className="gap-0">
+      <CardHeader className="border-b">
+        <CardTitle><h2>Connection</h2></CardTitle>
+        <CardDescription>
+          {owner ? "The property this workspace reads search data from." : "Managed by a workspace owner."}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className={owner ? "py-4" : "pt-4"}>
+        {connection?.last_status === "failed" ? (
+          <Banner tone="error" title="The last sync failed">
+            {connection.last_error || "Unknown error. Try syncing again."}
+          </Banner>
+        ) : null}
+        <dl className="grid divide-y divide-border">
+          <div className="grid gap-1 py-3 first:pt-0">
+            <dt className="text-xs text-muted-foreground">Property</dt>
+            <dd className="break-words font-mono text-[13.5px] text-foreground">{connection?.site_url || "—"}</dd>
+          </div>
+          <div className="grid gap-1 py-3">
+            <dt className="text-xs text-muted-foreground">Data through</dt>
+            <dd className="text-sm text-foreground">{formatDate(connection?.last_ingested_through)}</dd>
+          </div>
+          <div className="grid gap-1 py-3">
+            <dt className="text-xs text-muted-foreground">Last sync</dt>
+            <dd className="flex flex-wrap items-center gap-2">
+              <Badge tone={status.tone} dot>{status.label}</Badge>
+              {connection?.last_attempt_at ? <span className="text-xs text-muted-foreground">{formatRelative(connection.last_attempt_at)}</span> : null}
+            </dd>
+          </div>
+          {connection?.connected_at ? (
+            <div className="grid gap-1 py-3 last:pb-0">
+              <dt className="text-xs text-muted-foreground">Connected</dt>
+              <dd className="text-sm text-foreground">{formatDate(connection.connected_at, { withTime: true })}</dd>
+            </div>
+          ) : null}
+        </dl>
+      </CardContent>
+      {owner ? (
+        <CardFooter className="flex-wrap gap-2">
+          <Button variant="outline" pending={busy === "sync"} disabled={!!busy} onClick={onSync}>
+            {busy === "sync" ? null : <RefreshCw data-icon="inline-start" aria-hidden="true" />}
             Sync now
           </Button>
-          <Button variant="secondary" size="sm" icon={Link2} disabled={!!busy} onClick={onChange}>
+          <Button variant="outline" disabled={!!busy} onClick={onChange}>
+            <Link2 data-icon="inline-start" aria-hidden="true" />
             Change property
           </Button>
           <span className="flex-1" />
-          <Button variant="danger" size="sm" icon={Unplug} loading={busy === "disconnect"} disabled={!!busy && busy !== "disconnect"} onClick={onDisconnect}>
+          <Button variant="destructive" pending={busy === "disconnect"} disabled={!!busy} onClick={onDisconnect}>
+            {busy === "disconnect" ? null : <Unplug data-icon="inline-start" aria-hidden="true" />}
             Disconnect
           </Button>
-        </div>
+        </CardFooter>
       ) : null}
-    >
-      {connection?.last_status === "failed" ? (
-        <Banner tone="error" title="The last sync failed">
-          {connection.last_error || "Unknown error. Try syncing again."}
-        </Banner>
-      ) : null}
-      <dl className="grid divide-y divide-border">
-        <div className="grid gap-1 py-3 first:pt-0">
-          <dt className="text-xs text-muted-foreground">Property</dt>
-          <dd className="break-words font-mono text-[13.5px] text-foreground">{connection?.site_url || "—"}</dd>
-        </div>
-        <div className="grid gap-1 py-3">
-          <dt className="text-xs text-muted-foreground">Data through</dt>
-          <dd className="text-sm text-foreground">{formatDate(connection?.last_ingested_through)}</dd>
-        </div>
-        <div className="grid gap-1 py-3">
-          <dt className="text-xs text-muted-foreground">Last sync</dt>
-          <dd className="flex flex-wrap items-center gap-2">
-            <Badge tone={status.tone} dot>{status.label}</Badge>
-            {connection?.last_attempt_at ? <span className="text-xs text-muted-foreground">{formatRelative(connection.last_attempt_at)}</span> : null}
-          </dd>
-        </div>
-        {connection?.connected_at ? (
-          <div className="grid gap-1 py-3 last:pb-0">
-            <dt className="text-xs text-muted-foreground">Connected</dt>
-            <dd className="text-sm text-foreground">{formatDate(connection.connected_at, { withTime: true })}</dd>
-          </div>
-        ) : null}
-      </dl>
     </Card>
   );
 }

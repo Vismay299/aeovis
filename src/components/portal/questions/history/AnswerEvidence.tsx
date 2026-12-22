@@ -22,9 +22,56 @@ import {
   TabsTrigger,
 } from "@/components/ui/tabs";
 import { MarkdownAnswer } from "@/components/app/markdown/MarkdownAnswer";
+import { cleanAnswerText } from "@/components/app/markdown/answerText";
 import { excerpt } from "@/shared/question-history";
 import { MentionBadge } from "./MentionBadge";
 import type { AnswerDetail } from "./hooks/useQuestionHistory";
+
+const GATEWAY_LABELS: Record<string, string> = {
+  dataforseo: "DataForSEO",
+  brightdata: "Bright Data",
+  openrouter: "OpenRouter",
+  openai: "OpenAI",
+  perplexity: "Perplexity",
+  gemini: "Google Gemini",
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  answered: "Answered",
+  no_answer: "No answer returned",
+  failed: "Collection failed",
+  blocked: "Not attempted",
+  unknown: "Status unknown",
+};
+
+/** "in" -> "India". Falls back to the upper-cased code when the runtime has no name for it. */
+export function countryName(code: string): string {
+  const trimmed = String(code || "").trim();
+  if (!/^[a-z]{2}$/i.test(trimmed)) return trimmed;
+  try {
+    return new Intl.DisplayNames(["en"], { type: "region" }).of(trimmed.toUpperCase()) || trimmed.toUpperCase();
+  } catch {
+    return trimmed.toUpperCase();
+  }
+}
+
+export function gatewayLabel(gateway: string): string {
+  const key = String(gateway || "").trim().toLowerCase();
+  return GATEWAY_LABELS[key] || gateway;
+}
+
+export function statusLabel(status: string): string {
+  return STATUS_LABELS[status] || String(status || "").replace(/_/g, " ");
+}
+
+/** Clean an excerpt fragment but keep its edge spaces, so "the " + "Acme" never reads "theAcme". */
+function cleanExcerptPart(value: string): string {
+  const text = String(value ?? "");
+  const lead = text.match(/^\s*/)?.[0] ?? "";
+  const trail = text.slice(lead.length).match(/\s*$/)?.[0] ?? "";
+  const core = text.slice(lead.length, text.length - trail.length);
+  return lead + cleanAnswerText(core) + trail;
+}
 
 export function AnswerEvidence({
   answer,
@@ -90,8 +137,8 @@ export function AnswerEvidence({
     const prov = answer.provenance;
     if (!prov) return null;
     const model = prov.returnedModel ?? prov.requestedModel ?? "model not reported";
-    const loc = prov.requestedLocation ? ` · requested location ${prov.requestedLocation}` : "";
-    const gateway = prov.gateway ? ` · via ${prov.gateway}` : "";
+    const loc = prov.requestedLocation ? ` · requested location ${countryName(prov.requestedLocation)}` : "";
+    const gateway = prov.gateway ? ` · via ${gatewayLabel(prov.gateway)}` : "";
     return (
       <p className="px-5 py-2 text-xs text-muted-foreground border-b border-border">
         {prov.methodLabel || prov.method}{gateway} · {model}{loc}
@@ -171,7 +218,7 @@ export function AnswerEvidence({
             <MarkdownAnswer text={displayText} collapse={false} />
           ) : (
             <p className="text-muted-foreground">
-              No answer was captured. Status: {execution.status}. This is not a negative brand result.
+              No answer text was captured{isAnswered ? "" : ` (${statusLabel(execution.status)})`}. This is not a negative brand result.
             </p>
           )}
         </article>
@@ -221,7 +268,7 @@ export function AnswerEvidence({
                     <a
                       href={source.url}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="flex items-start gap-1 break-words text-sm font-medium hover:text-primary hover:underline"
                     >
                       <span>{source.title || source.url}</span>
@@ -312,14 +359,15 @@ export function AnswerEvidence({
                             data-ph-mask
                           >
                             {brand.spans.map((span, sIdx) => {
+                              // Spans index the raw text; only the shown parts are cleaned.
                               const parts = excerpt(plainText, span, 70);
                               return (
                                 <p key={`${span.start}-${span.end}-${sIdx}`}>
-                                  “{parts.before}
+                                  “{cleanExcerptPart(parts.before)}
                                   <mark className="bg-primary/15 text-foreground">
-                                    {parts.match}
+                                    {cleanExcerptPart(parts.match)}
                                   </mark>
-                                  {parts.after}”
+                                  {cleanExcerptPart(parts.after)}”
                                 </p>
                               );
                             })}

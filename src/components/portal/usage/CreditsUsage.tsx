@@ -4,6 +4,7 @@
 // when GET /api/customer/billing says the workspace is billing-managed.
 
 import { Badge } from "@/components/ui/badge";
+import { formatCredits } from "@/components/app/cost/CostReviewDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -45,6 +46,32 @@ function debitLabel(debit: BillingUsageDebit): string {
   return debit.label || debit.action || debit.kind || "Credit debit";
 }
 
+/** A workspace the billing account covers, as the billing overview lists it. */
+export type CreditsWorkspace = { brandKey: string; displayName: string };
+
+/**
+ * The workspace name to show next to a debit. Plan credits are shared by every
+ * workspace on the billing account, so the name only helps when there is more
+ * than one. An internal key is never shown: no known name means no label.
+ */
+export function debitWorkspaceName(
+  debit: Pick<BillingUsageDebit, "brandKey">,
+  workspaces: readonly CreditsWorkspace[] | null | undefined,
+): string | null {
+  if (!debit.brandKey || !workspaces || workspaces.length < 2) return null;
+  const match = workspaces.find(
+    (workspace) => workspace.brandKey === debit.brandKey,
+  );
+  const name = match?.displayName?.trim();
+  if (!name || name === debit.brandKey) return null;
+  return name;
+}
+
+/** The card label for the range the credits view fetched. */
+export function creditsRangeLabel(range: BillingUsageRange): string {
+  return range === "period" ? "This period" : "Last 30 days";
+}
+
 function CreditsSkeleton() {
   return (
     <div className="space-y-4" data-slot="credits-usage-skeleton" aria-busy="true">
@@ -61,12 +88,14 @@ function CreditsSkeleton() {
 export function CreditsUsage({
   brandKey,
   range = "30d",
+  workspaces = null,
 }: {
   brandKey: string;
   range?: BillingUsageRange;
+  workspaces?: readonly CreditsWorkspace[] | null;
 }) {
   const query = useBillingUsage(brandKey, range, { enabled: Boolean(brandKey) });
-  const rangeLabel = range === "period" ? "This period" : "Last 30 days";
+  const rangeLabel = creditsRangeLabel(range);
 
   if (query.isPending) return <CreditsSkeleton />;
   if (query.isError && !query.data) {
@@ -92,6 +121,9 @@ export function CreditsUsage({
   const usage = query.data;
   const groups = usage.groups;
   const largest = groups.reduce((max, group) => Math.max(max, group.credits), 0);
+  const showWorkspace = usage.recent.some(
+    (debit) => debitWorkspaceName(debit, workspaces) !== null,
+  );
 
   return (
     <div className="space-y-4">
@@ -100,11 +132,13 @@ export function CreditsUsage({
           <CardContent className="space-y-6">
             <UsageSection title="Credits used" action={rangeLabel}>
               <div className="text-2xl font-semibold tabular-nums">
-                {`${usage.totalCredits.toLocaleString("en-US")} credits`}
+                {`${formatCredits(usage.totalCredits)}`}
               </div>
               {groups.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  No credits used in this period.
+                  {range === "period"
+                    ? "No credits used in this period."
+                    : "No credits used in the last 30 days."}
                 </p>
               ) : (
                 <ul className="space-y-3">
@@ -118,7 +152,7 @@ export function CreditsUsage({
                         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                           <span className="truncate">{group.label}</span>
                           <span className="tabular-nums">
-                            {`${group.credits.toLocaleString("en-US")} credits`}
+                            {`${formatCredits(group.credits)}`}
                           </span>
                         </div>
                         <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10">
@@ -155,6 +189,7 @@ export function CreditsUsage({
                       <TableRow>
                         <TableHead>When</TableHead>
                         <TableHead>Action</TableHead>
+                        {showWorkspace ? <TableHead>Workspace</TableHead> : null}
                         <TableHead>Credits</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -165,8 +200,13 @@ export function CreditsUsage({
                             <When at={debit.createdAt} />
                           </TableCell>
                           <TableCell>{debitLabel(debit)}</TableCell>
+                          {showWorkspace ? (
+                            <TableCell>
+                              {debitWorkspaceName(debit, workspaces) ?? ""}
+                            </TableCell>
+                          ) : null}
                           <TableCell className="tabular-nums">
-                            {`-${debit.credits.toLocaleString("en-US")} credits`}
+                            {`-${formatCredits(debit.credits)}`}
                           </TableCell>
                         </TableRow>
                       ))}
@@ -175,27 +215,30 @@ export function CreditsUsage({
                 </div>
 
                 <ul className="divide-y divide-border md:hidden">
-                  {usage.recent.map((debit, index) => (
-                    <li
-                      key={`${index}-${debit.createdAt}`}
-                      className="space-y-1 py-2 first:pt-0 last:pb-0"
-                    >
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="min-w-0 truncate">
-                          {debitLabel(debit)}
-                        </span>
-                        <span className="tabular-nums">
-                          {`-${debit.credits.toLocaleString("en-US")} credits`}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <When at={debit.createdAt} />
-                        {debit.brandKey ? (
-                          <Badge variant="outline">{debit.brandKey}</Badge>
-                        ) : null}
-                      </div>
-                    </li>
-                  ))}
+                  {usage.recent.map((debit, index) => {
+                    const workspaceName = debitWorkspaceName(debit, workspaces);
+                    return (
+                      <li
+                        key={`${index}-${debit.createdAt}`}
+                        className="space-y-1 py-2 first:pt-0 last:pb-0"
+                      >
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="min-w-0 truncate">
+                            {debitLabel(debit)}
+                          </span>
+                          <span className="tabular-nums">
+                            {`-${formatCredits(debit.credits)}`}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          <When at={debit.createdAt} />
+                          {workspaceName ? (
+                            <Badge variant="outline">{workspaceName}</Badge>
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               </>
             )}

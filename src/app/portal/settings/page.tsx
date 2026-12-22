@@ -29,7 +29,7 @@ export default function SettingsPage() {
               <SafeExternalLink
                 url={website}
                 label={hostOf(website) || "—"}
-                className="font-medium text-primary underline-offset-4 hover:underline"
+                className="inline-flex items-center gap-1 font-medium text-primary underline-offset-4 hover:underline"
               />
             </dd>
           </div>
@@ -38,10 +38,13 @@ export default function SettingsPage() {
             <dd className="font-medium">{isOwner ? "Owner" : "Member"}</dd>
           </div>
         </dl>
-        <PermissionHint
-          action="change the workspace name or website"
-          className="mt-4"
-        />
+        {/* Only a member needs pointing at an owner; an owner is the person to ask. */}
+        {isOwner ? null : (
+          <PermissionHint
+            action="change the workspace name or website"
+            className="mt-4"
+          />
+        )}
       </CardShell>
     </div>
   );

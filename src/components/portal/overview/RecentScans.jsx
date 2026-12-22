@@ -25,27 +25,40 @@ export default function RecentScans({ overview, scan }) {
     );
   } else {
     body = (
-      <div className="stagger-children divide-y divide-border pv-list">
+      <div className="stagger-children divide-y divide-border">
         {scans.map((item) => {
           const tracked = toNumber(item.prompts_tracked);
           const mentioned = toNumber(item.prompts_mentioned);
           const meta = tracked === null && mentioned === null
             ? "Results pending"
             : `${countText(tracked)} questions · ${countText(mentioned)} mentioned`;
+          const measured = toNumber(item.visibility_pct) !== null;
+          const finished = Boolean(item.scanned_at) || item.collection_partial === true;
           return (
             <PrefetchLink
               key={item.id}
               href={`/portal/scans/${encodeURIComponent(item.id)}`}
               prefetch={() => scanReportQueryOptions(item.id)}
-              className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/50 pv-list__row"
+              className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/50"
             >
-              <span className="flex flex-col min-w-0 pv-list__main">
-                <span className="text-sm font-medium text-foreground truncate pv-list__title">
-                  {formatDate(scanTimestamp(item))}
+              <span className="flex min-w-0 flex-col">
+                {/* With the time, two runs on the same day can be told apart. */}
+                <span className="truncate text-sm font-medium text-foreground">
+                  {formatDate(scanTimestamp(item), { withTime: true })}
                 </span>
-                <span className="text-xs text-muted-foreground pv-list__meta">{meta}</span>
+                <span className="text-xs text-muted-foreground">{meta}</span>
               </span>
-              <Badge tone={visibilityTone(item.visibility_pct)}>{formatPct(item.visibility_pct)}</Badge>
+              {measured ? (
+                <Badge tone={visibilityTone(item.visibility_pct)}>{formatPct(item.visibility_pct)}</Badge>
+              ) : (
+                finished ? (
+                  <Badge title="This scan finished without a visibility reading, so it was not measured.">
+                    Not measured
+                  </Badge>
+                ) : (
+                  <Badge>Pending</Badge>
+                )
+              )}
             </PrefetchLink>
           );
         })}

@@ -54,7 +54,7 @@ export function ForgotPasswordForm({
     <p className="text-sm">
       <Link
         href={loginLink}
-        className="text-muted-foreground transition-colors hover:text-foreground"
+        className="text-foreground underline underline-offset-2 hover:text-foreground/80"
       >
         Back to sign in
       </Link>
@@ -135,12 +135,12 @@ export function ForgotPasswordForm({
 
         <div className="space-y-1">
           <label htmlFor="email" className="sr-only">
-            Email address
+            Work email
           </label>
           <Input
             id="email"
             type="email"
-            placeholder="Email address…"
+            placeholder="Work email…"
             autoComplete="email"
             required
             value={email}

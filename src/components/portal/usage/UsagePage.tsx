@@ -65,6 +65,9 @@ const usageSearchSchema = {
   },
 };
 
+/** The range the credits view fetches; the subtitle says "the last 30 days" to match. */
+const CREDITS_RANGE = "30d" as const;
+
 /** Two limit cards, the chart, four feature rows, then five table rows. */
 export function UsageSkeleton() {
   return (
@@ -199,8 +202,11 @@ export function UsagePage({ brandKey }: { brandKey: string }) {
   const billingQuery = useBillingOverview(brandKey, {
     enabled: billingEnabled && Boolean(brandKey),
   });
-  const creditsManaged =
-    billingEnabled && billingQuery.data?.managed === true;
+  const managedOverview =
+    billingEnabled && billingQuery.data?.managed === true
+      ? billingQuery.data
+      : null;
+  const creditsManaged = managedOverview !== null;
   const billingPending = billingEnabled && billingQuery.isPending;
   const usageQuery = useUsage(brandKey, range, timeZone);
 
@@ -237,7 +243,13 @@ export function UsagePage({ brandKey }: { brandKey: string }) {
   if (billingPending) {
     body = <UsageSkeleton />;
   } else if (creditsManaged) {
-    body = <CreditsUsage brandKey={brandKey} range="30d" />;
+    body = (
+      <CreditsUsage
+        brandKey={brandKey}
+        range={CREDITS_RANGE}
+        workspaces={managedOverview?.workspaces ?? null}
+      />
+    );
   } else if (usageQuery.isPending) {
     body = <UsageSkeleton />;
   } else if (usageQuery.isError && !usageQuery.data) {
@@ -254,42 +266,42 @@ export function UsagePage({ brandKey }: { brandKey: string }) {
   }
 
   return (
-    <div className="overflow-x-hidden px-4 py-4 pb-24 md:px-6 md:py-6 md:pb-8">
-      <div className="mx-auto max-w-7xl space-y-4">
-        <PageHeader
-          title="Usage"
-          description={
-            creditsManaged
-              ? "How this workspace uses its plan credits this period."
-              : "What this workspace has spent on paid data and AI calls, and how that compares with its limits."
-          }
-          actions={
-            creditsManaged || billingPending ? undefined : (
-              <Select
-                items={RANGE_OPTIONS}
-                value={range}
-                onValueChange={(value) => {
-                  if (value === "7d" || value === "30d" || value === "90d") {
-                    setSearch({ range: value });
-                  }
-                }}
-              >
-                <SelectTrigger aria-label="Date range" className="w-40">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {RANGE_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )
-          }
-        />
-        {body}
-      </div>
+    // The portal shell already wraps every page in PageFrame (padding and
+    // max width), so this page adds no frame of its own.
+    <div className="min-w-0 space-y-4">
+      <PageHeader
+        title="Usage"
+        description={
+          creditsManaged
+            ? "How your plan credits were used in the last 30 days."
+            : "What this workspace has spent on paid data and AI calls, and how that compares with its limits."
+        }
+        actions={
+          creditsManaged || billingPending ? undefined : (
+            <Select
+              items={RANGE_OPTIONS}
+              value={range}
+              onValueChange={(value) => {
+                if (value === "7d" || value === "30d" || value === "90d") {
+                  setSearch({ range: value });
+                }
+              }}
+            >
+              <SelectTrigger aria-label="Date range" className="w-40">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {RANGE_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )
+        }
+      />
+      {body}
     </div>
   );
 }

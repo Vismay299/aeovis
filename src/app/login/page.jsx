@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Sign in | Perceev" };
 
 import AuthLayout from "@/components/portal/AuthLayout";
 import { isFeatureEnabled } from "@/server/features/flags";

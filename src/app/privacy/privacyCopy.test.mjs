@@ -75,3 +75,20 @@ test("F25-AC-15 - privacy policy contains the Loops email paragraph (§6.7, firs
     "Expected privacy policy to contain the F25 Loops email first sentence"
   );
 });
+
+test("launch QA qa02-3 - privacy policy discloses payments through Razorpay and the billing data kept", () => {
+  const normalized = fs.readFileSync(privacyFile, "utf8").replace(/\s+/g, " ");
+
+  assert.ok(normalized.includes('<h2 id="payments">Payments and billing</h2>'), "Expected a payments section");
+  assert.ok(normalized.includes("Razorpay, our payment processor"), "Expected Razorpay named as the processor");
+  assert.ok(normalized.includes("card, UPI or bank mandate (e-mandate)"), "Expected the payment methods");
+  assert.ok(
+    normalized.includes("Perceev does not receive or store your full card number"),
+    "Expected card details to be left with Razorpay"
+  );
+  for (const field of ["billing name", "billing country", "GSTIN", "status (for example paid, failed or refunded)"]) {
+    assert.ok(normalized.includes(field), `Expected the billing data kept to include ${field}`);
+  }
+  assert.ok(normalized.includes("Razorpay issues GST invoices"), "Expected GST invoices to be Razorpay's");
+  assert.ok(normalized.includes("payment and invoice records"), "Expected retention of payment records");
+});

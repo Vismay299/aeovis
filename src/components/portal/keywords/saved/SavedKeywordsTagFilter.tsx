@@ -76,7 +76,7 @@ export function SavedKeywordsTagFilter({
               <div className="max-h-64 space-y-1.5 overflow-y-auto">
                 {filtered.length === 0 ? (
                   <p className="px-1 py-2 text-xs text-muted-foreground">
-                    No tags match that search.
+                    {tags.length === 0 ? "No tags yet." : "No tags match that search."}
                   </p>
                 ) : (
                   filtered.map((tag) => (
@@ -97,7 +97,7 @@ export function SavedKeywordsTagFilter({
               <div className="max-h-64 space-y-1 overflow-y-auto">
                 {filtered.length === 0 ? (
                   <p className="px-1 py-2 text-xs text-muted-foreground">
-                    No tags match that search.
+                    {tags.length === 0 ? "No tags yet. Select keywords and choose Tag to create one." : "No tags match that search."}
                   </p>
                 ) : (
                   filtered.map((tag) => (
@@ -127,6 +127,7 @@ export function SavedKeywordsTagFilter({
               <Button
                 variant="ghost"
                 size="xs"
+                disabled={!managing && tags.length === 0}
                 onClick={() => setManaging((value) => !value)}
               >
                 {managing ? "Done managing" : "Manage tags"}

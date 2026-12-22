@@ -27,6 +27,8 @@ export type RateEntry = {
       totalUsd: number;
       units: Array<{ key: string; count: number }>;
       engineAnswers?: Record<string, number>;
+      /** Prompt Explorer quotes: the models the run will actually ask. */
+      billableModels?: string[];
     };
     input: unknown;
   }) => number;
@@ -48,6 +50,11 @@ export const EXPLORE_MODEL_CREDITS: Readonly<Record<string, number>> = {
   gemini: 50,
   perplexity: 20,
 };
+
+/** "0 credits", "1 credit", "1,200 credits". */
+export function formatCredits(count: number): string {
+  return `${count.toLocaleString("en-US")} ${count === 1 ? "credit" : "credits"}`;
+}
 
 export function floorCredits(totalUsd: number): number {
   if (!Number.isFinite(totalUsd) || totalUsd <= 0) return 0;
@@ -101,6 +108,19 @@ function entry(
 }
 
 const MAX_EXPLORE_MODEL_CREDITS = Math.max(...Object.values(EXPLORE_MODEL_CREDITS));
+
+/** Credits to ask one Prompt Explorer model (unknown models: the highest rate). */
+export function exploreModelCredits(model: string): number {
+  return EXPLORE_MODEL_CREDITS[String(model)] ?? MAX_EXPLORE_MODEL_CREDITS;
+}
+
+/** Credits to ask these models once each (duplicates count once). */
+export function exploreModelsCredits(models: readonly string[]): number {
+  return Array.from(new Set(models.map(String))).reduce(
+    (sum, id) => sum + exploreModelCredits(id),
+    0,
+  );
+}
 
 export const RATE_CARD: Readonly<Record<string, RateEntry>> = {
   "ai_visibility.scan.run": entry(
@@ -359,6 +379,11 @@ export const RATE_CARD: Readonly<Record<string, RateEntry>> = {
     "Prompt explorer",
     "From 20 credits per model",
     ({ quote, input }) => {
+      // The quote names the models that will really be asked: a model
+      // skipped for the country, or answered from a reused answer, costs 0.
+      if (Array.isArray(quote.billableModels)) {
+        return exploreModelsCredits(quote.billableModels);
+      }
       const rawModels = inputField(input, "models");
       const modelIds = Array.isArray(rawModels)
         ? Array.from(new Set(rawModels.map((model) => String(model))))

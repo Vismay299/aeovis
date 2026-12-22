@@ -59,6 +59,11 @@ export function QuestionsEditor({
   );
 
   const topics = useMemo(() => state.topics.map((t) => t.name), [state.topics]);
+  // Base UI shows the raw value ("all") in the trigger unless items maps it.
+  const topicItems = useMemo(
+    () => [{ value: "all", label: "All topics" }, ...topics.map((t) => ({ value: t, label: t }))],
+    [topics]
+  );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -118,11 +123,10 @@ export function QuestionsEditor({
               onChange={(e) => setSearch(e.target.value)}
               className="max-w-xs"
             />
-            <Select value={topicFilter} onValueChange={(v) => setTopicFilter(v ?? "all")}>
-              <SelectTrigger className="w-[180px]"><SelectValue placeholder="All topics" /></SelectTrigger>
+            <Select value={topicFilter} items={topicItems} onValueChange={(v) => setTopicFilter(v ?? "all")}>
+              <SelectTrigger aria-label="Filter by topic" className="w-[180px]"><SelectValue placeholder="All topics" /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All topics</SelectItem>
-                {topics.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                {topicItems.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
               </SelectContent>
             </Select>
             <div className="ml-auto flex flex-wrap gap-2">
@@ -166,6 +170,10 @@ export function QuestionsEditor({
           onChanged={() => {}}
           onConflict={() => setRevisionConflict(true)}
           searchActive={Boolean(search.trim() || topicFilter !== "all")}
+          onClearFilters={() => {
+            setSearch("");
+            setTopicFilter("all");
+          }}
         />
 
         <PanelContextCard

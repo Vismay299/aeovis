@@ -114,6 +114,9 @@ export function BacklinksSearchCard({
               action="backlinks.lookup.run"
               // Same input the overview route re-prices: a new search opens on the backlinks tab.
               input={{ target: draftTarget.trim(), scope: draftScope, tab: "backlinks", pageSize }}
+              // No target, nothing to price: an empty one was quoted (HTTP 400)
+              // and showed "Price unavailable" before anything was typed.
+              enabled={Boolean(draftTarget.trim())}
               label="Search"
               pendingLabel="Searching…"
               dialogTitle="Run backlink lookup"

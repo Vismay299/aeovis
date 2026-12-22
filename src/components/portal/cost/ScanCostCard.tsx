@@ -9,6 +9,7 @@
  */
 
 import { useState } from "react";
+import Link from "next/link";
 import { TriangleAlert } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -35,6 +37,24 @@ import { engineLabel } from "@/components/portal/scans/reportData";
 import { formatUsd } from "@/shared/money";
 import type { ScanCost } from "@/shared/costs";
 import { trackEvent } from "@/shared/telemetry/client";
+import { SCAN_ENGINE_CREDITS } from "@/shared/billing/rateCard";
+import { formatCredits } from "@/components/app/cost/CostReviewDialog";
+import { useCreditsBilling } from "@/components/app/cost/useCreditsBilling";
+
+/** Credits one answer from this engine is priced at (rate card; unknown: 10). */
+export function scanEngineCredits(engine: unknown): number {
+  return SCAN_ENGINE_CREDITS[String(engine ?? "").trim().toLowerCase()] ?? 10;
+}
+
+/** Credits the answers in `byEngine` come to at the rate card price. */
+export function scanAnswersCredits(
+  byEngine: ReadonlyArray<{ engine: string; answers: number }>,
+): number {
+  return byEngine.reduce(
+    (sum, row) => sum + Math.max(0, row.answers) * scanEngineCredits(row.engine),
+    0,
+  );
+}
 
 /** How many per-answer rows one "Show more" adds. */
 const PER_ANSWER_PAGE = 25;
@@ -63,7 +83,13 @@ function resultText(row: ScanResultRow | null | undefined, field: "query"): stri
 }
 
 /** "Question · Engine · Attempts · Cost", 25 rows at a time. */
-function CostPerAnswer({ results }: { results: ScanResultRow[] }) {
+function CostPerAnswer({
+  results,
+  creditsMode,
+}: {
+  results: ScanResultRow[];
+  creditsMode: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [visible, setVisible] = useState(PER_ANSWER_PAGE);
 
@@ -71,6 +97,7 @@ function CostPerAnswer({ results }: { results: ScanResultRow[] }) {
     key: `${index}`,
     question: resultText(row, "query"),
     engine: engineLabel(row?.engine),
+    rate: scanEngineCredits(row?.engine),
     attempts: row?.cost?.attempts ?? 0,
     usd: row?.cost ? row.cost.usd : null,
   }));
@@ -79,7 +106,7 @@ function CostPerAnswer({ results }: { results: ScanResultRow[] }) {
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-medium text-muted-foreground">
-          Cost per answer
+          {creditsMode ? "Credits per answer" : "Cost per answer"}
         </h2>
         <Button
           variant="outline"
@@ -91,7 +118,13 @@ function CostPerAnswer({ results }: { results: ScanResultRow[] }) {
             setOpen(next);
           }}
         >
-          {open ? "Hide cost per answer" : "Show cost per answer"}
+          {creditsMode
+            ? open
+              ? "Hide credits per answer"
+              : "Show credits per answer"
+            : open
+              ? "Hide cost per answer"
+              : "Show cost per answer"}
         </Button>
       </div>
 
@@ -108,7 +141,7 @@ function CostPerAnswer({ results }: { results: ScanResultRow[] }) {
                   <TableHead>Question</TableHead>
                   <TableHead>Engine</TableHead>
                   <TableHead>Attempts</TableHead>
-                  <TableHead>Cost</TableHead>
+                  <TableHead>{creditsMode ? "Credits" : "Cost"}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -118,7 +151,11 @@ function CostPerAnswer({ results }: { results: ScanResultRow[] }) {
                     <TableCell>{row.engine}</TableCell>
                     <TableCell className="tabular-nums">{row.attempts}</TableCell>
                     <TableCell className="tabular-nums">
-                      {row.usd === null ? "Unknown" : formatUsd(row.usd)}
+                      {creditsMode
+                        ? formatCredits(row.rate)
+                        : row.usd === null
+                          ? "Unknown"
+                          : formatUsd(row.usd)}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -155,6 +192,21 @@ function NotAvailable() {
   );
 }
 
+// Billing not known yet: neither the USD card nor the credits card (rq08-3).
+function CostLoading() {
+  return (
+    <Card aria-busy="true">
+      <CardHeader>
+        <Skeleton className="h-5 w-24" />
+      </CardHeader>
+      <CardContent className="space-y-2">
+        <Skeleton className="h-4 w-56 max-w-full" />
+        <Skeleton className="h-4 w-40 max-w-full" />
+      </CardContent>
+    </Card>
+  );
+}
+
 export function ScanCostCard({
   cost,
   results = [],
@@ -163,7 +215,12 @@ export function ScanCostCard({
   cost?: ScanCost | null;
   results?: ScanResultRow[];
 }) {
+  const creditsMode = useCreditsBilling();
   if (!cost || cost.state === "unavailable") return <NotAvailable />;
+  if (creditsMode === null) return <CostLoading />;
+  if (creditsMode) {
+    return <ScanCreditsCard cost={cost} results={results} />;
+  }
 
   const running = cost.state === "running";
   const perAnswerLine =
@@ -243,7 +300,82 @@ export function ScanCostCard({
           </Table>
         ) : null}
 
-        <CostPerAnswer results={results} />
+        <CostPerAnswer results={results} creditsMode={false} />
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * A billing-managed workspace pays credits, not the provider's dollar cost,
+ * so the card prices the answers this scan collected with the same rate card
+ * the scan is charged by. The plan's weekly scan covers its first 30
+ * questions per engine, so that scan is charged less; Usage has the ledger.
+ */
+function ScanCreditsCard({
+  cost,
+  results,
+}: {
+  cost: ScanCost;
+  results: ScanResultRow[];
+}) {
+  const running = cost.state === "running";
+  const total = scanAnswersCredits(cost.byEngine);
+  const answersWord = cost.answers === 1 ? "answer" : "answers";
+  return (
+    <Card data-slot="scan-cost-card">
+      <CardHeader>
+        <CardTitle>{running ? "Credits so far" : "Credits"}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="space-y-1">
+          <div className="text-2xl font-semibold tabular-nums">
+            {formatCredits(total)}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {`${cost.answers} ${answersWord} at 1 credit per answer (10 for Perplexity). A scan your plan includes uses fewer credits.`}{" "}
+            <Link href="/portal/usage" className="underline underline-offset-2 hover:text-foreground">
+              See credits used
+            </Link>
+          </p>
+        </div>
+
+        {running ? (
+          <p className="text-sm text-muted-foreground">
+            This scan is still running. Credits are counted for answers collected.
+          </p>
+        ) : null}
+
+        {cost.byEngine.length > 0 ? (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Engine</TableHead>
+                <TableHead>Answers</TableHead>
+                <TableHead>Credits per answer</TableHead>
+                <TableHead>Credits</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {cost.byEngine.map((engine) => (
+                <TableRow key={engine.engine}>
+                  <TableCell>{engine.label}</TableCell>
+                  <TableCell className="tabular-nums">{engine.answers}</TableCell>
+                  <TableCell className="tabular-nums">
+                    {scanEngineCredits(engine.engine)}
+                  </TableCell>
+                  <TableCell className="tabular-nums">
+                    {formatCredits(
+                      Math.max(0, engine.answers) * scanEngineCredits(engine.engine),
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        ) : null}
+
+        <CostPerAnswer results={results} creditsMode />
       </CardContent>
     </Card>
   );

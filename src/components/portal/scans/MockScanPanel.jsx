@@ -5,8 +5,12 @@ import { Play } from "lucide-react";
 import { Banner, Button, Card, Stat } from "../ui";
 import { engineLabel } from "./reportData";
 
-/** Same isolated scan/report workflow in the public demo and customer workspace. */
-export default function MockScanPanel({ brandKey, brandName = "Italica", onUnauthorized }) {
+/**
+ * Same isolated scan/report workflow in the public demo and customer workspace.
+ * `showDisclaimer={false}` is for a page that already carries its own
+ * "Simulation only" notice, so the message is not stated twice.
+ */
+export default function MockScanPanel({ brandKey, brandName = "Italica", onUnauthorized, showDisclaimer = true }) {
   const [result, setResult] = useState(null);
   const engines = Object.entries(result?.scan?.engines ?? {});
   const [busy, setBusy] = useState(false);
@@ -38,10 +42,12 @@ export default function MockScanPanel({ brandKey, brandName = "Italica", onUnaut
       actions={<Button variant="secondary" onClick={run} loading={busy} icon={Play}>Run mock scan</Button>}
     >
       <div className="space-y-4">
-        <Banner title="Simulation only">
-          {engines.length > 0 ? `This preview simulates ${new Intl.ListFormat("en").format(engines.map(([key]) => engineLabel(key)))}. ` : null}
-          Example questions, answers and citations are fictional. They do not measure {brandName}. No provider calls, credits or saved scan history.
-        </Banner>
+        {showDisclaimer ? (
+          <Banner title="Simulation only">
+            {engines.length > 0 ? `This preview simulates ${new Intl.ListFormat("en").format(engines.map(([key]) => engineLabel(key)))}. ` : null}
+            Example questions, answers and citations are fictional. They do not measure {brandName}. No provider calls, credits or saved scan history.
+          </Banner>
+        ) : null}
         {error ? <Banner tone="error">{error}</Banner> : null}
         {result ? (
           <section aria-label="Mock scan results" className="space-y-4 pt-2">

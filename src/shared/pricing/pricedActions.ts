@@ -40,11 +40,23 @@ export type PricedActionEstimateResult = {
   totalUsd: number;
   expectedUsd: number | null;
   units: Array<{ key: string; label: string; count: number }>;
-  lines: Array<{ label: string; quantity: number; unitUsd: number; totalUsd: number }>;
+  lines: Array<{ label: string; quantity: number; unitUsd: number; totalUsd: number; model?: string }>;
   monthly: { interval: "daily" | "weekly" | "monthly"; runsPerMonth: number; totalUsd: number } | null;
   warnings: Array<{ code: string; message: string }>;
   blocked: { code: string; message: string; recovery?: string } | null;
   engineAnswers?: Record<string, number>;
+  /**
+   * Prompt Explorer: the models this run will actually ask (not skipped for
+   * the country, not reused). The credit price charges exactly these.
+   */
+  billableModels?: string[];
+  /**
+   * Priced requests the same click starts right after this one and charges
+   * separately (a backlink lookup also loads its first rows page, charged as
+   * `backlinks.page`). The credit price names them so the figure shown is
+   * every charge the click triggers; they are not charged with this action.
+   */
+  followUpCharges?: Array<{ action: string; label: string; usd: number }>;
 };
 
 export type PricedAction<I> = {

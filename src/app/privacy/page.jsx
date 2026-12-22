@@ -6,7 +6,7 @@ export const LAST_UPDATED = POLICY_VERSION;
 
 export const metadata = {
   title: "Privacy Policy | Perceev",
-  description: "How Perceev handles account, workspace, and Google Search Console data.",
+  description: "How Perceev handles account, workspace, billing and Google Search Console data.",
   alternates: {
     canonical: "/privacy",
   },
@@ -25,6 +25,8 @@ export default function PrivacyPage() {
       <p>
         We handle account details such as your name and email address, workspace and brand
         details you provide, and information needed to secure and operate your account. If you
+        buy a plan or credits, we also handle the billing details and payment records described
+        under <a href="#payments">Payments and billing</a>. If you
         connect Google Search Console, we receive the Google property you select and read-only
         search performance data for that property, including dates, search queries, clicks,
         impressions, click-through rate, and average position.
@@ -75,6 +77,30 @@ export default function PrivacyPage() {
         cookie remembers your choice.
       </p>
 
+      {/* Billing disclosures added for the F30 plans-and-credits launch.
+          Needs owner/legal review before it is relied on. */}
+      <h2 id="payments">Payments and billing</h2>
+      <p>
+        Paid plans and credit packs are paid through Razorpay, our payment processor. You enter
+        your card, UPI or bank mandate (e-mandate) details in Razorpay Checkout, and Razorpay
+        handles them under its own privacy policy. Perceev does not receive or store your full
+        card number, card security code, UPI PIN or bank login.
+      </p>
+      <p>
+        Perceev stores the billing details you give us (billing name, billing country and, if
+        you add one, your GSTIN) and the billing email of the account owner. We also keep a
+        record of your plan, credit balance and credit usage, and of each payment: Razorpay’s
+        reference numbers, the amount, tax, currency, status (for example paid, failed or
+        refunded) and the type of payment method, such as card or UPI. Razorpay issues GST
+        invoices for payments in Indian rupees using the billing details you provide.
+      </p>
+      <p>
+        We use this information to take payments, apply your plan and credits, send billing
+        emails (for example about a failed payment, low credits or a renewal that is due), keep
+        tax and accounting records, and prevent fraud. Billing emails are sent through Loops,
+        which receives what the email needs, such as an amount, a due date or a payment link.
+      </p>
+
       <h2>How information is used and shared</h2>
       <p>
         We use account and workspace information to provide Perceev, keep accounts secure,
@@ -107,7 +133,8 @@ export default function PrivacyPage() {
         operate, secure, and support Perceev. To disconnect Search Console, use the connection
         controls in your workspace. To request deletion of workspace information, email us from
         an address associated with the workspace. You may also revoke Google access in your
-        Google Account settings.
+        Google Account settings. We keep payment and invoice records for as long as tax,
+        accounting and other legal obligations require, even after a workspace is deleted.
       </p>
 
       <h2>Security and updates</h2>

@@ -11,6 +11,7 @@ import {
   computeWorkspaceBrandMentioned,
   shapeExploreSuccess,
   shapeExploreError,
+  stripEmptyCitationMarkers,
 } from "./shape.ts";
 
 describe("src/server/explore/shape.ts", () => {
@@ -177,5 +178,14 @@ describe("src/server/explore/shape.ts", () => {
     assert.equal(err.label, "Gemini");
     assert.equal(err.errorCode, "UNSUPPORTED_COUNTRY");
     assert.equal(err.costUsd, 0);
+  });
+
+  it("drops empty citation markers but keeps calls like foo() (qa08-9)", () => {
+    assert.equal(
+      stripEmptyCitationMarkers("Strong Houzz ratings. () | Hunter Douglas dealers ()\nNext"),
+      "Strong Houzz ratings. | Hunter Douglas dealers\nNext",
+    );
+    assert.equal(stripEmptyCitationMarkers("An A+ rating. ( )"), "An A+ rating.");
+    assert.equal(stripEmptyCitationMarkers("call foo() now"), "call foo() now");
   });
 });

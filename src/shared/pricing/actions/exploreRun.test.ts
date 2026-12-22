@@ -167,6 +167,9 @@ describe("src/shared/pricing/actions/exploreRun.ts", () => {
     assert.equal(quote.lines[0].label, "ChatGPT · up to $0.09");
     assert.equal(quote.lines[1].label, "Gemini · skipped (not available for India)");
     assert.equal(quote.lines[1].totalUsd, 0);
+    // Only ChatGPT is asked, so only ChatGPT is billable (qa08-2).
+    assert.deepEqual(quote.billableModels, ["chatgpt"]);
+    assert.deepEqual(quote.lines.map((line) => line.model), ["chatgpt", "gemini"]);
   });
 
   it("blocks with exact collection_paused copy when dispatch is paused and brand is not allowlisted", async () => {

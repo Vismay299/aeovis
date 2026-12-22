@@ -38,6 +38,7 @@ import { DomainPagesTable } from "./DomainPagesTable";
 import { DomainTableToolbar } from "./DomainTableToolbar";
 import { useDomainPagesQuery } from "./hooks/useDomainPagesQuery";
 import { useDomainFilterPreferences } from "./hooks/useDomainFilterPreferences";
+import { DomainPageCostHint, DomainRowsNotLoaded } from "./DomainPageCost";
 
 type SearchUpdate = Partial<DomainSearchParams>;
 
@@ -99,10 +100,8 @@ export function PagesTab({
     context: string;
     maxUsd: number;
   } | null>(null);
-  const maxUsd =
-    priceApproval?.context === priceApprovalContext
-      ? priceApproval.maxUsd
-      : 0.05;
+  const approvedHere = priceApproval?.context === priceApprovalContext;
+  const maxUsd = approvedHere ? priceApproval.maxUsd : 0.05;
   const runExport = useExportRows();
 
   const scopeSlots = RESEARCH_SCOPE_FILTER_SLOTS.pages[scope] ?? 0;
@@ -158,13 +157,24 @@ export function PagesTab({
     sortMode: routeState.sort,
     sortOrder: routeState.order,
     appliedFilters: routeState.appliedPageFilters,
-    cacheOnly: !liveMode,
+    // A page load approved on this tab (the not-loaded card) buys rows even
+    // when the overview came from the cache.
+    cacheOnly: !(liveMode || approvedHere),
     maxUsd,
     enabled: Boolean(routeState.domain),
   });
 
-  const rows = pagesQuery.data?.pages ?? [];
-  const totalCount = pagesQuery.data?.totalCount ?? null;
+  const okData = pagesQuery.data?.status === "ok" ? pagesQuery.data : undefined;
+  // `not_cached` is not "this domain has no pages": nobody has bought them.
+  const notCached = pagesQuery.data?.status === "not_cached";
+  const rows = useMemo(() => okData?.pages ?? [], [okData]);
+  const totalCount = okData?.totalCount ?? null;
+  const pageInput = {
+    domain: routeState.domain,
+    scope: routeState.scope,
+    locationCode: routeState.locationCode,
+    pageSize: routeState.pageSize,
+  };
   const priceChanged = domainPriceChangeFromError(pagesQuery.error);
   const queryError = pagesQuery.isError
     ? priceChanged ? (
@@ -173,12 +183,7 @@ export function PagesTab({
           pendingLabel="Loading page..."
           brandKey={brandKey}
           action="domain.pages.page"
-          input={{
-            domain: routeState.domain,
-            scope: routeState.scope,
-            locationCode: routeState.locationCode,
-            pageSize: routeState.pageSize,
-          }}
+          input={pageInput}
           pending={pagesQuery.isFetching}
           onRun={(approvedMaxUsd) => {
             setPriceApproval({
@@ -261,29 +266,54 @@ export function PagesTab({
         onToggleFilters={() => setShowFilters((prev) => !prev)}
         activeFilterCount={activeFilterCount}
         countLabel="pages"
-        totalCount={totalCount}
-        fallbackCount={rows.length}
+        totalCount={notCached ? null : totalCount}
+        fallbackCount={notCached ? null : rows.length}
         onExport={handleExport}
         filterPanel={filterPanel}
+        costHint={
+          <DomainPageCostHint
+            brandKey={brandKey}
+            action="domain.pages.page"
+            input={pageInput}
+          />
+        }
       />
 
       {queryError ? <div className="px-4 py-3">{queryError}</div> : null}
 
-      {(!pagesQuery.isError || pagesQuery.data) ? <DomainPagesTable
+      {notCached ? (
+        <DomainRowsNotLoaded
+          brandKey={brandKey}
+          action="domain.pages.page"
+          input={pageInput}
+          what="Top pages"
+          displayTarget={target}
+          pending={pagesQuery.isFetching}
+          onRun={(approvedMaxUsd) => {
+            setPriceApproval({
+              context: priceApprovalContext,
+              maxUsd: approvedMaxUsd,
+            });
+          }}
+        />
+      ) : null}
+
+      {!notCached && (!pagesQuery.isError || pagesQuery.data) ? <DomainPagesTable
         domain={hostname}
         rows={rows}
         sortMode={routeState.sort}
         currentSortOrder={routeState.order}
         onSortClick={onSortClick}
+        isLoading={pagesQuery.isPending && pagesQuery.isFetching}
       /> : null}
 
-      {(!pagesQuery.isError || pagesQuery.data) ? <div className="border-t border-border px-4 py-3">
+      {!notCached && (!pagesQuery.isError || pagesQuery.data) ? <div className="border-t border-border px-4 py-3">
         <TablePagination
           page={routeState.page}
           pageSize={routeState.pageSize}
           pageSizes={DOMAIN_PAGE_SIZES}
           totalCount={totalCount}
-          hasNextPage={pagesQuery.data?.hasMore ?? false}
+          hasNextPage={okData?.hasMore ?? false}
           isLoading={pagesQuery.isFetching}
           onPageChange={onPageChange}
           onPageSizeChange={onPageSizeChange}

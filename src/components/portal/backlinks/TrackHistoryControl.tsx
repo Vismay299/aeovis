@@ -25,6 +25,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MonthlyProjection } from "@/components/app/cost/MonthlyProjection";
+import { floorCredits } from "@/shared/billing/rateCard";
 import { usePriceQuote } from "@/components/app/cost/usePriceQuote";
 import type { BacklinksOverview } from "@/shared/backlinks";
 import {
@@ -200,7 +201,22 @@ export function TrackHistoryControl({
                 </Label>
               </RadioGroup>
             </fieldset>
-            <MonthlyProjection monthly={currentQuote.monthly} />
+            <MonthlyProjection
+              monthly={currentQuote.monthly}
+              // Each scheduled snapshot is charged when it runs, at
+              // max(5, floor) credits (rate card: backlinks.snapshots.track).
+              creditsPerRun={
+                currentQuote.credits && currentQuote.monthly
+                  ? Math.max(
+                      5,
+                      floorCredits(
+                        currentQuote.monthly.totalUsd /
+                          Math.max(1, currentQuote.monthly.runsPerMonth),
+                      ),
+                    )
+                  : null
+              }
+            />
             <p className="text-xs text-muted-foreground">
               Takes one backlink summary per period for {data.displayTarget}. Viewing saved history is free.
             </p>

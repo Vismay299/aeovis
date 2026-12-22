@@ -71,7 +71,6 @@ export function ChatComposer({
             <InputGroupButton
               variant="secondary"
               size="icon-sm"
-              className="rounded-full"
               aria-label="Stop"
               onClick={onStop}
             >
@@ -82,7 +81,6 @@ export function ChatComposer({
               type="submit"
               variant="default"
               size="icon-sm"
-              className="rounded-full"
               aria-label="Send message"
               disabled={!value.trim()}
             >

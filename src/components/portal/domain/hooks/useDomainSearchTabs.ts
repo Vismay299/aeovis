@@ -9,14 +9,34 @@ import { LOCATIONS } from "@/shared/keyword-locations";
 import type { DomainSortMode, DomainTab, SortOrder } from "@/shared/domain";
 import type { ResearchScope } from "@/shared/researchScope";
 
+/**
+ * One search tab per lookup: domain, scope and market. The inner tab (Top
+ * Keywords / Top Pages / Competitors), sort and order are views of that
+ * lookup, so they are not part of a tab's identity; keeping them in made every
+ * inner-tab change or reload of a `tab=` URL open another identical tab.
+ */
 export type DomainTabInput = {
   domain: string;
   scope?: ResearchScope;
+  loc?: number;
+  /** Older stored tabs carry these; they are ignored. */
   sort?: DomainSortMode;
   order?: SortOrder;
   tab?: DomainTab;
-  loc?: number;
 };
+
+/** A tab's identity: the lookup, without the view fields. */
+export function domainTabIdentity(input: {
+  domain: string;
+  scope?: ResearchScope;
+  loc?: number;
+}): DomainTabInput {
+  return {
+    domain: input.domain.trim(),
+    ...(input.scope ? { scope: input.scope } : {}),
+    ...(typeof input.loc === "number" ? { loc: input.loc } : {}),
+  };
+}
 
 export function parseDomainTabInput(raw: unknown): DomainTabInput | null {
   if (typeof raw !== "object" || raw === null) return null;
@@ -24,14 +44,13 @@ export function parseDomainTabInput(raw: unknown): DomainTabInput | null {
   if (typeof candidate.domain !== "string" || candidate.domain.trim() === "") {
     return null;
   }
-  return {
-    domain: candidate.domain.trim(),
+  // Stored tabs from before the view fields were dropped collapse onto the
+  // same identity as new ones.
+  return domainTabIdentity({
+    domain: candidate.domain,
     scope: candidate.scope as ResearchScope | undefined,
-    sort: candidate.sort as DomainSortMode | undefined,
-    order: candidate.order as SortOrder | undefined,
-    tab: candidate.tab as DomainTab | undefined,
     loc: typeof candidate.loc === "number" ? candidate.loc : undefined,
-  };
+  });
 }
 
 export function formatDomainTabLabel(

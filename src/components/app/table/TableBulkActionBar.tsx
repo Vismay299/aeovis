@@ -32,9 +32,11 @@ export function TableBulkActionBar({
       <div
         role="toolbar"
         aria-label="Bulk actions"
-        className="pointer-events-auto flex items-stretch rounded-xl border border-border bg-popover/90 text-popover-foreground shadow-2xl backdrop-blur"
+        className="pointer-events-auto flex max-w-full flex-wrap items-stretch justify-center rounded-xl border border-border bg-popover/90 text-popover-foreground shadow-2xl backdrop-blur"
       >
-        <div className="flex items-center gap-2 border-r border-border py-2 pr-3 pl-2 text-sm">
+        {/* The count never wraps (rq08-1): on a phone the label drops its
+            noun ("1 selected"), and the actions wrap below if still short. */}
+        <div className="flex shrink-0 items-center gap-1.5 border-r border-border py-2 pr-2 pl-2 text-sm whitespace-nowrap sm:gap-2 sm:pr-3">
           <Button
             variant="ghost"
             size="icon-xs"
@@ -45,7 +47,10 @@ export function TableBulkActionBar({
             <X />
           </Button>
           <span className="font-medium tabular-nums">{selectedCount}</span>
-          <span className="text-muted-foreground">{selectedLabel}</span>
+          <span className="text-muted-foreground">
+            <span className="sm:hidden">selected</span>
+            <span className="hidden sm:inline">{selectedLabel}</span>
+          </span>
         </div>
         {actions}
       </div>

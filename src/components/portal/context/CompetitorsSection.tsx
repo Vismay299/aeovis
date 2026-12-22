@@ -6,6 +6,7 @@
 
 import * as React from "react";
 import { Badge } from "@/components/ui/badge";
+import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { FormActions } from "@/components/app/FormActions";
 import { SafeExternalLink } from "@/components/app/SafeExternalLink";
@@ -13,6 +14,7 @@ import type {
   ProjectContext,
   ProjectContextUpdate,
 } from "@/shared/project-context";
+import { competitorDomainError } from "./contextValidation";
 import { EditableListSection } from "./EditableListSection";
 import { Provenance } from "./Provenance";
 import { useContextUpdate } from "./hooks/useProjectContext";
@@ -128,27 +130,45 @@ function CompetitorForm({
     name: initial?.name ?? "",
     notes: initial?.notes ?? "",
   });
+  // The error shows once the field is left or Save is pressed, not mid-typing.
+  const [checked, setChecked] = React.useState(false);
+  const domainError = competitorDomainError(draft.domain);
+  const showDomainError = checked && domainError !== null;
+  const errorId = React.useId();
 
   return (
     <form
       className="space-y-2 bg-muted/40 p-3"
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
         if (!draft.domain.trim() || pending) return;
+        if (domainError) {
+          setChecked(true);
+          return;
+        }
         onSave(draft);
       }}
     >
       <div className="grid gap-2 sm:grid-cols-2">
-        <Input
-          autoFocus
-          value={draft.domain}
-          onChange={(event) =>
-            setDraft({ ...draft, domain: event.target.value })
-          }
-          placeholder="competitor.com"
-          maxLength={255}
-          aria-label="Competitor domain"
-        />
+        <div className="space-y-1">
+          <Input
+            autoFocus
+            value={draft.domain}
+            onChange={(event) =>
+              setDraft({ ...draft, domain: event.target.value })
+            }
+            onBlur={() => setChecked(Boolean(draft.domain.trim()))}
+            placeholder="competitor.com"
+            maxLength={255}
+            aria-label="Competitor domain"
+            aria-invalid={showDomainError ? true : undefined}
+            aria-describedby={showDomainError ? errorId : undefined}
+          />
+          {showDomainError ? (
+            <FieldError id={errorId}>{domainError}</FieldError>
+          ) : null}
+        </div>
         <Input
           value={draft.name}
           onChange={(event) => setDraft({ ...draft, name: event.target.value })}

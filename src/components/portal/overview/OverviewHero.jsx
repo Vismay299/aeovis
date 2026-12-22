@@ -77,10 +77,13 @@ export function VerdictDial({ latest, loading = false }) {
           ) : null}
         </svg>
         <div className="ov-dial__center">
-          <span className="ov-dial__label">AI visibility</span>
+          {/* Muted-foreground keeps the micro-copy at AA contrast; the
+              important modifier outranks the 38% `--la-faint` and the 8px
+              phone size in landing-app.css. */}
+          <span className="ov-dial__label text-[11px]! text-muted-foreground!">AI visibility</span>
           <span className="ov-dial__value">
             {pct === null ? "—" : <RollingNumber>{String(pct)}</RollingNumber>}
-            {pct === null ? null : <small>%</small>}
+            {pct === null ? null : <small className="text-muted-foreground!">%</small>}
           </span>
         </div>
       </div>
@@ -90,10 +93,10 @@ export function VerdictDial({ latest, loading = false }) {
         ) : counted ? (
           <>
             Named in <b>{mentioned}</b> of <b>{tracked}</b> questions
-            <span> · {shortDate(when)}</span>
+            <span className="text-muted-foreground!"> · {shortDate(when)}</span>
           </>
         ) : latest ? (
-          <>Latest scan<span> · {shortDate(when)}</span></>
+          <>Latest scan<span className="text-muted-foreground!"> · {shortDate(when)}</span></>
         ) : (
           "No scan yet"
         )}

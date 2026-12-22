@@ -19,6 +19,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatUsd } from "@/shared/pricing";
 import type { PriceQuote } from "@/shared/pricing";
+import { formatCredits } from "@/shared/billing/rateCard";
 import { BILLING_SETTINGS_HREF } from "@/shared/query/errors";
 import { trackEvent } from "@/shared/telemetry/client";
 
@@ -37,45 +38,137 @@ export function quoteCreditsOf(
 // questions per engine but still charges credits for extra questions; those
 // quotes keep `required > 0` and must show the extra-question sentence.
 export function creditsIncluded(credits: QuoteCredits): boolean {
-  return credits.required <= 0;
+  return clickCredits(credits) <= 0;
 }
 
+export { formatCredits };
+
+// Every billing-managed price names a credit count, including 0 for an action
+// the plan covers: "Included" alone does not tell the customer what an action
+// costs, and the owner asked that every paid action show its credits.
 export function creditsAmountLabel(credits: QuoteCredits): string {
-  return creditsIncluded(credits)
-    ? "Included"
-    : `${credits.required.toLocaleString("en-US")} credits`;
+  return formatCredits(clickCredits(credits));
+}
+
+/** Credits this action plus every follow-up request the same click charges. */
+export function clickCredits(credits: QuoteCredits): number {
+  return (
+    Math.max(0, credits.required) +
+    (credits.alsoCharged ?? []).reduce((sum, item) => sum + Math.max(0, item.credits), 0)
+  );
+}
+
+/**
+ * Inline price for a button label or a note beside it: the credit count when
+ * the workspace is billing-managed, otherwise the caller's USD text unchanged.
+ */
+export function quotePriceText(
+  quote: PriceQuote | null | undefined,
+  usdText: string,
+): string {
+  const credits = quoteCreditsOf(quote);
+  return credits ? creditsAmountLabel(credits) : usdText;
 }
 
 const WEEKLY_INCLUDED_QUESTIONS = 30;
+
+const INCLUDED_REASON_TEXT: Record<
+  NonNullable<QuoteCredits["includedReason"]>,
+  string
+> = {
+  weekly_scan: "It's your weekly scan, included in your plan.",
+  trial_scan: "Your trial includes this scan.",
+  first_setup: "Your first question setup is included in your plan.",
+};
 
 export function creditsPriceSentence(
   quote: PriceQuote,
   credits: QuoteCredits | null = quoteCreditsOf(quote),
 ): string {
   if (!credits) return "";
-  if (creditsIncluded(credits)) return "Included in your plan.";
   const isScan =
     quote.action === "ai_visibility.scan.run" ||
     quote.action === "ai_visibility.schedule.save" ||
     quote.units.some((unit) => unit.key === "answers");
+  if (quote.action === "ai_visibility.schedule.save" && credits.scheduledScan) {
+    return scheduledScanSentence(quote, credits.scheduledScan);
+  }
+  if (credits.scheduledRun && creditsIncluded(credits)) {
+    return scheduledRunSentence(quote, credits.scheduledRun);
+  }
+  if (creditsIncluded(credits)) {
+    const subject =
+      quote.action === "ai_visibility.schedule.save"
+        ? "Each weekly scan"
+        : isScan
+          ? "This scan"
+          : "This";
+    const reason =
+      (credits.includedReason && INCLUDED_REASON_TEXT[credits.includedReason]) ??
+      "It's included in your plan.";
+    return `${subject} uses 0 credits. ${reason}`;
+  }
   if (isScan) {
     const questions =
       quote.units.find((unit) => unit.key === "questions")?.count ?? 0;
     if (credits.included && credits.required > 0) {
       const extraQuestions = Math.max(0, questions - WEEKLY_INCLUDED_QUESTIONS);
-      return `Your weekly scan covers ${WEEKLY_INCLUDED_QUESTIONS} questions. The ${extraQuestions} extra questions use ${credits.required.toLocaleString("en-US")} credits.`;
+      return `Your weekly scan covers ${WEEKLY_INCLUDED_QUESTIONS} questions. The ${extraQuestions} extra questions use ${formatCredits(credits.required)}.`;
     }
     const engines =
       quote.units.find((unit) => unit.key === "engines")?.count ?? 0;
-    return `This extra scan of ${questions} questions on ${engines} engines uses ${credits.required.toLocaleString("en-US")} credits.`;
+    return `This extra scan of ${questions} questions on ${engines} engines uses ${formatCredits(credits.required)}.`;
   }
-  return `This uses ${credits.required.toLocaleString("en-US")} credits.`;
+  const followUps = (credits.alsoCharged ?? []).filter((item) => item.credits > 0);
+  if (followUps.length > 0) {
+    const parts = followUps
+      .map((item) => `${formatCredits(item.credits)} to load ${item.label}`)
+      .join(" and ");
+    return `This uses ${formatCredits(clickCredits(credits))} (${formatCredits(Math.max(0, credits.required))}, plus ${parts}).`;
+  }
+  return `This uses ${formatCredits(credits.required)}.`;
+}
+
+// Saving a schedule charges nothing; each scheduled scan is charged when it
+// runs. One scan a week takes the plan's allowance (the first 30 questions on
+// every engine); any other scan that week pays in full.
+function scheduledScanSentence(
+  quote: PriceQuote,
+  scan: { full: number; includedWeekly: number },
+): string {
+  const interval = quote.monthly?.interval ?? "weekly";
+  if (interval === "daily") {
+    return `Each daily scan uses ${formatCredits(scan.full)}. One scan a week is covered by your plan and uses ${formatCredits(scan.includedWeekly)}.`;
+  }
+  if (scan.includedWeekly <= 0) {
+    return `Each ${interval} scan uses 0 credits. It's included in your plan.`;
+  }
+  const questions =
+    quote.units.find((unit) => unit.key === "questions")?.count ?? 0;
+  const extraQuestions = Math.max(0, questions - WEEKLY_INCLUDED_QUESTIONS);
+  return `Each ${interval} scan uses ${formatCredits(scan.includedWeekly)}. Your plan covers ${WEEKLY_INCLUDED_QUESTIONS} questions; the ${extraQuestions} extra questions are charged.`;
+}
+
+const SCHEDULED_RUN_COPY: Record<string, { start: string; run: string }> = {
+  "backlinks.snapshots.track": { start: "Starting tracking", run: "snapshot" },
+  "rank_tracking.config.save": { start: "Saving tracking", run: "check of these keywords" },
+};
+
+// Trackers are free to save but charge each scheduled run: say both, so
+// "0 credits" never reads as "tracking is free" (qa13-2).
+function scheduledRunSentence(
+  quote: PriceQuote,
+  run: NonNullable<QuoteCredits["scheduledRun"]>,
+): string {
+  const copy = SCHEDULED_RUN_COPY[quote.action] ?? { start: "Saving", run: "run" };
+  const perMonth = run.credits * run.runsPerMonth;
+  return `${copy.start} uses 0 credits. Each ${run.interval} ${copy.run} uses ${formatCredits(run.credits)} (about ${formatCredits(perMonth)} a month).`;
 }
 
 export function CreditsAvailableLine({ credits }: { credits: QuoteCredits }) {
   return (
     <p className="text-xs text-muted-foreground">
-      {`${credits.available.toLocaleString("en-US")} credits available`}
+      {`${formatCredits(credits.available)} available`}
     </p>
   );
 }
@@ -132,6 +225,33 @@ const ALERT_WARNING_CODES = new Set([
   "workspace_limit_low",
 ]);
 
+// Notes that describe the provider's dollar charge ("up to this amount", a
+// typical USD cost, a reservation). A billing-managed workspace pays the
+// credits shown instead, so these notes would contradict the credits line.
+const USD_ONLY_WARNING_CODES = new Set([
+  "cost_note",
+  "schedule_note",
+  "typical_cost",
+  "cap_note",
+]);
+
+/** Quote notes to show; in credits mode, never one about a dollar amount. */
+export function visibleQuoteWarnings(
+  warnings: PriceQuote["warnings"] | undefined,
+  creditsMode: boolean,
+): PriceQuote["warnings"] {
+  return (warnings ?? []).filter(
+    (w) =>
+      !creditsMode ||
+      !(
+        USD_ONLY_WARNING_CODES.has(w.code) ||
+        /\bthis amount\b|\$\d|reservation/i.test(w.message)
+      ),
+  );
+}
+
+const CLOSE_FALLBACK_MS = 1000;
+
 export function CostReviewDialog({
   open,
   title,
@@ -184,12 +304,9 @@ export function CostReviewDialog({
     isZeroAnswers ||
     !currentQuote;
 
-  const alertWarnings = (currentQuote?.warnings ?? []).filter((w) =>
-    ALERT_WARNING_CODES.has(w.code),
-  );
-  const bulletWarnings = (currentQuote?.warnings ?? []).filter(
-    (w) => !ALERT_WARNING_CODES.has(w.code),
-  );
+  const shownWarnings = visibleQuoteWarnings(currentQuote?.warnings, Boolean(credits));
+  const alertWarnings = shownWarnings.filter((w) => ALERT_WARNING_CODES.has(w.code));
+  const bulletWarnings = shownWarnings.filter((w) => !ALERT_WARNING_CODES.has(w.code));
 
   // `price:quote_shown` once per open, the first time a quote is ready.
   const quoteShownForOpen = React.useRef(false);
@@ -226,11 +343,38 @@ export function CostReviewDialog({
     });
   }, [open, priceChanged, priceChangedKey]);
 
+  // Base UI removes the closed dialog (and its full-screen overlay) only after
+  // it sees the exit transition finish, which needs animation frames. A tab
+  // that gets no frames (backgrounded, or throttled by the browser) keeps an
+  // invisible overlay over the page that swallows every click (QA qa19-3). If
+  // the exit has not completed shortly after closing, remount the root closed:
+  // a closed root renders nothing, and the next open still animates.
+  const [rootKey, setRootKey] = React.useState(0);
+  const exitDone = React.useRef(true);
+  React.useEffect(() => {
+    if (open) {
+      exitDone.current = false;
+      return;
+    }
+    if (exitDone.current) return;
+    const timer = window.setTimeout(() => {
+      if (!exitDone.current) {
+        exitDone.current = true;
+        setRootKey((key) => key + 1);
+      }
+    }, CLOSE_FALLBACK_MS);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+
   return (
     <Dialog
+      key={rootKey}
       open={open}
       onOpenChange={(next) => {
         if (!next && !pending) onClose();
+      }}
+      onOpenChangeComplete={(next) => {
+        if (!next) exitDone.current = true;
       }}
     >
       <DialogContent
@@ -311,7 +455,7 @@ export function CostReviewDialog({
                             variant="outline"
                             size="sm"
                             nativeButton={false}
-                            render={<a href="/portal/measurement" />}
+                            render={<Link href="/portal/measurement" />}
                           >
                             Review questions
                           </Button>
@@ -340,9 +484,9 @@ export function CostReviewDialog({
                     </div>
                     {credits ? (
                       <>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <p
-                            className="text-base font-medium"
+                            className="min-w-0 text-base font-medium"
                             aria-live="polite"
                             data-slot="quote-credits"
                           >
@@ -424,7 +568,7 @@ export function CostReviewDialog({
         <DialogFooter className="flex flex-col sm:flex-row gap-2 sm:justify-end">
           {slideToConfirm && currentQuote && !isLoading && !isError ? (
             <SlideToConfirm
-              className="order-1 w-full sm:order-2 sm:w-auto"
+              className="order-1 w-full sm:order-2 sm:w-72"
               disabled={confirmDisabled}
               label={`${confirmLabel} · ${
                 credits ? creditsAmountLabel(credits) : formatUsd(currentQuote.totalUsd)

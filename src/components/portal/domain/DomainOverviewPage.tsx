@@ -74,6 +74,7 @@ import { useDeclaredCompetitors } from "./hooks/useDeclaredCompetitors";
 import type { DomainCompetitorsResponse } from "./hooks/useDomainCompetitors";
 import {
   useDomainSearchTabs,
+  domainTabIdentity,
   formatDomainTabLabel,
   type DomainTabInput,
 } from "./hooks/useDomainSearchTabs";
@@ -257,14 +258,11 @@ export function DomainOverviewPage({
 
   useEffect(() => {
     if (!routeState.domain) return;
-    const tabInput: DomainTabInput = {
+    const tabInput: DomainTabInput = domainTabIdentity({
       domain: routeState.domain,
       scope: routeState.scope,
-      sort: routeState.sort,
-      order: routeState.order,
-      tab: routeState.tab,
       loc: routeState.sentLocationCode,
-    };
+    });
     const label = formatDomainTabLabel(tabInput, defaultLocationCode);
     const existing = searchTabs.findMatchingTab(tabInput);
     if (!existing) {
@@ -275,9 +273,6 @@ export function DomainOverviewPage({
   }, [
     routeState.domain,
     routeState.scope,
-    routeState.sort,
-    routeState.order,
-    routeState.tab,
     routeState.sentLocationCode,
     defaultLocationCode,
     searchTabs,
@@ -446,8 +441,9 @@ export function DomainOverviewPage({
     "this location";
 
   return (
-    <div className="overflow-x-hidden px-4 py-4 md:px-6 md:py-6 pb-24 md:pb-8">
-      <div className="mx-auto max-w-7xl space-y-4">
+    // The portal shell supplies the page frame; a second one indented this page.
+    <div className="min-w-0 overflow-x-hidden">
+      <div className="space-y-4">
         <PageHeader
           title="Domain Overview"
           description="Analyze any domain's SEO profile: traffic, keywords, and top pages."
@@ -509,6 +505,15 @@ export function DomainOverviewPage({
             activeTabId={searchTabs.activeTabId}
             onSelect={(tab) => {
               searchTabs.setActiveTab(tab.id);
+              // The lookup already on screen: keep its inner tab and sort.
+              const current = domainTabIdentity({
+                domain: routeState.domain,
+                scope: routeState.scope,
+                loc: routeState.sentLocationCode,
+              });
+              if (stableStringify(current) === stableStringify(domainTabIdentity(tab.input))) {
+                return;
+              }
               setSearchParams({
                 ...buildDomainFiltersClearSearchUpdate(),
                 domain: tab.input.domain,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { describeError } from "@/shared/query/errors";
 import { CardShell } from "@/components/app/CardShell";
 import { EmptyState } from "@/components/app/EmptyState";
 import { Alert } from "@/components/ui/alert";
@@ -17,16 +18,12 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { TablePagination } from "@/components/app/table/TablePagination";
 import { PricedActionButton } from "@/components/app/cost/PricedActionButton";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { MessageSquareQuote, AlertCircle } from "lucide-react";
 import { ReviewCard, type ReviewItem } from "./ReviewCard";
 import type { SavedBusinessView } from "./hooks/useLocalBusinesses";
-import { useLocalFetch, type StartFetchInput } from "./hooks/useLocalFetch";
+import { useLocalFetch } from "./hooks/useLocalFetch";
+import { ErrorState } from "@/components/app/ErrorState";
+import { collectionOptions, REVIEW_SORT_OPTIONS } from "./selectOptions";
 
 export type ReviewsTabProps = {
   brandKey: string;
@@ -55,6 +52,8 @@ export function ReviewsTab({
   const {
     fetch: currentFetch,
     isLoading,
+    isError,
+    error,
     isTimedOut,
     refetch,
     history,
@@ -152,44 +151,40 @@ export function ReviewsTab({
 
           <div className="space-y-1.5">
             <Label htmlFor="reviews-sort">Sort</Label>
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger>
-                  <div>
-                    <Select
-                      value={sortBy}
-                      onValueChange={(val) => {
-                        if (val) {
-                          setSortBy(
-                            val as "newest" | "highest_rating" | "lowest_rating" | "relevant"
-                          );
-                        }
-                      }}
-                      disabled={includeOtherSources}
-                    >
-                      <SelectTrigger id="reviews-sort">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="newest">Newest</SelectItem>
-                        <SelectItem value="highest_rating">
-                          Highest rating
-                        </SelectItem>
-                        <SelectItem value="lowest_rating">
-                          Lowest rating
-                        </SelectItem>
-                        <SelectItem value="relevant">Most relevant</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </TooltipTrigger>
-                {includeOtherSources && (
-                  <TooltipContent>
-                    Other sites can't be sorted.
-                  </TooltipContent>
-                )}
-              </Tooltip>
-            </TooltipProvider>
+            {/* A tooltip trigger is a button, and the select's trigger is
+                one too: nesting them gave two tab stops. The reason the sort
+                is off is plain text tied to the select instead. */}
+            <Select
+              value={sortBy}
+              items={REVIEW_SORT_OPTIONS}
+              onValueChange={(val) => {
+                if (val) {
+                  setSortBy(
+                    val as "newest" | "highest_rating" | "lowest_rating" | "relevant"
+                  );
+                }
+              }}
+              disabled={includeOtherSources}
+            >
+              <SelectTrigger
+                id="reviews-sort"
+                aria-describedby={includeOtherSources ? "reviews-sort-note" : undefined}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {REVIEW_SORT_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {includeOtherSources ? (
+              <p id="reviews-sort-note" className="text-xs text-muted-foreground">
+                Other sites can't be sorted.
+              </p>
+            ) : null}
           </div>
 
           <div className="flex items-center space-x-2 pt-6">
@@ -234,6 +229,7 @@ export function ReviewsTab({
               <span>Earlier collections:</span>
               <Select
                 value={currentFetchId ?? history[0]?.id ?? ""}
+                items={collectionOptions(history, "reviews")}
                 onValueChange={(val) => {
                   onSelectFetchId(val);
                   setPage(1);
@@ -243,9 +239,9 @@ export function ReviewsTab({
                   <SelectValue placeholder="Select earlier collection" />
                 </SelectTrigger>
                 <SelectContent>
-                  {history.map((h) => (
-                    <SelectItem key={h.id} value={h.id} className="text-xs">
-                      {new Date(h.createdAt).toLocaleDateString()} · {h.itemCount} reviews
+                  {collectionOptions(history, "reviews").map((option) => (
+                    <SelectItem key={option.value} value={option.value} className="text-xs">
+                      {option.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -257,7 +253,15 @@ export function ReviewsTab({
       </div>
 
       {/* Review Content States */}
-      {!currentFetch && !isLoading && !isStarting && (
+      {isError && !currentFetch && !isStarting && (
+        <ErrorState
+          title="Could not load this collection"
+          message={describeError(error, "These reviews could not be loaded. Please retry.")}
+          onRetry={() => void refetch()}
+        />
+      )}
+
+      {!currentFetch && !isLoading && !isStarting && !isError && (
         <EmptyState
           icon={MessageSquareQuote}
           title="No reviews collected yet"

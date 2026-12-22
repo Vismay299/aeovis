@@ -68,6 +68,7 @@
   &[data-ending-style] {
     transition-duration: 110ms;
     transition-timing-function: var(--ease-out-quart);
+    pointer-events: none;
   }
   &[data-instant] {
     transition-duration: 0ms;
@@ -89,6 +90,9 @@
   &[data-ending-style] {
     transition-duration: 150ms;
     transition-timing-function: var(--ease-out-quart);
+    /* A closing dialog takes no clicks, even if its exit never finishes
+       (Base UI waits for it, and a background tab never runs it). */
+    pointer-events: none;
   }
 }
 
@@ -97,6 +101,9 @@
   &[data-starting-style],
   &[data-ending-style] {
     opacity: 0;
+  }
+  &[data-ending-style] {
+    pointer-events: none;
   }
 }
 
@@ -114,9 +121,20 @@
   }
 }
 
-/* A page arriving: one short rise. */
+/* A page arriving: one short rise. Filled backwards only: once it lands
+   nothing of it stays on the page. A filter or translate left behind (even
+   blur(0px)) makes the page a containing block for position: fixed, and a
+   fixed bar inside it (TableBulkActionBar) scrolled away with the content. */
 @utility animate-page-in {
-  animation: page-in 520ms var(--ease-out-quart) both;
+  animation: page-in 520ms var(--ease-out-quart) backwards;
+}
+
+/* The scroll-position bar rests empty. Its fill is a scroll-driven
+   animation (below), which only runs while its pane can scroll, so a page
+   that fits the viewport, or a browser without scroll timelines, shows no
+   bar instead of a full one. */
+.scroll-progress {
+  scale: 0 1;
 }
 
 /* Children arrive one after another. Short fixed lists only. */
@@ -893,7 +911,9 @@ a:hover [data-slot="perceev-mark"] .perceev-mark__upper { translate: 2% -2%; }
       animation-range: entry 0% cover 28%;
     }
 
-    /* a bar that fills with the scroll position of its scroller */
+    /* a bar that fills with the scroll position of its scroller. A pane
+       with nothing to scroll has an inactive timeline, which leaves the
+       bar at its resting scale: empty, not stuck full. */
     .scroll-progress {
       transform-origin: left center;
       animation: scroll-grow linear both;

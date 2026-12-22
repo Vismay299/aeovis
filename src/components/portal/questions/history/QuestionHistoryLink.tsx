@@ -7,9 +7,12 @@ import { QUESTION_HISTORY_AVAILABLE } from "./historyAvailability";
 export function QuestionHistoryLink({
   questionId,
   fromScan,
+  questionText,
 }: {
   questionId: string;
   fromScan?: string | null;
+  /** Names the question in the accessible label when several links share a page. */
+  questionText?: string;
 }) {
   if (!QUESTION_HISTORY_AVAILABLE) return null;
   const href = fromScan
@@ -21,7 +24,7 @@ export function QuestionHistoryLink({
       size="sm"
       nativeButton={false}
       render={<Link href={href} />}
-      aria-label="Question history"
+      aria-label={questionText ? `History for “${questionText}”` : "Question history"}
     >
       <History className="size-4" aria-hidden="true" />
       History

@@ -208,11 +208,11 @@ function AssistantPageContent() {
         description="Ask about your AI visibility, search data and site. Paid lookups always ask you first."
         actions={
           <>
-            <Button variant="ghost" size="sm" className="lg:hidden" onClick={() => setSheetOpen(true)}>
+            <Button variant="ghost" className="lg:hidden" onClick={() => setSheetOpen(true)}>
               <PanelLeft />
               Chats
             </Button>
-            <Button variant="secondary" size="sm" pending={createSession.isPending} onClick={startChat}>
+            <Button variant="secondary" pending={createSession.isPending} onClick={startChat}>
               <Plus />
               New chat
             </Button>

@@ -74,6 +74,11 @@ describe("backlinks pricing actions", () => {
     assert.equal(quote.lines[2].label, "First 50 backlinks");
     assert.equal(quote.lines[2].quantity, 1);
     assert.equal(quote.lines[2].totalUsd, 0.0258);
+    // The same click loads this page as backlinks.page; the credit price
+    // names it (qa13-1).
+    assert.deepEqual(quote.followUpCharges, [
+      { action: "backlinks.page", label: "the first 50 backlinks", usd: 0.0258 },
+    ]);
 
     assert.equal(quote.warnings.length, 1);
     assert.equal(quote.warnings[0].code, "cache_note");

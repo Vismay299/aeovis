@@ -1,8 +1,7 @@
 "use client";
-import Link from "next/link";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {reportResponseState} from "@/shared/reportViewState";
 import DashboardShell from "@/components/dashboard/DashboardShell";
 
@@ -18,8 +17,14 @@ import DashboardShell from "@/components/dashboard/DashboardShell";
  * in here, derive that key from the loaded scan with
  * resolveBrandKey(scan.brand, scan.website) — it needs the url, which this
  * route's path param alone doesn't carry.
+ *
+ * The brand-keyed scan read is an operator endpoint. A customer (or a visitor
+ * with no operator session) gets 401/403 from it, and their reports live in the
+ * workspace, so they are sent to /portal/scans; the portal handles sign-in. Any
+ * other failure renders the shell's styled error state, never a raw HTTP code.
  */
 export default function BrandDashboardPage() {
+  const router = useRouter();
   const params = useParams();
   // useParams() is inconsistent about whether a dynamic segment arrives
   // already decoded (plain "italica") or still percent-encoded (observed for
@@ -40,7 +45,6 @@ export default function BrandDashboardPage() {
   // three-state contract DashboardShell expects, plus `error` for the fourth.
   const [scan, setScan] = useState(undefined);
   const [error, setError] = useState(null);
-  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     if (!brand) {
@@ -67,8 +71,12 @@ export default function BrandDashboardPage() {
           setScan(null);
           return;
         }
+        if (res.status === 401 || res.status === 403) {
+          router.replace("/portal/scans");
+          return;
+        }
         if (!res.ok) {
-          setError(`The dashboard could not be loaded (HTTP ${res.status}).`);
+          setError("The dashboard could not be loaded.");
           return;
         }
         const data = await res.json();
@@ -77,20 +85,15 @@ export default function BrandDashboardPage() {
         if(!state.scan){setError(state.message);return;}
         setScan(state.scan);
       })
-      .catch((err) => {
+      .catch(() => {
         if (cancelled) return;
-        setError(
-          err?.message
-            ? `The dashboard could not be loaded (${err.message}).`
-            : "The dashboard could not be loaded."
-        );
+        setError("The dashboard could not be loaded.");
       });
 
     return () => {
       cancelled = true;
     };
-  }, [brand,retry]);
+  }, [brand, router]);
 
-  if(error)return <main role="alert"><h1>Report unavailable</h1><p>{error}</p><button onClick={()=>setRetry(n=>n+1)}>Retry report</button><Link href="/portal/scans">Workspace history</Link></main>;
   return <DashboardShell scan={scan} scanId={scan?.id ?? null} error={error} />;
 }

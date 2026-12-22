@@ -10,6 +10,9 @@ import { Button } from "@/components/ui/button";
 import { usePriceQuote } from "@/components/app/cost/usePriceQuote";
 import { stableStringify } from "@/shared/query/keys";
 import { formatUsd } from "@/shared/pricing";
+import { formatCredits } from "@/components/app/cost/CostReviewDialog";
+import { useCreditsBilling, RANK_CHECK_MAX_CREDITS } from "@/components/app/cost/useCreditsBilling";
+import { devicesCount } from "@/shared/rank-tracking";
 import type { Devices, RankSchedule } from "@/shared/rank-tracking";
 
 type ConfigSaveInput = {
@@ -68,6 +71,13 @@ export function CostEstimateBox({
     { enabled },
   );
 
+  const creditsBilling = useCreditsBilling();
+  // Scheduled checks run queued (1 credit per keyword per device); manual
+  // checks run live (2).
+  const creditsPerKeyword =
+    devicesCount(devices) *
+    (scheduleInterval === "manual" ? RANK_CHECK_MAX_CREDITS : 1);
+
   const isRefreshing = quote1.isFetching || quote50.isFetching;
   const isError = quote1.isError || quote50.isError;
   const retry = () => {
@@ -88,12 +98,24 @@ export function CostEstimateBox({
         <>
           <div>
             <span className="font-mono font-semibold text-foreground">
-              up to{" "}
-              {quote1.data ? formatUsd(quote1.data.totalUsd) : "…"}
+              {/* Billing not known yet (null): a placeholder, never USD. */}
+              {creditsBilling === null
+                ? "…"
+                : creditsBilling
+                  ? formatCredits(creditsPerKeyword)
+                  : `up to ${quote1.data ? formatUsd(quote1.data.totalUsd) : "…"}`}
             </span>{" "}
             per keyword per check
           </div>
-          {scheduleInterval !== "manual" && quote50.data?.monthly && (
+          {creditsBilling && scheduleInterval !== "manual" && quote50.data?.monthly ? (
+            <div>
+              50 keywords would use about{" "}
+              <span className="font-mono font-semibold text-foreground">
+                {formatCredits(50 * creditsPerKeyword * quote50.data.monthly.runsPerMonth)}/month
+              </span>
+            </div>
+          ) : null}
+          {creditsBilling === false && scheduleInterval !== "manual" && quote50.data?.monthly && (
             <div>
               50 keywords would cost up to{" "}
               <span className="font-mono font-semibold text-foreground">

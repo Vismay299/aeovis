@@ -126,6 +126,29 @@ export function selectedTagIdsFrom(search: { tags: string }): string[] {
   return search.tags.split(",").map((id) => id.trim()).filter(Boolean);
 }
 
+/**
+ * How many keywords the workspace has saved, whatever the filters: the list's
+ * own total when no filter is on, otherwise the unfiltered read's. While that
+ * read loads, a filtered list with rows still proves the workspace has some,
+ * so its count stands in as a lower bound. Null until known.
+ */
+export function workspaceSavedTotal({
+  activeFilterCount,
+  filteredTotal,
+  unfilteredTotal,
+}: {
+  activeFilterCount: number;
+  filteredTotal: number | undefined;
+  unfilteredTotal: number | undefined;
+}): number | null {
+  if (activeFilterCount === 0) return filteredTotal ?? null;
+  // A filtered list with rows proves the workspace has some.
+  if (filteredTotal !== undefined && filteredTotal > 0 && unfilteredTotal === undefined) {
+    return filteredTotal;
+  }
+  return unfilteredTotal ?? null;
+}
+
 export function useSavedKeywordsQuery() {
   const { brandKey, features } = usePortal();
   const featureEnabled = features?.keyword_research === true;
@@ -247,6 +270,35 @@ export function useSavedKeywordsQuery() {
     retry: false,
   });
 
+  const selectedTagIds = selectedTagIdsFrom(search);
+  const activeFilterCount =
+    countActiveSavedKeywordsFilters(appliedFilters) + (selectedTagIds.length > 0 ? 1 : 0);
+
+  // `totalCount` is the filtered total. Whether the workspace has any saved
+  // keywords at all decides the empty state and the stats refresh (which
+  // covers every saved keyword), so with filters on, read the unfiltered first
+  // page too. It is the same query the unfiltered page makes, so it is usually
+  // already cached.
+  const unfilteredQuery = useMemo(
+    () => buildSavedKeywordsQuery(SAVED_KEYWORDS_SEARCH_DEFAULTS),
+    [],
+  );
+  const unfiltered = useQuery({
+    queryKey: keys.savedKeywords(brandKey, stableStringify(unfilteredQuery)),
+    enabled: Boolean(brandKey && featureEnabled && activeFilterCount > 0),
+    queryFn: ({ signal }) =>
+      fetchJson<SavedKeywordsListResponse>(
+        withBrand("/api/customer/keywords/saved", brandKey, unfilteredQuery),
+        { signal },
+      ),
+    retry: false,
+  });
+  const workspaceTotal = workspaceSavedTotal({
+    activeFilterCount,
+    filteredTotal: list.data?.totalCount,
+    unfilteredTotal: unfiltered.data?.totalCount,
+  });
+
   // A stale URL or a deletion past the end of the list must not strand the
   // reader on the "no saved keywords yet" state while rows still exist.
   useEffect(() => {
@@ -256,10 +308,6 @@ export function useSavedKeywordsQuery() {
       setParams({ page: 1 });
     }
   }, [list.data, search.page, setParams]);
-
-  const selectedTagIds = selectedTagIdsFrom(search);
-  const activeFilterCount =
-    countActiveSavedKeywordsFilters(appliedFilters) + (selectedTagIds.length > 0 ? 1 : 0);
 
   const setSort = (key: SavedKeywordsSortKey) => {
     setParams({
@@ -305,6 +353,7 @@ export function useSavedKeywordsQuery() {
     list,
     rows: list.data?.rows ?? [],
     totalCount: list.data?.totalCount ?? 0,
+    workspaceTotal,
     tags: list.data?.tags ?? [],
     setSort,
     toggleTag,

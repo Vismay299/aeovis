@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { CardShell } from "@/components/app/CardShell";
 import { EmptyState } from "@/components/app/EmptyState";
+import { ErrorState } from "@/components/app/ErrorState";
+import { describeError } from "@/shared/query/errors";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -49,6 +51,8 @@ export function PostsTab({
   const {
     fetch: currentFetch,
     isLoading,
+    isError,
+    error,
     isTimedOut,
     refetch,
     startFetch,
@@ -117,7 +121,15 @@ export function PostsTab({
       </CardShell>
       </div>
 
-      {!currentFetch && !isLoading && !isStarting && (
+      {isError && !currentFetch && !isStarting && (
+        <ErrorState
+          title="Could not load this collection"
+          message={describeError(error, "These posts could not be loaded. Please retry.")}
+          onRetry={() => void refetch()}
+        />
+      )}
+
+      {!currentFetch && !isLoading && !isStarting && !isError && (
         <EmptyState
           icon={Newspaper}
           title="No posts collected yet"

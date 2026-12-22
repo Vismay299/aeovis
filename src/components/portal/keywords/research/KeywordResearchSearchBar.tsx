@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from "react";
 import { LocationSelect } from "@/components/app/LocationSelect";
-import { CostReviewDialog } from "@/components/app/cost/CostReviewDialog";
+import { CostReviewDialog, GoToBillingLink, quoteCreditsOf, quotePriceText } from "@/components/app/cost/CostReviewDialog";
 import { usePriceQuote } from "@/components/app/cost/usePriceQuote";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -34,11 +34,14 @@ export function KeywordPricedButton({ label, pendingLabel, brandKey, action, inp
   const quote = usePriceQuote({ brandKey, action, input: debouncedInput }, { enabled: enabled && Boolean(brandKey) });
   const isStale = inputKey !== debouncedInputKey || quote.isPlaceholderData;
   const data = !isStale && !quote.isFetching ? quote.data : undefined;
-  const loading = !data && (quote.isPending || quote.isFetching || isStale);
+  // A disabled quote stays "pending" forever; without input there is nothing
+  // loading, so the button is idle rather than spinning.
+  const loading = enabled && !data && (quote.isPending || quote.isFetching || isStale);
   const seedSerpUsd = action === "keywords.research.run"
     ? (priceChanged?.quote ?? data)?.lines.find((line) => line.label.startsWith("Top 20 Google results for "))?.totalUsd
     : undefined;
-  const blocked = Boolean(data?.blocked);
+  const creditsBlock = quoteCreditsOf(data)?.blocked ?? null;
+  const blocked = Boolean(data?.blocked || creditsBlock);
   const direct = Boolean(data && data.totalUsd <= 0.25 && !blocked && !data.warnings.some((warning) => !["cache_note", "recent_research"].includes(warning.code)));
   const displayUsd = data ? Math.ceil((data.totalUsd - Number.EPSILON) * 100) / 100 : 0;
   const cents = data ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(displayUsd) : "";
@@ -47,15 +50,15 @@ export function KeywordPricedButton({ label, pendingLabel, brandKey, action, inp
       if (!data || isStale || quote.isFetching || quote.isPlaceholderData) return;
       if (direct) onRun(data.totalUsd, seedSerpUsd);
       else setDialogOpen(true);
-    }}>{pending ? pendingLabel : data && !blocked ? `${label} · up to ${cents}` : label}</Button>
-    {blocked && data?.blocked ? <p className="text-xs text-destructive">{data.blocked.message}</p> : null}
+    }}>{pending ? pendingLabel : data && !blocked ? `${label} · ${quotePriceText(data, `up to ${cents}`)}` : label}</Button>
+    {creditsBlock ? <div className="space-y-1 text-xs text-destructive"><p>{creditsBlock.message}</p>{creditsBlock.recovery ? <p>{creditsBlock.recovery}</p> : null}<GoToBillingLink /></div> : blocked && data?.blocked ? <p className="text-xs text-destructive">{data.blocked.message}</p> : null}
     {quote.isError ? <p className="text-xs text-destructive">Price unavailable. <button type="button" className="underline" onClick={() => void quote.refetch()}>Retry</button></p> : null}
     <CostReviewDialog open={dialogOpen || Boolean(priceChanged)} title={dialogTitle} confirmLabel={confirmLabel} pendingLabel={pendingLabel} quote={quote} pending={pending} priceChanged={priceChanged} error={null} onConfirm={(maxUsd) => { if (!data || isStale || quote.isFetching || quote.isPlaceholderData) return; setDialogOpen(false); onRun(maxUsd, seedSerpUsd); }} onClose={() => { setDialogOpen(false); onClose?.(); }} />
   </div>;
 }
 
-export function KeywordResearchSearchBar({ brandKey, draft, onDraftChange, locationCode, onLocationChange, locationName, onLocationNameChange, localVolumeUsd, options, onOptionsChange, onRun, pending, warnings = [], priceChanged, onClosePriceReview }: {
-  brandKey: string; draft: string; onDraftChange: (value: string) => void; locationCode: number; onLocationChange: (code: number) => void; locationName?: string | null; onLocationNameChange?: (locationName: string | undefined) => void; localVolumeUsd?: number; options: SearchOptions; onOptionsChange: (options: SearchOptions) => void; onRun: (maxUsd: number, seedSerpUsd?: number) => void; pending: boolean; warnings?: Array<{code: string; message: string}>; priceChanged?: { approvedMaxUsd: number; quote: any } | null; onClosePriceReview?: () => void;
+export function KeywordResearchSearchBar({ brandKey, draft, onDraftChange, locationCode, onLocationChange, locationName, onLocationNameChange, localVolumeUsd, priceInCredits = false, options, onOptionsChange, onRun, pending, warnings = [], priceChanged, onClosePriceReview }: {
+  brandKey: string; draft: string; onDraftChange: (value: string) => void; locationCode: number; onLocationChange: (code: number) => void; locationName?: string | null; onLocationNameChange?: (locationName: string | undefined) => void; localVolumeUsd?: number; priceInCredits?: boolean; options: SearchOptions; onOptionsChange: (options: SearchOptions) => void; onRun: (maxUsd: number, seedSerpUsd?: number) => void; pending: boolean; warnings?: Array<{code: string; message: string}>; priceChanged?: { approvedMaxUsd: number; quote: any } | null; onClosePriceReview?: () => void;
 }) {
   const [searchError, setSearchError] = useState("");
   const adsOnly = getKeywordDataProvider(locationCode) === "google_ads";
@@ -63,17 +66,17 @@ export function KeywordResearchSearchBar({ brandKey, draft, onDraftChange, locat
   const firstKeyword = submittedKeywords[0] ?? "";
   return <div className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-sm">
     <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_15rem] lg:grid-cols-[minmax(0,1fr)_15rem_15rem]">
-      <div className="space-y-1"><label htmlFor="keyword-search" className="text-sm font-medium">Keywords</label><Textarea id="keyword-search" aria-label="Keywords" placeholder="Enter a keyword" rows={Math.min(MAX_KEYWORDS_PER_SUBMIT, Math.max(2, draft.split("\n").length))} value={draft} onChange={(e) => onDraftChange(e.target.value.split("\n").slice(0, MAX_KEYWORDS_PER_SUBMIT).join("\n"))} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (!firstKeyword) setSearchError("Enter a keyword to get started"); else { document.getElementById("keyword-research-submit")?.click(); } } }} /></div>
+      <div className="space-y-1"><label htmlFor="keyword-search" className="text-sm font-medium">Keywords</label><Textarea id="keyword-search" aria-label="Keywords" placeholder="Enter a keyword" rows={Math.min(MAX_KEYWORDS_PER_SUBMIT, Math.max(2, draft.split("\n").length))} value={draft} onChange={(e) => onDraftChange(e.target.value.split("\n").slice(0, MAX_KEYWORDS_PER_SUBMIT).join("\n"))} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (!firstKeyword) setSearchError("Enter a keyword to search."); else { document.getElementById("keyword-research-submit")?.click(); } } }} /></div>
       <div className="space-y-1"><label className="text-sm font-medium">Country</label><LocationSelect value={locationCode} onChange={onLocationChange} options={LOCATION_OPTIONS} /></div>
       {onLocationNameChange ? <div className="space-y-1"><label htmlFor="keyword-area" className="text-sm font-medium">City</label><KeywordAreaField brandKey={brandKey} locationCode={locationCode} value={locationName ?? undefined} onChange={onLocationNameChange} /></div> : null}
     </div>
     {searchError ? <p role="alert" className="text-sm text-destructive">{searchError}</p> : null}
     {adsOnly ? <Alert variant="info"><AlertDescription>Keyword data for this country comes from Google Ads — search volume, CPC, and trends are available, but difficulty and intent are not.</AlertDescription></Alert> : null}
-    {locationName && localVolumeUsd !== undefined ? <LocalVolumeCostNote usd={localVolumeUsd} /> : null}
+    {locationName && localVolumeUsd !== undefined ? <LocalVolumeCostNote usd={localVolumeUsd} inCredits={priceInCredits} /> : null}
     {warnings.filter((w) => w.code === "recent_research" || w.code === "cache_note").map((w) => <p key={w.code} className="text-xs text-muted-foreground">{w.message}</p>)}
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <KeywordSearchOptions value={options} onChange={onOptionsChange} adsOnly={adsOnly} />
-      <KeywordPricedButton buttonId="keyword-research-submit" label="Search" pendingLabel="Searching…" brandKey={brandKey} action="keywords.research.run" input={{ keyword: firstKeyword || "keyword", locationCode, ...(locationName ? { locationName } : {}), resultLimit: options.resultLimit, mode: options.mode, clickstream: options.clickstream && !adsOnly, groupKeywords: options.groupKeywords && !adsOnly }} pending={pending} enabled={Boolean(firstKeyword)} onRun={(maxUsd, seedSerpUsd) => { setSearchError(""); if (!firstKeyword) { setSearchError("Enter a keyword to get started"); return; } onRun(maxUsd, seedSerpUsd); }} dialogTitle="Search keyword data" confirmLabel="Search" priceChanged={priceChanged} onClose={onClosePriceReview} />
+      <KeywordSearchOptions value={options} onChange={onOptionsChange} adsOnly={adsOnly} inCredits={priceInCredits} />
+      <KeywordPricedButton buttonId="keyword-research-submit" label="Search" pendingLabel="Searching…" brandKey={brandKey} action="keywords.research.run" input={{ keyword: firstKeyword || "keyword", locationCode, ...(locationName ? { locationName } : {}), resultLimit: options.resultLimit, mode: options.mode, clickstream: options.clickstream && !adsOnly, groupKeywords: options.groupKeywords && !adsOnly }} pending={pending} enabled={Boolean(firstKeyword)} onRun={(maxUsd, seedSerpUsd) => { setSearchError(""); if (!firstKeyword) { setSearchError("Enter a keyword to search."); return; } onRun(maxUsd, seedSerpUsd); }} dialogTitle="Search keyword data" confirmLabel="Search" priceChanged={priceChanged} onClose={onClosePriceReview} />
     </div>
     <p className="sr-only" aria-live="polite">{firstKeyword ? `Ready to search ${firstKeyword}` : ""}</p>
   </div>;

@@ -19,6 +19,7 @@ import { useKeywordSerpAnalysis, type KeywordSerpResponse } from "./useKeywordSe
 import { useKeywordHistory } from "./useKeywordHistory";
 import { useKeywordSearchTabs } from "./useKeywordSearchTabs";
 import { usePriceQuote } from "@/components/app/cost/usePriceQuote";
+import { quoteCreditsOf } from "@/components/app/cost/CostReviewDialog";
 import { isApiError } from "@/shared/query/fetchJson";
 import { MAX_KEYWORDS_PER_SUBMIT } from "@/shared/keywords";
 
@@ -83,11 +84,14 @@ export function useKeywordResearchController() {
   }, [key]);
 
   const location = LOCATION_OPTIONS.find((item) => item.code === params.loc) ?? LOCATION_OPTIONS[0];
+  // Priced only once there is a keyword: a placeholder quote showed the
+  // "searching again within 24 hours is free" note on an empty page.
+  const quoteKeyword = params.q || draft.split("\n")[0]?.trim() || "";
   const researchQuote = usePriceQuote({
     brandKey,
     action: "keywords.research.run",
     input: {
-      keyword: params.q || draft.split("\n")[0] || "keyword",
+      keyword: quoteKeyword || "keyword",
       locationCode: params.loc,
       languageCode: location?.languageCode ?? "en",
       resultLimit: params.kLimit,
@@ -96,10 +100,14 @@ export function useKeywordResearchController() {
       groupKeywords: params.grp,
       ...(areaDraft ? { locationName: areaDraft } : {}),
     },
-  }, { enabled: Boolean(brandKey) });
+  }, { enabled: Boolean(brandKey && quoteKeyword) });
+  // The disabled quote keeps the last keyword's data as a placeholder; its
+  // notes belong to that keyword, not to an empty search box.
+  const researchWarnings = quoteKeyword ? researchQuote.data?.warnings ?? [] : [];
   const localVolumeUsd = areaDraft && !researchQuote.isPlaceholderData
     ? researchQuote.data?.lines.find((line) => line.label.startsWith("Local volume"))?.totalUsd
     : undefined;
+  const priceInCredits = Boolean(quoteCreditsOf(researchQuote.data));
 
   const queryInput = useMemo(() => params.q ? ({
     brand_key: brandKey,
@@ -134,6 +142,8 @@ export function useKeywordResearchController() {
   }, { enabled: Boolean(brandKey && (selectedKeyword || params.q)) });
   // A displayed estimate is never an approval to buy results for another keyword.
   const serpMaxUsd = serpQuote.isPlaceholderData ? undefined : serpQuote.data?.totalUsd;
+  // The same quote in credits, for a billing-managed workspace's price note.
+  const serpCredits = serpQuote.isPlaceholderData ? null : quoteCreditsOf(serpQuote.data)?.required ?? null;
   const serpLiveMode = serpApproval?.key === key && serpApproval.keyword === selectedKeyword && serpApproval.depth === serpDepth;
   const serpInput = selectedKeyword && rows.length && !research.data?.notCached ? {
     brand_key: brandKey,
@@ -205,12 +215,12 @@ export function useKeywordResearchController() {
   const featureEnabled = features?.keyword_research === true;
 
   return {
-    brandKey, brand, featureEnabled, params, setParams, draft, setDraft, areaDraft, setAreaDraft, localVolumeUsd,
-    setLocationPref, location, research, researchQuote, rows, selectedKeyword,
+    brandKey, brand, featureEnabled, params, setParams, draft, setDraft, areaDraft, setAreaDraft, localVolumeUsd, priceInCredits,
+    setLocationPref, location, research, researchQuote, researchWarnings, rows, selectedKeyword,
     setSelectedKeyword: selectKeyword, selectedKeywords, toggleSelected, clearSelectedKeywords, filtersOpen, setFiltersOpen,
     mobileTab, setMobileTab, pageSize, setPageSize, page, setPage,
     liveMode: researchLiveMode, runSearch, runSerp, runSerpDeep, showSerpTop20,
-    serp, serpPending: serp.isFetching, serpMaxUsd, serpDepth, serpTop20Result, retryResearch,
+    serp, serpPending: serp.isFetching, serpMaxUsd, serpCredits, serpDepth, serpTop20Result, retryResearch,
     priceChanged, setPriceChanged, history, tabs,
   };
 }

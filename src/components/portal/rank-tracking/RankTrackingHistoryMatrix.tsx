@@ -150,7 +150,9 @@ export function RankTrackingHistoryMatrix({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="sticky left-0 z-10 w-full min-w-[200px] bg-card">
+            {/* On a phone the sticky column stays narrow (keywords truncate)
+                so most of the scroller shows the dates. */}
+            <TableHead className="sticky left-0 z-10 w-32 max-w-32 bg-card sm:w-full sm:max-w-none sm:min-w-[200px]">
               Keyword
             </TableHead>
             {runs.map((r) => (
@@ -165,7 +167,10 @@ export function RankTrackingHistoryMatrix({
             const byRun = cellByKeyword.get(kw.trackingKeywordId);
             return (
               <TableRow key={kw.trackingKeywordId}>
-                <TableCell className="sticky left-0 z-10 bg-card font-medium whitespace-nowrap">
+                <TableCell
+                  className="sticky left-0 z-10 w-32 max-w-32 truncate bg-card font-medium whitespace-nowrap sm:w-auto sm:max-w-none"
+                  title={kw.keyword}
+                >
                   {kw.keyword}
                 </TableCell>
                 {runs.map((r, i) => {

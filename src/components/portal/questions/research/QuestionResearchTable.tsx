@@ -9,51 +9,61 @@ import { useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { EmptyState } from "@/components/app/EmptyState";
+import { safeHttpUrl } from "@/shared/safe-url";
 
 export function QuestionResearchTable({
+  searched = true,
   questions,
   selected,
   onSelectedChange,
 }: {
+  /** False before the first search: show a prompt, not "No questions found". */
+  searched?: boolean;
   questions: any[];
   selected: Record<string, boolean>;
   onSelectedChange: (next: Record<string, boolean>) => void;
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  if (!questions.length) {
+  if (!searched) {
     return (
-      <div className="rounded-md border p-6 text-center">
-        <p className="font-medium">No questions found</p>
-        <p className="text-sm text-muted-foreground">Try a broader keyword.</p>
-      </div>
+      <EmptyState
+        size="sm"
+        title="Search a keyword to see questions"
+        description="Type a keyword or pick one above, then search. Matching questions appear here for you to add."
+      />
     );
   }
+  if (!questions.length) {
+    return <EmptyState kind="filtered" size="sm" title="No questions found" description="Try a broader keyword." />;
+  }
   return (
-    <div className="overflow-x-auto rounded-md border">
-      <table className="w-full text-sm">
-        <thead className="bg-muted/40 text-left">
-          <tr>
-            <th className="w-10 p-2"></th>
-            <th className="p-2">Question</th>
-            <th className="p-2">Sources</th>
-            <th className="p-2"></th>
-          </tr>
-        </thead>
-        <tbody>
+    <div className="overflow-hidden rounded-md border border-border">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-10"><span className="sr-only">Select</span></TableHead>
+            <TableHead>Question</TableHead>
+            <TableHead>Sources</TableHead>
+            <TableHead><span className="sr-only">Details</span></TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {questions.map((q) => {
             const own = (q.sources || []).some((s: any) => s.own);
             return (
               <React.Fragment key={q.text}>
-                <tr className="border-t align-top">
-                  <td className="p-2">
+                <TableRow className="align-top">
+                  <TableCell className="align-top">
                     <Checkbox
                       disabled={Boolean(q.tracked)}
                       checked={Boolean(selected[q.text])}
                       onCheckedChange={(v) => onSelectedChange({ ...selected, [q.text]: Boolean(v) })}
                       aria-label={`Select ${q.text}`}
                     />
-                  </td>
-                  <td className="p-2">
+                  </TableCell>
+                  <TableCell className="align-top">
                     <div className="space-y-1">
                       <div>{q.text}</div>
                       <div className="flex flex-wrap gap-1">
@@ -61,26 +71,32 @@ export function QuestionResearchTable({
                         {(q.variants?.length || 0) > 0 ? <Badge variant="outline">+{q.variants.length} similar questions merged</Badge> : null}
                       </div>
                     </div>
-                  </td>
-                  <td className="p-2">
+                  </TableCell>
+                  <TableCell className="align-top">
                     {(q.sources || []).length ? `${q.sources.length} sources` : "No sources"}
                     {own ? <Badge className="ml-1" variant="outline">You</Badge> : null}
-                  </td>
-                  <td className="p-2">
-                    <Button variant="ghost" size="sm" onClick={() => setExpanded((e) => ({ ...e, [q.text]: !e[q.text] }))}>
+                  </TableCell>
+                  <TableCell className="align-top">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-expanded={Boolean(expanded[q.text])}
+                      aria-label={`${expanded[q.text] ? "Hide" : "Expand"} sources for “${q.text}”`}
+                      onClick={() => setExpanded((e) => ({ ...e, [q.text]: !e[q.text] }))}
+                    >
                       {expanded[q.text] ? "Hide" : "Expand"}
                     </Button>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
                 {expanded[q.text] ? (
-                  <tr className="border-t">
-                    <td></td>
-                    <td colSpan={3} className="p-2 space-y-2">
+                  <TableRow>
+                    <TableCell />
+                    <TableCell colSpan={3} className="space-y-2 whitespace-normal">
                       {(q.sources || []).length ? (
                         <ul className="space-y-1">
                           {(q.sources || []).map((s: any, i: number) => (
                             <li key={i}>
-                              <a href={s.url} target="_blank" rel="noreferrer" className="text-primary hover:underline">{s.title || s.domain}</a>
+                              <a href={safeHttpUrl(s.url) ?? undefined} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{s.title || s.domain}</a>
                               {s.own ? <Badge className="ml-1" variant="outline">Your site is cited</Badge> : null}
                             </li>
                           ))}
@@ -91,14 +107,14 @@ export function QuestionResearchTable({
                       <p className="text-sm text-muted-foreground">
                         {q.brandMentioned ? "Your brand is mentioned" : "Your brand is not mentioned"}
                       </p>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ) : null}
               </React.Fragment>
             );
           })}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }

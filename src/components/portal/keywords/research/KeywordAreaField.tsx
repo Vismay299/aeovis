@@ -6,6 +6,7 @@
 
 import { useState } from "react";
 import { formatUsd } from "@/shared/pricing";
+import { floorCredits, formatCredits } from "@/shared/billing/rateCard";
 import { getIsoCountryCode } from "@/shared/keyword-locations";
 import { SerpLocationCombobox } from "./SerpLocationCombobox";
 import { usePrewarmSerpLocations } from "./usePrewarmSerpLocations";
@@ -44,11 +45,22 @@ export function KeywordAreaField({ brandKey, locationCode, value, onChange }: {
   );
 }
 
-/** The extra Google Ads lookup a local search makes, from the live quote. */
-export function LocalVolumeCostNote({ usd }: { usd: number }) {
+/**
+ * The note for the extra Google Ads lookup a local search makes, from the live
+ * quote's "Local volume" line. A billing-managed workspace (its quote carries
+ * credits) is charged in credits, so the note names them: the line at the rate
+ * card's floor, which bounds what the city adds to the search's charge.
+ */
+export function localVolumeNoteText(usd: number, inCredits: boolean): string {
+  return inCredits
+    ? `Local volume adds up to ${formatCredits(floorCredits(usd))} per search.`
+    : `Local volume adds up to ${formatUsd(usd)} per search.`;
+}
+
+export function LocalVolumeCostNote({ usd, inCredits = false }: { usd: number; inCredits?: boolean }) {
   return (
     <p className="text-xs text-muted-foreground">
-      Local volume adds up to {formatUsd(usd)} per search.
+      {localVolumeNoteText(usd, inCredits)}
     </p>
   );
 }

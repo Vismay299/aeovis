@@ -63,6 +63,12 @@ function loadNextRunBadge() {
     if (id === "@/components/portal/billing/hooks/useBilling")
       return { useBillingOverview: () => ({ data: null }) };
     if (id === "@/shared/schedule") return scheduleShared;
+    if (id === "@/components/app/cost/CostReviewDialog")
+      return {
+        formatCredits: (n: number) => `${n} ${n === 1 ? "credit" : "credits"}`,
+      };
+    if (id === "@/components/app/cost/usePriceQuote")
+      return { usePriceQuote: () => ({ data: undefined }) };
     if (id === "./hooks/useSchedule")
       return { useSchedule: () => ({ isLoading: false, data: null }) };
     throw new Error(`Unexpected import in test: ${id}`);

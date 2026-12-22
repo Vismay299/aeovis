@@ -9,6 +9,8 @@
 
 import { Loader2 } from "lucide-react";
 import { formatUsd } from "@/shared/pricing";
+import { formatCredits } from "@/components/app/cost/CostReviewDialog";
+import { useCreditsBilling } from "@/components/app/cost/useCreditsBilling";
 import { Button } from "@/components/ui/button";
 import { CardShell } from "@/components/app/CardShell";
 import { Input } from "@/components/ui/input";
@@ -28,6 +30,7 @@ export function LaunchFormCard({
   websiteHost: string;
   renderAvailable: boolean;
 }) {
+  const creditsBilling = useCreditsBilling();
   const {
     capabilities,
     startUrl,
@@ -124,7 +127,8 @@ export function LaunchFormCard({
                 </label>
                 {lighthouse ? (
                   <p className="text-xs text-muted-foreground">
-                    {`We test up to 10 pages, one per page template, on mobile and desktop: up to 20 checks, at most ${formatUsd(20 * LIGHTHOUSE_LIVE_USD)}.`}
+                    {/* No price until billing is known (null): never USD in a credits workspace. */}
+                    {`We test up to 10 pages, one per page template, on mobile and desktop: up to 20 checks${creditsBilling === null ? "" : creditsBilling ? `, ${formatCredits(40)} in total` : `, at most ${formatUsd(20 * LIGHTHOUSE_LIVE_USD)}`}.`}
                   </p>
                 ) : null}
               </div>
@@ -152,7 +156,9 @@ export function LaunchFormCard({
                   </p>
                 ) : renderJavaScript ? (
                   <p className="text-xs text-muted-foreground">
-                    {`Up to ${formatUsd(maxPages * renderUnit)} for up to ${maxPages.toLocaleString("en-US")} pages. Each page is loaded by a browser service; you pay only for pages it loads.`}
+                    {creditsBilling === null
+                      ? `Covers up to ${maxPages.toLocaleString("en-US")} pages. Each page is loaded by a browser service; you pay only for pages it loads.`
+                      : `Up to ${creditsBilling ? formatCredits(2 * maxPages) : formatUsd(maxPages * renderUnit)} for up to ${maxPages.toLocaleString("en-US")} pages${creditsBilling ? " (2 credits per page)" : ""}. Each page is loaded by a browser service; you pay only for pages it loads.`}
                   </p>
                 ) : null}
               </div>
@@ -161,8 +167,11 @@ export function LaunchFormCard({
         </div>
 
         <p className="text-xs text-muted-foreground">
-          Crawling is free. Lighthouse and JavaScript rendering cost money;
-          you'll see the price before the audit starts.
+          {creditsBilling === null
+            ? "Crawling is free. Lighthouse and JavaScript rendering are paid; you'll see what they cost before the audit starts."
+            : creditsBilling
+              ? "Crawling is free. Lighthouse and JavaScript rendering cost credits; you'll see the number of credits before the audit starts."
+              : "Crawling is free. Lighthouse and JavaScript rendering cost money; you'll see the price before the audit starts."}
         </p>
 
         {formError ? (

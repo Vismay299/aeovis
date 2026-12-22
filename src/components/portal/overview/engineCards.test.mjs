@@ -121,7 +121,8 @@ test("scans on consecutive days are joined by a line", async () => {
   const { mentionSeries } = await import("./overviewModel.js");
   const data = mentionSeries(overviewWith({ 2: { mentioned: 4 }, 1: { mentioned: 6 } }));
   const html = renderToHtml(MetricCard, { label: "Answers naming you", data, defaultPeriod: 7 });
-  assert.match(html, /class="fill-none stroke-primary"[^>]*d="M/);
+  // The owned-brand series token (DESIGN: --chart-you); older builds drew it with --primary.
+  assert.match(html, /class="fill-none stroke-(?:chart-you|primary)"[^>]*d="M/);
 });
 
 test("a period comparison names the scans on each side and drops days without one", async () => {

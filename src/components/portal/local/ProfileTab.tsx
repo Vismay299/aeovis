@@ -7,7 +7,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CopyButton } from "@/components/app/CopyButton";
 import { SafeExternalLink } from "@/components/app/SafeExternalLink";
 import { PricedActionButton } from "@/components/app/cost/PricedActionButton";
-import { ExternalLink, Star } from "lucide-react";
+import { ExternalLink, Star, Store } from "lucide-react";
+import { EmptyState } from "@/components/app/EmptyState";
 import type { SavedBusinessView, BusinessProfileView } from "./hooks/useLocalBusinesses";
 
 export type ProfileTabProps = {
@@ -32,28 +33,31 @@ export function ProfileTab({
   if (!profile) {
     return (
       <CardShell title="Google Business Profile">
-        <div className="py-8 text-center space-y-4">
-          <p className="text-sm text-muted-foreground">
-            No profile data loaded yet for {business.title}.
-          </p>
-          <PricedActionButton
-            label="Load full profile"
-            pendingLabel="Loading profile…"
-            brandKey={brandKey}
-            action="local.profile.lookup"
-            input={{
-              identifier: business.cid
-                ? { cid: business.cid }
-                : business.placeId
-                ? { placeId: business.placeId }
-                : { businessName: business.title },
-            }}
-            pending={Boolean(isRefreshingProfile)}
-            onRun={(maxUsd) => onRefreshProfile(business.id, maxUsd)}
-            dialogTitle="Load Google Business Profile"
-            confirmLabel="Load profile"
-          />
-        </div>
+        <EmptyState
+          variant="plain"
+          icon={Store}
+          title="No profile loaded yet"
+          description={`Load the Google Business Profile for ${business.title} to see its rating, hours, categories and contact details.`}
+          action={
+            <PricedActionButton
+              label="Load full profile"
+              pendingLabel="Loading profile…"
+              brandKey={brandKey}
+              action="local.profile.lookup"
+              input={{
+                identifier: business.cid
+                  ? { cid: business.cid }
+                  : business.placeId
+                  ? { placeId: business.placeId }
+                  : { businessName: business.title },
+              }}
+              pending={Boolean(isRefreshingProfile)}
+              onRun={(maxUsd) => onRefreshProfile(business.id, maxUsd)}
+              dialogTitle="Load Google Business Profile"
+              confirmLabel="Load profile"
+            />
+          }
+        />
       </CardShell>
     );
   }

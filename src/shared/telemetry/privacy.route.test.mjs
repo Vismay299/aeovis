@@ -22,7 +22,7 @@ function baseDeps(over = {}) {
       analytics,
       decidedAt: "2026-10-22T10:00:00.000Z",
       source,
-      policyVersion: "2026-10-22",
+      policyVersion: "2026-12-22",
     }),
     ...over,
   };
@@ -39,7 +39,7 @@ test("GET undecided returns analytics null", async () => {
   assert.equal(body.analytics, null);
   assert.equal(body.decidedAt, null);
   assert.equal(body.source, null);
-  assert.equal(body.policyVersion, "2026-10-22");
+  assert.equal(body.policyVersion, "2026-12-22");
   assert.equal(body.telemetryAvailable, true);
 });
 
@@ -52,7 +52,7 @@ test("PUT true upserts and returns choice", async () => {
         analytics,
         decidedAt: "2026-10-22T10:00:00.000Z",
         source,
-        policyVersion: "2026-10-22",
+        policyVersion: "2026-12-22",
       };
     },
   });
@@ -70,7 +70,7 @@ test("PUT true upserts and returns choice", async () => {
   assert.equal(status, 200);
   assert.equal(body.analytics, true);
   assert.equal(body.source, "banner");
-  assert.equal(body.policyVersion, "2026-10-22");
+  assert.equal(body.policyVersion, "2026-12-22");
   assert.equal(saves[0].userId, USER.id);
 });
 
@@ -79,7 +79,7 @@ test("PUT repeat is idempotent", async () => {
   const deps = baseDeps({
     savePrivacyChoice: async (_a, _u, analytics, source) => {
       n += 1;
-      return { analytics, decidedAt: "2026-10-22T10:00:00.000Z", source, policyVersion: "2026-10-22" };
+      return { analytics, decidedAt: "2026-10-22T10:00:00.000Z", source, policyVersion: "2026-12-22" };
     },
   });
   for (let i = 0; i < 2; i += 1) {

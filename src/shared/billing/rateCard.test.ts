@@ -13,6 +13,8 @@ import {
   rateCardRows,
   rateFor,
   scanAnswerCredits,
+  exploreModelsCredits,
+  formatCredits,
 } from "./rateCard.ts";
 
 type PricedActionsWithLister = typeof pricedActions & {
@@ -398,5 +400,33 @@ describe("src/shared/billing/rateCard.ts", () => {
     );
     assert.equal(rows.find((row) => row.action === "content.draft.run")?.display, "60 credits");
     assert.equal(rows.find((row) => row.action === "site_audit.run")?.group, "audits");
+  });
+
+  it("explorer charges only the models the quote will ask (skipped and reused cost 0)", () => {
+    const entry = RATE_CARD["ai_visibility.explore.run"];
+    const charge = (billableModels: string[], models: string[]) =>
+      entry.credits({
+        quote: {
+          totalUsd: 0.13,
+          units: [
+            { key: "models", count: models.length },
+            { key: "reused", count: 0 },
+          ],
+          billableModels,
+        },
+        input: { models },
+      });
+    // Gemini skipped for Canada: ChatGPT 40 + Perplexity 20, not 110 (qa08-2).
+    assert.equal(charge(["chatgpt", "perplexity"], ["chatgpt", "gemini", "perplexity"]), 60);
+    // Gemini reused: exactly the other two models, not a pro-rated average.
+    assert.equal(charge(["chatgpt", "perplexity"], ["chatgpt", "gemini", "perplexity"]), 60);
+    assert.equal(charge([], ["chatgpt"]), 0);
+    assert.equal(exploreModelsCredits(["gemini", "gemini"]), 50);
+  });
+
+  it("formats credit counts with a singular for 1", () => {
+    assert.equal(formatCredits(0), "0 credits");
+    assert.equal(formatCredits(1), "1 credit");
+    assert.equal(formatCredits(1200), "1,200 credits");
   });
 });

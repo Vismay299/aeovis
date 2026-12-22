@@ -24,6 +24,12 @@ import { useLocalGrid } from "./hooks/useLocalGrid";
 import { GridHistory } from "./GridHistory";
 import { GridPointTable } from "./GridPointTable";
 import { RankGridSvg } from "./RankGridSvg";
+import { ErrorState } from "@/components/app/ErrorState";
+import {
+  DEVICE_OPTIONS,
+  GRID_SPACING_OPTIONS,
+  GRID_ZOOM_OPTIONS,
+} from "./selectOptions";
 
 export type GridTabProps = {
   brandKey: string;
@@ -37,8 +43,6 @@ const GRID_SIZES: SegmentedToggleItem<"3" | "5">[] = [
   { value: "5", label: "5×5", icon: null },
 ];
 
-const SPACING_OPTIONS = [0.5, 1, 2, 3, 5, 10] as const;
-const ZOOM_OPTIONS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] as const;
 
 export function GridTab({
   brandKey,
@@ -71,6 +75,8 @@ export function GridTab({
   const {
     grid,
     isLoading,
+    isError,
+    error,
     isTimedOut,
     refetch,
     history,
@@ -125,7 +131,9 @@ export function GridTab({
             </div>
 
             <div className="space-y-1.5">
-              <Label>Centre</Label>
+              <Label htmlFor={isEditingCentre ? "grid-centre" : undefined} id="grid-centre-label">
+                Centre
+              </Label>
               {isEditingCentre ? (
                 <div className="space-y-1.5">
                   <Input
@@ -161,7 +169,11 @@ export function GridTab({
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-wrap items-center gap-3 text-sm">
+                <div
+                  className="flex flex-wrap items-center gap-3 text-sm"
+                  role="group"
+                  aria-labelledby="grid-centre-label"
+                >
                   <span className="text-foreground">{`Centred on ${centreLabel}`}</span>
                   {centre ? (
                     <a
@@ -187,28 +199,33 @@ export function GridTab({
 
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-1.5">
-                <Label>Grid</Label>
-                <SegmentedToggle<"3" | "5">
-                  items={GRID_SIZES}
-                  value={gridSize}
-                  onChange={setGridSize}
-                  showLabels
-                />
+                <Label id="grid-size-label">Grid</Label>
+                {/* The toggle group is the one named group (rq07-1). */}
+                <div className="w-fit">
+                  <SegmentedToggle<"3" | "5">
+                    aria-labelledby="grid-size-label"
+                    items={GRID_SIZES}
+                    value={gridSize}
+                    onChange={setGridSize}
+                    showLabels
+                  />
+                </div>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="grid-spacing">Spacing</Label>
                 <Select
                   value={String(spacingKm)}
+                  items={GRID_SPACING_OPTIONS}
                   onValueChange={(value) => setSpacingKm(Number(value))}
                 >
                   <SelectTrigger id="grid-spacing">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {SPACING_OPTIONS.map((option) => (
-                      <SelectItem key={option} value={String(option)}>
-                        {`${option} km`}
+                    {GRID_SPACING_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -219,6 +236,7 @@ export function GridTab({
                 <Label htmlFor="grid-device">Device</Label>
                 <Select
                   value={device}
+                  items={DEVICE_OPTIONS}
                   onValueChange={(value) => {
                     if (value === "desktop" || value === "mobile") setDevice(value);
                   }}
@@ -227,8 +245,11 @@ export function GridTab({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="mobile">Mobile</SelectItem>
-                    <SelectItem value="desktop">Desktop</SelectItem>
+                    {DEVICE_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -242,6 +263,7 @@ export function GridTab({
                 <Label htmlFor="grid-zoom">Map zoom</Label>
                 <Select
                   value={String(zoom)}
+                  items={GRID_ZOOM_OPTIONS}
                   onValueChange={(value) =>
                     setZoom(value === "auto" ? "auto" : Number(value))
                   }
@@ -250,10 +272,9 @@ export function GridTab({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="auto">Auto</SelectItem>
-                    {ZOOM_OPTIONS.map((option) => (
-                      <SelectItem key={option} value={String(option)}>
-                        {option}
+                    {GRID_ZOOM_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -305,6 +326,14 @@ export function GridTab({
         <Alert variant="destructive" className="text-sm" data-slot="grid-start-error">
           {describeError(startError, "The grid could not be started. Please retry.")}
         </Alert>
+      )}
+
+      {isError && !grid && !isStarting && (
+        <ErrorState
+          title="Could not load this grid"
+          message={describeError(error, "This map ranking grid could not be loaded. Please retry.")}
+          onRetry={() => void refetch()}
+        />
       )}
 
       {isLoading && !grid && (

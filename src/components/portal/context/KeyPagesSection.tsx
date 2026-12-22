@@ -7,6 +7,7 @@
 import * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { FormActions } from "@/components/app/FormActions";
+import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -22,11 +23,19 @@ import {
   type ProjectContext,
   type ProjectContextUpdate,
 } from "@/shared/project-context";
+import { keyPageUrlError } from "./contextValidation";
 import { EditableListSection } from "./EditableListSection";
 import { Provenance } from "./Provenance";
 import { useContextUpdate } from "./hooks/useProjectContext";
 
 type ContextKeyPage = ProjectContext["keyPages"][number];
+
+// Passed to the Select root so the trigger shows "Money page", not "money".
+const ROLE_ITEMS = KEY_PAGE_ROLES.map((role) => ({
+  value: role,
+  label: KEY_PAGE_ROLE_LABELS[role],
+}));
+
 type KeyPageDraft = {
   url: string;
   role: KeyPageRole;
@@ -135,26 +144,43 @@ function KeyPageForm({
     topic: initial?.topic ?? "",
     notes: initial?.notes ?? "",
   });
+  // The error shows once the field is left or Save is pressed, not mid-typing.
+  const [checked, setChecked] = React.useState(false);
+  const urlError = keyPageUrlError(draft.url);
+  const showUrlError = checked && urlError !== null;
+  const errorId = React.useId();
 
   return (
     <form
       className="space-y-2 bg-muted/40 p-3"
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
         if (!draft.url.trim() || pending) return;
+        if (urlError) {
+          setChecked(true);
+          return;
+        }
         onSave(draft);
       }}
     >
-      <Input
-        autoFocus
-        value={draft.url}
-        onChange={(event) => setDraft({ ...draft, url: event.target.value })}
-        placeholder="offcult.in/collections/oversized-tees"
-        maxLength={2048}
-        aria-label="Page URL"
-      />
+      <div className="space-y-1">
+        <Input
+          autoFocus
+          value={draft.url}
+          onChange={(event) => setDraft({ ...draft, url: event.target.value })}
+          onBlur={() => setChecked(Boolean(draft.url.trim()))}
+          placeholder="example.com/pricing"
+          maxLength={2048}
+          aria-label="Page URL"
+          aria-invalid={showUrlError ? true : undefined}
+          aria-describedby={showUrlError ? errorId : undefined}
+        />
+        {showUrlError ? <FieldError id={errorId}>{urlError}</FieldError> : null}
+      </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <Select
+          items={ROLE_ITEMS}
           value={draft.role}
           onValueChange={(val) => {
             if (val) setDraft({ ...draft, role: val as KeyPageRole });

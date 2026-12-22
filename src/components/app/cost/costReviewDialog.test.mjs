@@ -24,6 +24,7 @@ async function loadDialog() {
       ["@/components/ui/alert", { Alert: children, AlertDescription: children, AlertTitle: children }],
       ["@/components/ui/skeleton", anyNamedExport],
       ["@/shared/pricing", await import("../../../shared/pricing.ts")],
+      ["@/shared/billing/rateCard", await import("../../../shared/billing/rateCard.ts")],
       ["@/shared/query/errors", await import("../../../shared/query/errors.ts")],
       ["@/shared/telemetry/client", { trackEvent() {} }],
       // The slider is opt-in (`slideToConfirm`), and every proof here leaves it
@@ -111,7 +112,7 @@ test("F30: a credits quote replaces USD copy with the exact credits sentence and
     quote: { data: withCredits(quote("ai_visibility.schedule.save", scanQuote(30).units), activeCredits) },
   });
   assert.equal(included.confirmDisabled, false);
-  assert.match(included.text, /Included in your plan\./);
+  assert.match(included.text, /Each weekly scan uses 0 credits\. It's your weekly scan, included in your plan\./);
   assert.match(included.text, /940 credits available/);
   assert.doesNotMatch(included.text, /Up to \$|Cost/);
 
@@ -162,7 +163,7 @@ test("F30: a weekly included scan with extra questions shows the extra-question 
     view.text,
     /Your weekly scan covers 30 questions\. The 10 extra questions use 110 credits\./,
   );
-  assert.doesNotMatch(view.text, /Included in your plan\./);
+  assert.doesNotMatch(view.text, /uses 0 credits/);
   assert.equal(creditsIncluded(credits), false);
   assert.equal(creditsAmountLabel(credits), "110 credits");
   assert.equal(
@@ -171,17 +172,17 @@ test("F30: a weekly included scan with extra questions shows the extra-question 
   );
 });
 
-test("F30: only a 0-credit quote is labelled Included", async () => {
+test("F30: only a 0-credit quote is included, and its label still names 0 credits", async () => {
   const { creditsAmountLabel, creditsIncluded } = await loadDialog();
   assert.equal(creditsIncluded(activeCredits), true);
-  assert.equal(creditsAmountLabel(activeCredits), "Included");
+  assert.equal(creditsAmountLabel(activeCredits), "0 credits");
   assert.equal(
     creditsIncluded({ ...activeCredits, required: 1, included: true }),
     false,
   );
   assert.equal(
     creditsAmountLabel({ ...activeCredits, required: 1, included: true }),
-    "1 credits",
+    "1 credit",
   );
 });
 
@@ -206,4 +207,126 @@ test("F30: a blocked credits quote disables Confirm and shows Go to billing", as
     priceChanged: null, error: null, onConfirm() {}, onClose() {}, quote: { data: blocked },
   });
   assert.match(html, /href="\/portal\/settings\/billing"/);
+});
+
+test("every included credits sentence names the credit count and the reason", async () => {
+  const { creditsPriceSentence } = await loadDialog();
+  const run = withCredits(scanQuote(30), activeCredits);
+  assert.equal(
+    creditsPriceSentence(run, activeCredits),
+    "This scan uses 0 credits. It's your weekly scan, included in your plan.",
+  );
+  const trial = { ...activeCredits, includedReason: "trial_scan", status: "trial" };
+  assert.equal(
+    creditsPriceSentence(withCredits(scanQuote(30), trial), trial),
+    "This scan uses 0 credits. Your trial includes this scan.",
+  );
+  const setup = { ...activeCredits, includedReason: "first_setup" };
+  assert.equal(
+    creditsPriceSentence(withCredits(domainQuote, setup), setup),
+    "This uses 0 credits. Your first question setup is included in your plan.",
+  );
+  const noReason = { ...activeCredits, includedReason: null };
+  assert.equal(
+    creditsPriceSentence(withCredits(domainQuote, noReason), noReason),
+    "This uses 0 credits. It's included in your plan.",
+  );
+  const one = { ...activeCredits, required: 1, included: false, includedReason: null };
+  assert.equal(creditsPriceSentence(withCredits(domainQuote, one), one), "This uses 1 credit.");
+});
+
+test("a schedule quote names the credits each scheduled scan uses", async () => {
+  const { creditsPriceSentence } = await loadDialog();
+  const schedule = (questions, interval, scheduledScan) => {
+    const q = withCredits(
+      {
+        ...quote("ai_visibility.schedule.save", [
+          { key: "questions", label: "questions", count: questions },
+          { key: "engines", label: "engines", count: 2 },
+          { key: "answers", label: "answers", count: questions * 2 },
+        ]),
+        monthly: { interval, runsPerMonth: 4, totalUsd: 1 },
+      },
+      { ...activeCredits, included: false, includedReason: null, scheduledScan },
+    );
+    return creditsPriceSentence(q, q.credits);
+  };
+  assert.equal(
+    schedule(30, "weekly", { full: 330, includedWeekly: 0 }),
+    "Each weekly scan uses 0 credits. It's included in your plan.",
+  );
+  assert.equal(
+    schedule(40, "weekly", { full: 440, includedWeekly: 110 }),
+    "Each weekly scan uses 110 credits. Your plan covers 30 questions; the 10 extra questions are charged.",
+  );
+  assert.equal(
+    schedule(30, "daily", { full: 330, includedWeekly: 0 }),
+    "Each daily scan uses 330 credits. One scan a week is covered by your plan and uses 0 credits.",
+  );
+});
+
+test("a free tracker save names the credits each scheduled run uses (qa13-2)", async () => {
+  const { creditsPriceSentence, CostReviewDialog } = await loadDialog();
+  const free = { ...activeCredits, included: false, includedReason: null };
+  const snapshots = withCredits(
+    { ...quote("backlinks.snapshots.track", []), monthly: { interval: "weekly", runsPerMonth: 4, totalUsd: 0.1 } },
+    { ...free, scheduledRun: { credits: 10, interval: "weekly", runsPerMonth: 4 } },
+  );
+  assert.equal(
+    creditsPriceSentence(snapshots, snapshots.credits),
+    "Starting tracking uses 0 credits. Each weekly snapshot uses 10 credits (about 40 credits a month).",
+  );
+  const ranks = withCredits(
+    { ...quote("rank_tracking.config.save", []), monthly: { interval: "daily", runsPerMonth: 30, totalUsd: 1 } },
+    { ...free, scheduledRun: { credits: 25, interval: "daily", runsPerMonth: 30 } },
+  );
+  assert.equal(
+    creditsPriceSentence(ranks, ranks.credits),
+    "Saving tracking uses 0 credits. Each daily check of these keywords uses 25 credits (about 750 credits a month).",
+  );
+  const view = render(CostReviewDialog, { quote: { data: snapshots } });
+  assert.doesNotMatch(view.text, /It's included in your plan/);
+  assert.match(view.text, /Each weekly snapshot uses 10 credits/);
+});
+
+test("credits mode hides notes about a provider dollar amount; USD mode keeps them", async () => {
+  const { visibleQuoteWarnings, CostReviewDialog } = await loadDialog();
+  const warnings = [
+    { code: "cost_note", message: "You pay only the provider's charge for each answer, up to this amount." },
+    { code: "schedule_note", message: "Each scheduled scan reserves up to this amount and is charged only for answers collected." },
+    { code: "typical_cost", message: "Typical cost for this scan is about $0.03, based on recent answers." },
+    { code: "retry_note", message: "Each question is asked once per engine. A failed answer may be retried within this amount." },
+    { code: "cache_note", message: "Searching the same keyword again within 24 hours is free." },
+  ];
+  assert.deepEqual(visibleQuoteWarnings(warnings, true).map((w) => w.code), ["cache_note"]);
+  assert.equal(visibleQuoteWarnings(warnings, false).length, warnings.length);
+
+  const view = render(CostReviewDialog, {
+    quote: {
+      data: withCredits(
+        { ...domainQuote, warnings },
+        { ...activeCredits, required: 15, included: false, includedReason: null },
+      ),
+    },
+  });
+  assert.doesNotMatch(view.text, /this amount|\$0/);
+  assert.match(view.text, /within 24 hours is free/);
+});
+
+test("a lookup that also loads its first page shows the whole click's credits (qa13-1)", async () => {
+  const { creditsPriceSentence, creditsAmountLabel, creditsIncluded } = await loadDialog();
+  const credits = {
+    ...activeCredits, required: 35, included: false, includedReason: null,
+    alsoCharged: [{ label: "the first 50 backlinks", credits: 11 }],
+  };
+  const q = withCredits(quote("backlinks.lookup.run", []), credits);
+  assert.equal(creditsAmountLabel(credits), "46 credits");
+  assert.equal(
+    creditsPriceSentence(q, credits),
+    "This uses 46 credits (35 credits, plus 11 credits to load the first 50 backlinks).",
+  );
+  // A cached lookup whose page still costs credits is not "included".
+  const cached = { ...credits, required: 0 };
+  assert.equal(creditsIncluded(cached), false);
+  assert.equal(creditsAmountLabel(cached), "11 credits");
 });

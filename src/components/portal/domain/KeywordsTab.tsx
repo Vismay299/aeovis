@@ -47,6 +47,7 @@ import { DomainTableToolbar } from "./DomainTableToolbar";
 import { SaveDomainKeywordsDialog } from "./SaveDomainKeywordsDialog";
 import { useDomainKeywordsQuery } from "./hooks/useDomainKeywordsQuery";
 import { useDomainFilterPreferences } from "./hooks/useDomainFilterPreferences";
+import { DomainPageCostHint, DomainRowsNotLoaded } from "./DomainPageCost";
 
 type SearchUpdate = Partial<DomainSearchParams>;
 
@@ -132,10 +133,8 @@ export function KeywordsTab({
     context: string;
     maxUsd: number;
   } | null>(null);
-  const maxUsd =
-    priceApproval?.context === priceApprovalContext
-      ? priceApproval.maxUsd
-      : 0.05;
+  const approvedHere = priceApproval?.context === priceApprovalContext;
+  const maxUsd = approvedHere ? priceApproval.maxUsd : 0.05;
   const runExport = useExportRows();
 
   const scopeSlots = RESEARCH_SCOPE_FILTER_SLOTS.keywords[scope] ?? 0;
@@ -191,13 +190,24 @@ export function KeywordsTab({
     sortMode: routeState.sort,
     sortOrder: routeState.order,
     appliedFilters: routeState.appliedFilters,
-    cacheOnly: !liveMode,
+    // A page load approved on this tab (the not-loaded card) buys rows even
+    // when the overview came from the cache.
+    cacheOnly: !(liveMode || approvedHere),
     maxUsd,
     enabled: Boolean(routeState.domain),
   });
 
-  const rows = keywordsQuery.data?.keywords ?? [];
-  const totalCount = keywordsQuery.data?.totalCount ?? null;
+  const okData = keywordsQuery.data?.status === "ok" ? keywordsQuery.data : undefined;
+  // `not_cached` is not "no keywords": nobody has bought this view yet.
+  const notCached = keywordsQuery.data?.status === "not_cached";
+  const rows = useMemo(() => okData?.keywords ?? [], [okData]);
+  const totalCount = okData?.totalCount ?? null;
+  const pageInput = {
+    domain: routeState.domain,
+    scope: routeState.scope,
+    locationCode: routeState.locationCode,
+    pageSize: routeState.pageSize,
+  };
   const priceChanged = domainPriceChangeFromError(keywordsQuery.error);
   const queryError = keywordsQuery.isError
     ? priceChanged ? (
@@ -206,12 +216,7 @@ export function KeywordsTab({
           pendingLabel="Loading page..."
           brandKey={brandKey}
           action="domain.keywords.page"
-          input={{
-            domain: routeState.domain,
-            scope: routeState.scope,
-            locationCode: routeState.locationCode,
-            pageSize: routeState.pageSize,
-          }}
+          input={pageInput}
           pending={keywordsQuery.isFetching}
           onRun={(approvedMaxUsd) => {
             setPriceApproval({
@@ -416,16 +421,24 @@ export function KeywordsTab({
         onToggleFilters={() => setShowFilters((prev) => !prev)}
         activeFilterCount={activeFilterCount}
         countLabel="keywords"
-        totalCount={totalCount}
-        fallbackCount={rows.length}
+        totalCount={notCached ? null : totalCount}
+        fallbackCount={notCached ? null : rows.length}
         onExport={handleExport}
         filterPanel={filterPanel}
-        costHint="Each new page, sort or filter costs up to $0.02. Pages are reused for 12 hours."
+        costHint={
+          <DomainPageCostHint
+            brandKey={brandKey}
+            action="domain.keywords.page"
+            input={pageInput}
+          />
+        }
       >
+        {/* The toolbar's gap separates this from the count; a leading "·"
+            wrapped onto its own line on narrow screens. */}
         <span className="text-sm text-muted-foreground">
           {selectedKeywords.size > 0
-            ? `· ${selectedKeywords.size} selected`
-            : "· Select keywords to save"}
+            ? `${selectedKeywords.size} selected`
+            : "Select keywords to save"}
         </span>
       </DomainTableToolbar>
 
@@ -433,7 +446,24 @@ export function KeywordsTab({
 
       {queryError ? <div className="px-4 py-3">{queryError}</div> : null}
 
-      {(!keywordsQuery.isError || keywordsQuery.data) ? <DomainKeywordsTable
+      {notCached ? (
+        <DomainRowsNotLoaded
+          brandKey={brandKey}
+          action="domain.keywords.page"
+          input={pageInput}
+          what="Top keywords"
+          displayTarget={target}
+          pending={keywordsQuery.isFetching}
+          onRun={(approvedMaxUsd) => {
+            setPriceApproval({
+              context: priceApprovalContext,
+              maxUsd: approvedMaxUsd,
+            });
+          }}
+        />
+      ) : null}
+
+      {!notCached && (!keywordsQuery.isError || keywordsQuery.data) ? <DomainKeywordsTable
         domain={hostname}
         rows={rows}
         selectedKeywords={selectedKeywords}
@@ -444,15 +474,16 @@ export function KeywordsTab({
         onClearFilters={handleClearFilters}
         onSortClick={onSortClick}
         onToggleKeyword={handleToggleKeyword}
+        isLoading={keywordsQuery.isPending && keywordsQuery.isFetching}
       /> : null}
 
-      {(!keywordsQuery.isError || keywordsQuery.data) ? <div className="border-t border-border px-4 py-3">
+      {!notCached && (!keywordsQuery.isError || keywordsQuery.data) ? <div className="border-t border-border px-4 py-3">
         <TablePagination
           page={routeState.page}
           pageSize={routeState.pageSize}
           pageSizes={DOMAIN_PAGE_SIZES}
           totalCount={totalCount}
-          hasNextPage={keywordsQuery.data?.hasMore ?? false}
+          hasNextPage={okData?.hasMore ?? false}
           isLoading={keywordsQuery.isFetching}
           onPageChange={onPageChange}
           onPageSizeChange={onPageSizeChange}

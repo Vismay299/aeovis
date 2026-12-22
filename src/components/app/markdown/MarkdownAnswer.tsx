@@ -15,6 +15,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { cleanAnswerMarkdown } from "./answerText";
 
 type Props = {
   text: string;
@@ -37,7 +38,9 @@ export function MarkdownAnswer({ text, collapse = false }: Props) {
   const [expanded, setExpanded] = useState(false);
   const [needsCollapse, setNeedsCollapse] = useState(false);
   const { thinking, body } = extractThinkingBlocks(text || "");
-  const normalized = normalizeLlmMarkdown(body);
+  // Provider artefacts ("[Highlight start]", zero-width joiners, a name
+  // repeated before its own link, empty "()" markers) are display noise.
+  const normalized = normalizeLlmMarkdown(cleanAnswerMarkdown(body));
 
   useLayoutEffect(() => {
     if (!collapse) {

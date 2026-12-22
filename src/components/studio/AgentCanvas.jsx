@@ -15,7 +15,7 @@
  * to it — the edges are drawn at absolute coordinates and cannot follow.
  */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Zap, Search, LineChart, PenLine, UserCheck, Clock } from 'lucide-react';
 
 /* Stage → how far the run has actually got. Anything the API has not told us
@@ -130,7 +130,45 @@ const EDGES = [
   { from: 4, d: 'M922,127 L944,127' },
 ];
 
+/* The stage's drawn size (globals.css .cv__stage). */
+const STAGE_W = 1130;
+const STAGE_H = 280;
+/* Below this the labels get too small to read, so the canvas pans instead. */
+const MIN_SCALE = 0.8;
+
+/** Scale that fits the whole stage in the scroller, or 1 when it must pan. */
+export function canvasScale(available) {
+  if (!Number.isFinite(available) || available <= 0) return 1;
+  const fit = Math.min(1, available / STAGE_W);
+  return fit >= MIN_SCALE ? fit : 1;
+}
+
+/* Shrinks the stage to fit a slightly narrow card (a 1440 desktop shows all
+   six nodes) and only pans on screens too narrow to read it scaled down. */
+function useCanvasFit() {
+  const ref = useRef(null);
+  const [fit, setFit] = useState({ scale: 1, pans: false });
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || typeof ResizeObserver === 'undefined') return undefined;
+    const measure = () => {
+      const available = node.clientWidth;
+      const scale = canvasScale(available);
+      setFit((prev) => {
+        const pans = available > 0 && STAGE_W * scale > available + 0.5;
+        return prev.scale === scale && prev.pans === pans ? prev : { scale, pans };
+      });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, fit];
+}
+
 export function AgentCanvas({ run = {}, title = 'Content run' }) {
+  const [scrollerRef, fit] = useCanvasFit();
   const hasRun = Boolean(run.status);
   const reached = STAGE_ORDER[run.status] ?? 0;
   const [selected, setSelected] = useState('editor');
@@ -171,48 +209,53 @@ export function AgentCanvas({ run = {}, title = 'Content run' }) {
         </div>
 
         {/* the graph pans inside its own scroller; the page never moves sideways */}
-        <div className="cv" data-testid="agent-canvas">
-          <div className="cv__stage">
-            <svg className="cv__edges" viewBox="0 0 1130 280" aria-hidden="true">
-              {EDGES.map((e, i) => (
-                <path key={i} className={edgeClass(i)} d={e.d} />
-              ))}
-              {/* the send-back path: the editor can return the draft to the writer */}
-              <path
-                className="cve cve--back"
-                d="M840,198 C840,228 840,250 800,250 L694,250 C656,250 654,228 654,198"
-              />
-            </svg>
+        <div className="cv" data-testid="agent-canvas" ref={scrollerRef}>
+          <div style={{ width: STAGE_W * fit.scale, height: STAGE_H * fit.scale }}>
+            <div
+              className="cv__stage"
+              style={fit.scale === 1 ? undefined : { transform: `scale(${fit.scale})`, transformOrigin: '0 0' }}
+            >
+              <svg className="cv__edges" viewBox="0 0 1130 280" aria-hidden="true">
+                {EDGES.map((e, i) => (
+                  <path key={i} className={edgeClass(i)} d={e.d} />
+                ))}
+                {/* the send-back path: the editor can return the draft to the writer */}
+                <path
+                  className="cve cve--back"
+                  d="M840,198 C840,228 840,250 800,250 L694,250 C656,250 654,228 654,198"
+                />
+              </svg>
 
-            {NODES.map((n, i) => {
-              const NIcon = n.icon;
-              const s = stateOf(i);
-              return (
-                <button
-                  key={n.key}
-                  type="button"
-                  className={nodeClass(i)}
-                  style={{ '--x': `${n.x}px`, '--y': '56px' }}
-                  onClick={() => setSelected(n.key)}
-                  aria-pressed={n.key === selected}
-                  data-testid={`agent-node-${n.key}`}
-                >
-                  <span className="cvn__h">
-                    <span className="cvn__ico">
-                      <NIcon size={14} strokeWidth={2} aria-hidden="true" />
+              {NODES.map((n, i) => {
+                const NIcon = n.icon;
+                const s = stateOf(i);
+                return (
+                  <button
+                    key={n.key}
+                    type="button"
+                    className={nodeClass(i)}
+                    style={{ '--x': `${n.x}px`, '--y': '56px' }}
+                    onClick={() => setSelected(n.key)}
+                    aria-pressed={n.key === selected}
+                    data-testid={`agent-node-${n.key}`}
+                  >
+                    <span className="cvn__h">
+                      <span className="cvn__ico">
+                        <NIcon size={14} strokeWidth={2} aria-hidden="true" />
+                      </span>
+                      <b>{n.title}</b>
                     </span>
-                    <b>{n.title}</b>
-                  </span>
-                  <p>{n.blurb(run)}</p>
-                  <span className="cvn__st">
-                    {s === 'human' ? 'Waiting on you' : s === 'done' ? 'Done' : s === 'live' ? 'Running' : s === 'planned' ? 'Workflow step' : 'Queued'}
-                  </span>
-                  {i > 0 && <span className="cvn__p cvn__p--in" />}
-                  {i < NODES.length - 1 && <span className="cvn__p cvn__p--out" />}
-                  {(i === 3 || i === 4) && <span className="cvn__p cvn__p--down" />}
-                </button>
-              );
-            })}
+                    <p>{n.blurb(run)}</p>
+                    <span className="cvn__st">
+                      {s === 'human' ? 'Waiting on you' : s === 'done' ? 'Done' : s === 'live' ? 'Running' : s === 'planned' ? 'Workflow step' : 'Queued'}
+                    </span>
+                    {i > 0 && <span className="cvn__p cvn__p--in" />}
+                    {i < NODES.length - 1 && <span className="cvn__p cvn__p--out" />}
+                    {(i === 3 || i === 4) && <span className="cvn__p cvn__p--down" />}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -223,7 +266,7 @@ export function AgentCanvas({ run = {}, title = 'Content run' }) {
           }}
         >
           <span className="tag">Five agents · one human gate</span>
-          <span className="tag" style={{ marginLeft: 'auto' }}>Scroll the canvas to pan</span>
+          {fit.pans && <span className="tag" style={{ marginLeft: 'auto' }}>Scroll sideways to see every step →</span>}
         </div>
       </div>
 

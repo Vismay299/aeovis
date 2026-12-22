@@ -65,6 +65,10 @@ describe("domain pricing actions", () => {
     assert.equal(quote.lines[0].totalUsd, 0.01212);
     assert.equal(quote.lines[1].label, "First 50 ranked keywords");
     assert.equal(quote.lines[1].totalUsd, 0.018);
+    // The same click loads this page as domain.keywords.page (qa12-5).
+    assert.deepEqual(quote.followUpCharges, [
+      { action: "domain.keywords.page", label: "the first 50 ranked keywords", usd: 0.018 },
+    ]);
 
     assert.equal(quote.warnings.length, 1);
     assert.equal(quote.warnings[0].code, "cache_note");

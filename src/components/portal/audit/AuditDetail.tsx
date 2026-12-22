@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { BackLink } from "@/components/app/PageHeader";
+import { BackLink, PageHeader } from "@/components/app/PageHeader";
 import { QueryError } from "@/components/app/QueryState";
 import { SkeletonPage } from "@/components/app/SkeletonPresets";
 import { usePortal } from "@/components/portal/PortalShell";
@@ -159,24 +159,25 @@ export function AuditDetail({
 
   return (
     <div className="space-y-4">
-      <BackLink href="/portal/audit">All audits</BackLink>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {hostOf(audit.startUrl)}
-        </h1>
-        {!active ? (
-          <StatusBadge status={audit.status} attempted={audit.pagesCrawled} counts={summary.data?.stats} />
-        ) : null}
-      </div>
-      <p className="text-sm text-muted-foreground">
-        {`Site audit · Started ${formatAuditDateTime(
-          audit.startedAt ?? audit.createdAt,
-        )}`}
-        {audit.renderJavaScript
-          ? ` · ${renderingLabel(summary.data?.stats.pagesRendered, summary.data?.audit.renderAttempts)}`
-          : null}
-      </p>
+      <PageHeader
+        backLink={<BackLink href="/portal/audit">All audits</BackLink>}
+        title={hostOf(audit.startUrl)}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            {!active ? (
+              <StatusBadge status={audit.status} attempted={audit.pagesCrawled} counts={summary.data?.stats} />
+            ) : null}
+            <span>
+              {`Site audit · Started ${formatAuditDateTime(
+                audit.startedAt ?? audit.createdAt,
+              )}`}
+              {audit.renderJavaScript
+                ? ` · ${renderingLabel(summary.data?.stats.pagesRendered, summary.data?.audit.renderAttempts)}`
+                : null}
+            </span>
+          </span>
+        }
+      />
 
       {active ? (
         <>
