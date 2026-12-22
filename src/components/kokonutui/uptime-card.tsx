@@ -378,7 +378,12 @@ export default function UptimeCard({
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <p className="font-medium text-sm">{title}</p>
+        <h2
+          className="text-base text-card-foreground leading-snug"
+          data-slot="card-title"
+        >
+          {title}
+        </h2>
         {headline}
       </div>
       <p

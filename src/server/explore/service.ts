@@ -69,12 +69,15 @@ export type ExploreServiceDeps = {
 };
 
 function quoteForRateCard(q: PriceQuote) {
+  const billableModels = (q as { billableModels?: unknown }).billableModels;
   return {
     totalUsd: q.totalUsd,
     units: (Array.isArray(q.units) ? q.units : []).map((unit) => ({
       key: unit.key,
       count: unit.count,
     })),
+    // Charge only the models this run asks (skipped and reused ones are free).
+    ...(Array.isArray(billableModels) ? { billableModels: billableModels.map(String) } : {}),
   };
 }
 

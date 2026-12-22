@@ -6,6 +6,7 @@ import { Quote, Link2, Users, Cpu } from "lucide-react";
 import { ENGINE_LABELS } from "@/shared/engines/deployedEngines";
 import { GlowingEffect } from "@/components/aceternity/glowing-effect";
 import { useGsap, gsap } from "./motion";
+import { useTabs } from "./tabs";
 import { Tokens, tokenize } from "./markup";
 import { EVIDENCE, BRAND, RIVAL_NAMES } from "./sample";
 
@@ -18,6 +19,7 @@ export default function Evidence() {
   /* Rivals as the reader sees them: every rival the answer text names. */
   const rivals = RIVAL_NAMES.filter((n) => item.text.includes(n));
   const youNamed = item.named.includes(BRAND);
+  const { tabProps, panelProps } = useTabs(EVIDENCE.map((_, i) => i), index, setIndex);
 
   useGsap(root, ({ reduced }) => {
     if (reduced) return;
@@ -29,8 +31,8 @@ export default function Evidence() {
 
   /* Each tab change re-reads the answer: words settle in, then the marks draw. */
   useGsap(root, ({ reduced }) => {
-    const words = gsap.utils.toArray(".lp2-ev__text .lp2-w");
-    const marks = gsap.utils.toArray(".lp2-ev__text .lp2-mark");
+    const words = gsap.utils.toArray(".lp2-ev__live .lp2-ev__text .lp2-w");
+    const marks = gsap.utils.toArray(".lp2-ev__live .lp2-ev__text .lp2-mark");
     const notes = gsap.utils.toArray(".lp2-ev__note");
     if (reduced) {
       marks.forEach((m) => m.classList.add("is-lit"));
@@ -60,11 +62,8 @@ export default function Evidence() {
           {EVIDENCE.map((e, i) => (
             <button
               key={e.question}
-              type="button"
-              role="tab"
-              aria-selected={i === index}
+              {...tabProps(i)}
               className="lp2-ev__tab"
-              onClick={() => setIndex(i)}
             >
               {i === index ? (
                 <motion.span layoutId="lp2-ev-pill" className="lp2-ev__pill" transition={{ type: "spring", stiffness: 380, damping: 32 }} />
@@ -75,19 +74,16 @@ export default function Evidence() {
         </div>
 
         <div className="lp2-ev__grid">
-          <article className="lp2-card lp2-ev__card" key={index} role="tabpanel">
+          <article className="lp2-card lp2-ev__card" key={index} {...panelProps()}>
             <GlowingEffect spread={48} glow disabled={false} proximity={80} inactiveZone={0.01} borderWidth={1} variant="white" />
-            <header className="lp2-ev__cardhead">
-              <span className="lp2-chip">{ENGINE_LABELS[item.engine]}</span>
-              <span className="lp2-chip lp2-chip--ghost">Sample report · verbatim</span>
-            </header>
-            <p className="lp2-ev__q"><Quote size={14} aria-hidden="true" /> {item.question}</p>
-            <p className="lp2-ev__text"><Tokens tokens={tokenize(item.text, { youNamed })} /></p>
-            <footer className="lp2-ev__cites">
-              {item.citations.length ? item.citations.map((c, i) => (
-                <span key={c} className="lp2-cite"><sup>{i + 1}</sup>{c}</span>
-              )) : <span className="lp2-muted">No sources cited in this answer.</span>}
-            </footer>
+            {/* Every answer is laid out invisibly in the same cell as the shown
+                one, so switching tabs never changes the card's height. */}
+            <div className="lp2-stack">
+              {EVIDENCE.map((e) => (
+                <EvidenceBody key={e.question} item={e} sizer />
+              ))}
+              <EvidenceBody item={item} live />
+            </div>
           </article>
 
           <aside className="lp2-ev__notes" aria-label="What Perceev records from this answer">
@@ -116,5 +112,24 @@ export default function Evidence() {
         </div>
       </div>
     </section>
+  );
+}
+
+function EvidenceBody({ item, live = false, sizer = false }) {
+  const youNamed = item.named.includes(BRAND);
+  return (
+    <div className={`lp2-ev__body${live ? " lp2-ev__live" : ""}${sizer ? " lp2-stack__sizer" : ""}`} aria-hidden={sizer ? "true" : undefined}>
+      <header className="lp2-ev__cardhead">
+        <span className="lp2-chip">{ENGINE_LABELS[item.engine]}</span>
+        <span className="lp2-chip lp2-chip--ghost">Sample report · verbatim</span>
+      </header>
+      <p className="lp2-ev__q"><Quote size={14} aria-hidden="true" /> {item.question}</p>
+      <p className="lp2-ev__text"><Tokens tokens={tokenize(item.text, { youNamed })} /></p>
+      <footer className="lp2-ev__cites">
+        {item.citations.length ? item.citations.map((c, i) => (
+          <span key={c} className="lp2-cite"><sup>{i + 1}</sup>{c}</span>
+        )) : <span className="lp2-muted">No sources cited in this answer.</span>}
+      </footer>
+    </div>
   );
 }

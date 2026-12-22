@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { EmptyState } from "@/components/app/EmptyState";
@@ -13,7 +14,9 @@ import { usePortal } from "@/components/portal/PortalShell";
 import { ApiError, fetchJson, withBrand } from "@/shared/query/fetchJson";
 import { keys } from "@/shared/query/keys";
 import type { IssueSeverity } from "@/shared/audit-issues";
+import { Button } from "@/components/ui/button";
 import { SeverityBadge, formatAuditDate } from "../shared";
+import { compareIssueTitle } from "./issueTitle";
 
 type AuditCompareInfo = {
   id: string;
@@ -88,6 +91,7 @@ export function CompareView() {
   const searchParams = useSearchParams();
   const baseId = searchParams.get("base") ?? "";
   const headId = searchParams.get("head") ?? "";
+  const hasPair = Boolean(baseId) && Boolean(headId) && baseId !== headId;
 
   const compare = useQuery<AuditCompareResponse>({
     queryKey: keys.siteAuditCompare(baseId, headId),
@@ -98,7 +102,7 @@ export function CompareView() {
           head: headId,
         }),
       ),
-    enabled: Boolean(brandKey) && features?.site_audit === true,
+    enabled: Boolean(brandKey) && features?.site_audit === true && hasPair,
     retry: false,
   });
 
@@ -114,6 +118,26 @@ export function CompareView() {
   }
 
   const backLink = <BackLink href="/portal/audit">Back to audits</BackLink>;
+
+  // Without two different audits there is nothing to ask the API for: explain
+  // how to pick them instead of showing its validation error.
+  if (!hasPair) {
+    return (
+      <div className="space-y-4">
+        <PageHeader title="Compare audits" backLink={backLink} />
+        <EmptyState
+          variant="card"
+          title="Pick two audits to compare"
+          description="In Previous audits, tick Compare on two finished audits of the same site, then choose Compare 2 audits."
+          action={
+            <Button variant="outline" nativeButton={false} render={<Link href="/portal/audit" />}>
+              Go to Previous audits
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
 
   if (compare.isPending) return <SkeletonPage />;
 
@@ -179,7 +203,9 @@ export function CompareView() {
           <TableBody>
             {result.rows.map((row) => (
               <TableRow key={row.issueType}>
-                <TableCell className="font-medium">{row.issueType}</TableCell>
+                <TableCell className="font-medium whitespace-normal">
+                  {compareIssueTitle(row.issueType)}
+                </TableCell>
                 <TableCell>
                   <SeverityBadge severity={row.severity} />
                 </TableCell>

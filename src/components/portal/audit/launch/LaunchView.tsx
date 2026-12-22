@@ -8,7 +8,6 @@
 // previous-audits table, the large-audit confirmation and the cost dialog.
 
 import { useEffect } from "react";
-import { PageHeader } from "@/components/app/PageHeader";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { CostReviewDialog } from "@/components/app/cost/CostReviewDialog";
 import { usePortal } from "@/components/portal/PortalShell";
@@ -31,11 +30,6 @@ export function LaunchView({ brandKey }: { brandKey: string }) {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Site Audit"
-        description="Crawl your website for technical SEO problems and see what AI crawlers can read."
-      />
-
       <LaunchFormCard
         controller={controller}
         websiteHost={websiteHost}

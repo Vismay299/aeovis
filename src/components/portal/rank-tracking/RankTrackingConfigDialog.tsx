@@ -4,7 +4,7 @@
 
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { Info } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -169,6 +169,8 @@ export function RankTrackingConfigDialog({
     draftFor(existingConfig ?? null, website),
   );
   const [errors, setErrors] = useState<{ domain?: string; locationName?: string }>({});
+  const domainInputRef = useRef<HTMLInputElement>(null);
+  const targetingRef = useRef<HTMLDivElement>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [scheduleTimeEdited, setScheduleTimeEdited] = useState(false);
   const [created, setCreated] = useState<{
@@ -219,7 +221,16 @@ export function RankTrackingConfigDialog({
       nextErrors.locationName = "Select a city or region for local targeting";
     }
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
+    if (Object.keys(nextErrors).length > 0) {
+      // The footer can be far below the field: bring the first invalid field
+      // into view and move focus to it so the error is seen and announced.
+      const target = nextErrors.domain
+        ? domainInputRef.current
+        : targetingRef.current?.querySelector<HTMLElement>("input, button") ?? targetingRef.current;
+      target?.scrollIntoView({ block: "center", behavior: "smooth" });
+      target?.focus({ preventScroll: true });
+      return;
+    }
 
     const sendScheduleTime =
       draft.schedule !== "manual" &&
@@ -267,7 +278,9 @@ export function RankTrackingConfigDialog({
       }}
     >
       <DialogContent
-        showCloseButton={Boolean(created)}
+        // Always offer the X: on a phone the dialog fills the screen and the
+        // Cancel button sits below the fold.
+        showCloseButton
         fullScreenOnMobile
         className={created ? "sm:max-w-3xl" : "sm:max-w-lg"}
       >
@@ -302,16 +315,18 @@ export function RankTrackingConfigDialog({
               </DialogTitle>
             </DialogHeader>
 
-            <Field>
+            <Field data-invalid={errors.domain ? true : undefined}>
               <FieldLabel htmlFor={`${countryId}-domain`}>
                 Target Domain
               </FieldLabel>
               <Input
+                ref={domainInputRef}
                 id={`${countryId}-domain`}
                 placeholder="example.com"
                 value={draft.domain}
                 disabled={pending}
                 aria-invalid={Boolean(errors.domain) || undefined}
+                aria-describedby={errors.domain ? `${countryId}-domain-error` : undefined}
                 onChange={(event) =>
                   patch({ domain: event.target.value })
                 }
@@ -323,7 +338,9 @@ export function RankTrackingConfigDialog({
                 }}
               />
               {errors.domain ? (
-                <p className="text-xs text-destructive">{errors.domain}</p>
+                <FieldError id={`${countryId}-domain-error`} className="text-xs">
+                  {errors.domain}
+                </FieldError>
               ) : null}
             </Field>
 
@@ -344,17 +361,19 @@ export function RankTrackingConfigDialog({
               />
             </Field>
 
-            <SearchTargetingField
-              brandKey={brandKey}
-              mode={draft.targetingMode}
-              onModeChange={(mode) => patch({ targetingMode: mode })}
-              locationName={draft.locationName}
-              onLocationNameChange={(locationName) =>
-                patch({ locationName })
-              }
-              countryCode={getIsoCountryCode(draft.locationCode)}
-              error={errors.locationName}
-            />
+            <div ref={targetingRef} className="scroll-mt-4">
+              <SearchTargetingField
+                brandKey={brandKey}
+                mode={draft.targetingMode}
+                onModeChange={(mode) => patch({ targetingMode: mode })}
+                locationName={draft.locationName}
+                onLocationNameChange={(locationName) =>
+                  patch({ locationName })
+                }
+                countryCode={getIsoCountryCode(draft.locationCode)}
+                error={errors.locationName}
+              />
+            </div>
 
             <Field>
               <FieldLabel htmlFor={`${countryId}-language`}>Language</FieldLabel>
@@ -478,7 +497,9 @@ export function RankTrackingConfigDialog({
               </Alert>
             ) : null}
 
-            <DialogFooter>
+            {/* Sticky, so Cancel and Add Domain stay visible while the form
+                scrolls; -bottom-4 cancels the dialog's bottom padding. */}
+            <DialogFooter className="sticky -bottom-4 z-10 bg-[color-mix(in_oklab,var(--muted)_50%,var(--popover))]">
               <Button
                 type="button"
                 variant="ghost"

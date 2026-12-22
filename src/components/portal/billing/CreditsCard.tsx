@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { formatCredits } from "@/components/app/cost/CostReviewDialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatBillingDate } from "./format";
@@ -29,7 +30,7 @@ export function CreditsCard({
       <CardContent className="space-y-4">
         <div className="space-y-1">
           <p className="text-3xl font-semibold tabular-nums">
-            {`${credits.available.toLocaleString("en-US")} credits`}
+            {`${formatCredits(credits.available)}`}
           </p>
           <p className="text-sm text-muted-foreground">
             {`${credits.planRemaining.toLocaleString("en-US")} from your plan · ${credits.topupRemaining.toLocaleString("en-US")} top-up`}
@@ -41,7 +42,7 @@ export function CreditsCard({
           ) : null}
           {credits.held > 0 ? (
             <p className="text-xs text-muted-foreground">
-              {`${credits.held.toLocaleString("en-US")} credits held for work in progress`}
+              {`${formatCredits(credits.held)} held for work in progress`}
             </p>
           ) : null}
         </div>
@@ -80,7 +81,7 @@ export function CreditsCard({
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                       <span className="truncate">{group.label}</span>
                       <span className="text-sm tabular-nums">
-                        {`${group.credits.toLocaleString("en-US")} credits`}
+                        {`${formatCredits(group.credits)}`}
                       </span>
                     </div>
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10">

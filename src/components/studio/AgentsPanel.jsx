@@ -1,61 +1,78 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, Plus, Pencil, Play, Sparkles } from "lucide-react";
-import { Card } from "@/components/perceev/Card";
-import { Badge } from "@/components/perceev/Badge";
-import { Button } from "@/components/perceev/Button";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Plus, Pencil, Play } from "lucide-react";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { AgentBuilder } from "./AgentBuilder";
+import { channelLabel, formatLabel } from "./agentLabels";
 
 function AgentCard({ agent, onEdit, onRun }) {
   return (
-    <Card variant="flush" style={{ padding: "var(--space-5)" }} data-testid="agent-card">
-      <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--space-3)" }}>
-        <div
-          style={{
-            width: "40px",
-            height: "40px",
-            borderRadius: "var(--radius-2)",
-            background: "var(--accent-soft)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: "22px",
-            flexShrink: 0,
-          }}
-        >
-          {agent.emoji || "🤖"}
-        </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
-            <span style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-1)" }}>{agent.name}</span>
-            {agent.is_builtin && <Badge variant="muted">{agent.is_template ? "starter" : "built-in"}</Badge>}
+    <Card size="sm" className="h-full" data-testid="agent-card">
+      <CardContent className="flex h-full flex-col gap-4">
+        <div className="flex items-start gap-3">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xl" aria-hidden="true">
+            {agent.emoji || "🤖"}
           </div>
-          <div style={{ display: "flex", gap: "6px", marginTop: "6px", flexWrap: "wrap" }}>
-            <Badge variant="neutral">{agent.format}</Badge>
-            {agent.channel && <Badge variant="muted">→ {agent.channel}</Badge>}
-            {agent.pipeline && <Badge variant="accent">custom crew · {agent.pipeline.length}</Badge>}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-sm font-semibold text-foreground">{agent.name}</span>
+              {agent.is_builtin ? <Badge variant="secondary">{agent.is_template ? "Starter" : "Built-in"}</Badge> : null}
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              <Badge variant="outline">{formatLabel(agent.format)}</Badge>
+              {agent.channel ? <Badge variant="outline">For {channelLabel(agent.channel)}</Badge> : null}
+              {agent.pipeline ? <Badge variant="soft">Custom crew · {agent.pipeline.length} steps</Badge> : null}
+            </div>
+            {agent.description ? <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{agent.description}</p> : null}
           </div>
-          {agent.description && (
-            <p style={{ fontSize: "12px", color: "var(--text-2)", marginTop: "var(--space-2)", lineHeight: 1.5 }}>{agent.description}</p>
-          )}
         </div>
-      </div>
-      <div style={{ display: "flex", gap: "var(--space-2)", marginTop: "var(--space-4)" }}>
-        <Button variant="primary" size="sm" onClick={() => onRun(agent)} data-testid="agent-run">
-          <Play size={13} /> Run
-        </Button>
-        <Button variant="secondary" size="sm" onClick={() => onEdit(agent)} data-testid="agent-edit">
-          <Pencil size={13} /> Configure
-        </Button>
-      </div>
+        <div className="mt-auto flex flex-wrap gap-2">
+          <Button onClick={() => onRun(agent)} data-testid="agent-run">
+            <Play aria-hidden="true" /> Run
+          </Button>
+          <Button variant="outline" onClick={() => onEdit(agent)} data-testid="agent-edit">
+            <Pencil aria-hidden="true" /> Configure
+          </Button>
+        </div>
+      </CardContent>
     </Card>
   );
 }
 
+const AGENT_GRID = "grid gap-4 md:grid-cols-2";
+
+function AgentsSkeleton() {
+  return (
+    <div className={AGENT_GRID} aria-busy="true" aria-label="Loading agents">
+      {[0, 1].map((key) => (
+        <Card key={key} size="sm">
+          <CardContent className="flex flex-col gap-4">
+            <div className="flex items-start gap-3">
+              <Skeleton className="size-10 shrink-0 rounded-lg" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-1/2" />
+                <Skeleton className="h-4 w-1/3" />
+                <Skeleton className="h-3 w-5/6" />
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Skeleton className="h-10 w-20" />
+              <Skeleton className="h-10 w-28" />
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
 /**
- * Agents tab — the roster of custom agents. List, create, edit, and launch a
- * run. This is where "what we want to do, where, how" lives.
+ * The roster of content agents: starter agents and the workspace's own. List,
+ * create, edit, and launch a run.
  */
 export function AgentsPanel({ brand, onRun, apiBase = "/api/agents", customer = false }) {
   const [agents, setAgents] = useState(null);
@@ -66,6 +83,7 @@ export function AgentsPanel({ brand, onRun, apiBase = "/api/agents", customer = 
   const [editing, setEditing] = useState(null); // agent object, or {} for new
   const [error, setError] = useState(null);
   const requestGeneration = useRef(0);
+  const headingId = useId();
 
   const refresh = useCallback(async () => {
     const generation = ++requestGeneration.current;
@@ -119,43 +137,51 @@ export function AgentsPanel({ brand, onRun, apiBase = "/api/agents", customer = 
     );
   }
 
-  if (agents === null) {
-    return (
-      <div style={{ padding: "var(--space-7)", textAlign: "center" }}>
-        <Loader2 size={18} style={{ color: "var(--text-3)", animation: "spin 1s linear infinite" }} />
-      </div>
-    );
-  }
+  const loading = agents === null;
 
   return (
-    <div data-testid="agents-panel">
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "var(--space-4)" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
-          <Sparkles size={16} style={{ color: "var(--brand)" }} />
-          <span style={{ fontSize: "13px", color: "var(--text-2)" }}>
-            Build an operator for each job to be done. It runs on a crew of five specialists you can watch work.
-          </span>
-        </div>
-        <Button variant="primary" size="sm" onClick={() => setEditing({})} data-testid="agent-new">
-          <Plus size={14} /> New agent
-        </Button>
-      </div>
+    <Card data-testid="agents-panel">
+      <CardHeader>
+        <CardTitle role="heading" aria-level={2}>Agents</CardTitle>
+        <CardDescription>
+          Set up an agent for each kind of content you need. Each one runs a crew of specialists that research, draft and review, and every draft waits for your approval.
+        </CardDescription>
+        <CardAction>
+          <Button onClick={() => setEditing({})} disabled={loading} data-testid="agent-new">
+            <Plus aria-hidden="true" /> New agent
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-6">
+        {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
 
-      {error && <div style={{ fontSize: "12px", color: "var(--crit)", marginBottom: "var(--space-3)" }}>{error}</div>}
+        {loading ? <AgentsSkeleton /> : null}
 
-      {templates.length ? <section aria-label="Starter agents" style={{ marginBottom: "var(--space-5)" }}>
-        <h3 style={{ marginBottom: "var(--space-3)" }}>Starter agents</h3>
-        <p style={{ marginBottom: "var(--space-4)", color: "var(--text-2)" }}>Run a starter, or configure its format and crew to save your own agent for this workspace.</p>
-        <div className="pv-grid pv-grid--2">
-          {templates.map((agent) => <AgentCard key={agent.slug} agent={agent} onEdit={setEditing} onRun={onRun} />)}
-        </div>
-      </section> : null}
-      {agents.length > 0 ? <h3 style={{ marginBottom: "var(--space-3)" }}>Saved agents</h3> : null}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 300px), 1fr))", gap: "var(--space-4)" }}>
-        {agents.map((a) => (
-          <AgentCard key={a.id} agent={a} onEdit={setEditing} onRun={onRun} />
-        ))}
-      </div>
-    </div>
+        {!loading && templates.length ? (
+          <section aria-labelledby={`${headingId}-starter`} className="space-y-3">
+            <div className="space-y-1">
+              <h3 id={`${headingId}-starter`} className="text-sm font-semibold text-foreground">Starter agents</h3>
+              <p className="text-sm text-muted-foreground">Run a starter, or configure its format and crew to save your own agent for this workspace.</p>
+            </div>
+            <div className={AGENT_GRID}>
+              {templates.map((agent) => <AgentCard key={agent.slug} agent={agent} onEdit={setEditing} onRun={onRun} />)}
+            </div>
+          </section>
+        ) : null}
+
+        {!loading && agents.length > 0 ? (
+          <section aria-labelledby={`${headingId}-saved`} className="space-y-3">
+            <h3 id={`${headingId}-saved`} className="text-sm font-semibold text-foreground">Saved agents</h3>
+            <div className={AGENT_GRID}>
+              {agents.map((a) => <AgentCard key={a.id} agent={a} onEdit={setEditing} onRun={onRun} />)}
+            </div>
+          </section>
+        ) : null}
+
+        {!loading && !error && !templates.length && !agents.length ? (
+          <p className="text-sm text-muted-foreground">No agents yet. Create one with New agent.</p>
+        ) : null}
+      </CardContent>
+    </Card>
   );
 }

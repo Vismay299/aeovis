@@ -1,6 +1,7 @@
 "use client";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { formatCredits } from "@/components/app/cost/CostReviewDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,8 +26,17 @@ const STATUS_BADGE: Record<
   past_due: { label: "Past due", variant: "warning" },
   halted: { label: "Paused", variant: "destructive" },
   cancelled: { label: "Cancelled", variant: "outline" },
-  comped: { label: "Comped", variant: "info" },
+  comped: { label: "Complimentary", variant: "info" },
 };
+
+/**
+ * The price shown after the plan's brands and credits. A complimentary plan is
+ * never charged, so it never shows the trial wording or a stored price.
+ */
+export function planPriceText(overview: Pick<ManagedBillingOverview, "status" | "plan">): string {
+  if (overview.status === "comped") return "No charge";
+  return overview.plan?.display ?? "";
+}
 
 function ExternalAction({ href, children }: { href: string; children: string }) {
   return (
@@ -68,9 +78,12 @@ export function PlanCard({
     status === "halted" ||
     status === "comped";
   const showPlan = hasActivePlan && Boolean(plan);
+  // A complimentary plan is granted by Perceev and has no payment to stop, so
+  // it is never offered "Cancel plan" (the server refuses it as well).
   const canCancel =
     isAccountOwner &&
     hasActivePlan &&
+    status !== "comped" &&
     !cancelAtPeriodEnd;
   const reauthHref = pending?.reauthorizeUrl ?? reauthorizeUrl;
 
@@ -115,8 +128,19 @@ export function PlanCard({
         {showPlan && plan ? (
           <div className="space-y-1">
             <p className="text-base font-medium">
-              {`${pluralBrands(plan.brands)} · ${plan.credits.toLocaleString("en-US")} credits a month · ${plan.display}`}
+              {[
+                pluralBrands(plan.brands),
+                `${formatCredits(plan.credits)} a month`,
+                planPriceText(overview),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
+            {status === "comped" && plan.credits > 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Your plan credits refresh every month.
+              </p>
+            ) : null}
             {period?.end ? (
               <p className="text-sm text-muted-foreground">
                 {cancelAtPeriodEnd
@@ -132,7 +156,7 @@ export function PlanCard({
             <p>
               {`From ${formatBillingDate(pending.effectiveAt)}: ${pluralBrands(
                 pending.brands,
-              )} · ${pending.credits.toLocaleString("en-US")} credits`}
+              )} · ${formatCredits(pending.credits)}`}
             </p>
             {pending.needsReauthorization && reauthHref ? (
               <ExternalAction href={reauthHref}>

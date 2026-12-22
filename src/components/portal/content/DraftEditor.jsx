@@ -160,7 +160,7 @@ export default function DraftEditor({ brandKey, itemId, generating, onClose, onC
   }
 
   return (
-    <section className="pv-card overflow-hidden rounded-xl border border-border bg-card shadow-sm" aria-label="Draft editor">
+    <section data-slot="card" className="overflow-hidden rounded-xl border border-border bg-card shadow-sm" aria-label="Draft editor">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-2.5">
         <Button variant="ghost" size="sm" icon={ArrowLeft} onClick={() => onClose()}>All drafts</Button>
         {item ? <Tabs items={MODES} value={mode} onChange={setMode} label="Draft view" /> : null}

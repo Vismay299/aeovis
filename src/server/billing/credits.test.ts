@@ -1568,3 +1568,159 @@ test("requireApprovedPrice refuses blocked quotes with 402 creditsRefusal", asyn
     },
   );
 });
+
+test("computeQuoteCredits gives a schedule quote the credits each scheduled scan uses", async () => {
+  const quoteFor = (questions: number) =>
+    computeQuoteCredits({
+      admin: strictAdmin,
+      brandKey: "acme",
+      action: "ai_visibility.schedule.save",
+      input: { scheduleInterval: "weekly" },
+      quote: scanQuote(questions, { chatgpt: questions, perplexity: questions }, {
+        action: "ai_visibility.schedule.save",
+      }),
+      env: {},
+      now: NOW,
+      state: managedState({ balance: { available: 1000 } }),
+    });
+
+  // 30 questions: the weekly allowance covers the whole scheduled scan.
+  const covered = await quoteFor(30);
+  assert.equal(covered?.required, 0);
+  assert.equal(covered?.blocked, null);
+  assert.deepEqual(covered?.scheduledScan, { full: 30 * 1 + 30 * 10, includedWeekly: 0 });
+
+  // 40 questions: the 10 extra questions per engine are charged each week.
+  const extra = await quoteFor(40);
+  assert.equal(extra?.required, 0);
+  assert.deepEqual(extra?.scheduledScan, { full: 40 * 1 + 40 * 10, includedWeekly: 10 * 1 + 10 * 10 });
+});
+
+test("computeQuoteCredits adds no scheduledScan to other actions", async () => {
+  const result = await computeQuoteCredits({
+    admin: strictAdmin,
+    brandKey: "acme",
+    action: "keywords.research.run",
+    input: {},
+    quote: makeQuote({ totalUsd: 0.05 }),
+    env: {},
+    now: NOW,
+    state: managedState({ balance: { available: 100 } }),
+  });
+  assert.equal("scheduledScan" in (result ?? {}), false);
+});
+
+test("computeQuoteCredits names the credits of each scheduled run for free tracker saves (qa13-2)", async () => {
+  const base = { admin: strictAdmin, brandKey: "acme", env: {}, now: NOW, state: managedState({ balance: { available: 500 } }) };
+  const snapshots = await computeQuoteCredits({
+    ...base,
+    action: "backlinks.snapshots.track",
+    input: { interval: "weekly" },
+    quote: makeQuote({
+      action: "backlinks.snapshots.track",
+      totalUsd: 0.024036,
+      monthly: { interval: "weekly", runsPerMonth: 4, totalUsd: 0.096144 },
+    }),
+  });
+  assert.equal(snapshots?.required, 0);
+  // max(5, floorCredits(0.024036)) = max(5, 10) = 10, as backlinks/jobs.ts charges.
+  assert.deepEqual(snapshots?.scheduledRun, { credits: 10, interval: "weekly", runsPerMonth: 4 });
+
+  const ranks = await computeQuoteCredits({
+    ...base,
+    action: "rank_tracking.config.save",
+    input: {},
+    quote: makeQuote({
+      action: "rank_tracking.config.save",
+      totalUsd: 0.5,
+      units: [
+        { key: "keywords", label: "keywords", count: 25 },
+        { key: "devices", label: "devices", count: 2 },
+      ],
+      monthly: { interval: "daily", runsPerMonth: 30, totalUsd: 15 },
+    }),
+  });
+  // Scheduled checks run queued: 1 credit per keyword per device.
+  assert.deepEqual(ranks?.scheduledRun, { credits: 50, interval: "daily", runsPerMonth: 30 });
+
+  const manual = await computeQuoteCredits({
+    ...base,
+    action: "rank_tracking.config.save",
+    input: {},
+    quote: makeQuote({ action: "rank_tracking.config.save", monthly: null }),
+  });
+  assert.equal("scheduledRun" in (manual ?? {}), false);
+});
+
+test("computeQuoteCredits charges an explore quote only for the models it will ask", async () => {
+  const result = await computeQuoteCredits({
+    admin: strictAdmin,
+    brandKey: "acme",
+    action: "ai_visibility.explore.run",
+    input: { models: ["chatgpt", "gemini", "perplexity"] },
+    quote: makeQuote({
+      action: "ai_visibility.explore.run",
+      totalUsd: 0.13,
+      units: [
+        { key: "models", label: "models", count: 3 },
+        { key: "reused", label: "reused answers", count: 0 },
+      ],
+      billableModels: ["chatgpt", "perplexity"],
+    } as QuoteOver),
+    env: {},
+    now: NOW,
+    state: managedState({ balance: { available: 500 } }),
+  });
+  assert.equal(result?.required, 60);
+});
+
+test("computeQuoteCredits names the follow-up page a backlink lookup also charges (qa13-1)", async () => {
+  const quoteFor = (available: number) =>
+    computeQuoteCredits({
+      admin: strictAdmin,
+      brandKey: "acme",
+      action: "backlinks.lookup.run",
+      input: {},
+      quote: makeQuote({
+        action: "backlinks.lookup.run",
+        totalUsd: 0.087012,
+        followUpCharges: [{ action: "backlinks.page", label: "the first 50 backlinks", usd: 0.0258 }],
+      } as QuoteOver),
+      env: {},
+      now: NOW,
+      state: managedState({ balance: { available } }),
+    });
+  const result = await quoteFor(500);
+  // The lookup itself still charges 35; the rows page (charged separately as
+  // backlinks.page) is max(1, ceil(0.0258 × 400)) = 11.
+  assert.equal(result?.required, 35);
+  assert.deepEqual(result?.alsoCharged, [{ label: "the first 50 backlinks", credits: 11 }]);
+  assert.equal(result?.blocked, null);
+
+  // 40 available covers the lookup but not the click: refuse before spending.
+  const short = await quoteFor(40);
+  assert.equal(short?.blocked?.code, "insufficient_credits");
+});
+
+test("computeQuoteCredits does not price a lookup's first page twice above the credit floor", async () => {
+  const result = await computeQuoteCredits({
+    admin: strictAdmin,
+    brandKey: "acme",
+    action: "backlinks.lookup.run",
+    input: {},
+    quote: makeQuote({
+      action: "backlinks.lookup.run",
+      // $0.15 of lookup work plus a $0.05 first page that backlinks.page charges itself.
+      totalUsd: 0.2,
+      followUpCharges: [{ action: "backlinks.page", label: "the first 50 backlinks", usd: 0.05 }],
+    } as QuoteOver),
+    env: {},
+    now: NOW,
+    state: managedState({ balance: { available: 1000 } }),
+  });
+  // Lookup: max(35, ceil(0.15 × 400)) = 60, not ceil(0.2 × 400) = 80.
+  assert.equal(result?.required, 60);
+  // Page: max(1, ceil(0.05 × 400)) = 20.
+  assert.deepEqual(result?.alsoCharged, [{ label: "the first 50 backlinks", credits: 20 }]);
+  assert.equal(result?.sufficient, true);
+});

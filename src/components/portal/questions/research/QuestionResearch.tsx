@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { CostReviewDialog } from "@/components/app/cost/CostReviewDialog";
+import { CostReviewDialog, quoteCreditsOf, creditsAmountLabel } from "@/components/app/cost/CostReviewDialog";
 import { usePriceQuote } from "@/components/app/cost/usePriceQuote";
 import { formatUsd } from "@/shared/pricing";
 import type { QuestionsState } from "../hooks/useQuestions";
@@ -79,6 +79,10 @@ export function QuestionResearch({
 
   const selectedCount = Object.values(selected).filter(Boolean).length;
   const topics = state.topics.map((t) => t.name);
+  const keywordTopic = titleCase(keyword.trim());
+  const topicValue = topic || keywordTopic;
+  const topicItems = Array.from(new Set([...(topics.length ? topics : ["General"]), ...(keywordTopic ? [keywordTopic] : [])]))
+    .map((t) => ({ value: t, label: t }));
 
   async function addSelected() {
     const rows = (result?.questions || []).filter((q: any) => selected[q.text]);
@@ -100,7 +104,8 @@ export function QuestionResearch({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent fullScreenOnMobile className="max-w-4xl">
+        {/* sm:max-w-4xl, not max-w-4xl: the primitive's sm:max-w-sm wins otherwise. */}
+        <DialogContent fullScreenOnMobile className="sm:max-w-4xl">
           <DialogHeader><DialogTitle>Research questions</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
             <div className="flex flex-wrap items-end gap-2">
@@ -111,7 +116,9 @@ export function QuestionResearch({
               <Button onClick={() => setCostOpen(true)} disabled={!keyword.trim() || searching}>
                 {searching ? "Searching…" : "Search"}
               </Button>
-              {typeof (quote.data as any)?.totalUsd === "number" ? (
+              {quoteCreditsOf(quote.data as any) ? (
+                <span className="text-sm text-muted-foreground">Uses {creditsAmountLabel(quoteCreditsOf(quote.data as any)!)}</span>
+              ) : typeof (quote.data as any)?.totalUsd === "number" ? (
                 <span className="text-sm text-muted-foreground">Up to {formatUsd((quote.data as any).totalUsd)}</span>
               ) : null}
             </div>
@@ -127,6 +134,7 @@ export function QuestionResearch({
               <p className="text-sm text-muted-foreground">You researched this on {result.recent.entryDate}: {result.recent.summary}</p>
             ) : null}
             <QuestionResearchTable
+              searched={Boolean(result)}
               questions={result?.questions || []}
               selected={selected}
               onSelectedChange={setSelected}
@@ -134,16 +142,19 @@ export function QuestionResearch({
           </div>
           <DialogFooter className="flex flex-wrap items-center gap-2 sm:justify-between">
             <div className="flex items-center gap-2">
-              <Label>Topic</Label>
-              <Select value={topic || titleCase(keyword || "")} onValueChange={(v) => setTopic(v ?? "")}>
-                <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
+              <Label htmlFor="research-topic">Topic</Label>
+              <Select value={topicValue || null} items={topicItems} onValueChange={(v) => setTopic(v ?? "")}>
+                <SelectTrigger id="research-topic" aria-label="Topic for added questions" className="w-[180px]">
+                  <SelectValue placeholder="Choose a topic" />
+                </SelectTrigger>
                 <SelectContent>
-                  {(topics.length ? topics : ["General"]).map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                  {keyword ? <SelectItem value={titleCase(keyword)}>{titleCase(keyword)}</SelectItem> : null}
+                  {topicItems.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
-            <Button onClick={addSelected} disabled={selectedCount === 0}>Add {selectedCount} questions</Button>
+            <Button onClick={addSelected} disabled={selectedCount === 0}>
+              {selectedCount === 0 ? "Add questions" : selectedCount === 1 ? "Add 1 question" : `Add ${selectedCount} questions`}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

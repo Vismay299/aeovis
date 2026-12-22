@@ -98,7 +98,9 @@ function makeKeywordColumn(
       />
     ),
     cell: ({ row }) => (
-      <div className="flex items-center gap-1.5">
+      // The table scrolls sideways on a phone, so the keyword keeps a
+      // readable width instead of wrapping word by word.
+      <div className="flex min-w-48 items-center gap-1.5">
         <PinButton
           pinned={row.original.pinned}
           onClick={() =>

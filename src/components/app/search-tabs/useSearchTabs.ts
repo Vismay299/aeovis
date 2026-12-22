@@ -9,7 +9,6 @@ import {
   EMPTY_TABS,
   closeTabState,
   markViewedState,
-  openTabState,
   parseStoredState,
   searchTabsStorageKey,
   setActiveState,
@@ -17,6 +16,7 @@ import {
   type SearchTab,
   type TabsState,
 } from "@/shared/query/searchTabsState";
+import { dedupeTabsByLabel, openOrReuseTabState } from "./searchTabLabels";
 
 const CHANGE_EVENT = "perceev:search-tabs-change";
 const stateCache = new Map<string, TabsState<any>>();
@@ -51,7 +51,7 @@ export function useSearchTabs<I>(
     try {
       const raw = window.sessionStorage.getItem(key);
       if (!raw) return EMPTY_TABS;
-      return parseStoredState(JSON.parse(raw), parseInput);
+      return dedupeTabsByLabel(parseStoredState(JSON.parse(raw), parseInput));
     } catch {
       return EMPTY_TABS;
     }
@@ -97,7 +97,7 @@ export function useSearchTabs<I>(
   const openTab = useCallback(
     ({ label, input }: { label: string; input: I }) => {
       update((current) =>
-        openTabState(current, {
+        openOrReuseTabState(current, {
           label,
           input,
           id: generateTabId(),

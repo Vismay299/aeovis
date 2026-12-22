@@ -536,7 +536,17 @@ export function KeywordSuggestionStep({
               {selectedForDetail.length} keywords on{" "}
               {devicesLabel(devices)}, checked {scheduleInterval}
             </p>
-            <MonthlyProjection monthly={quote.monthly} />
+            <MonthlyProjection
+              monthly={quote.monthly}
+              // Scheduled checks run queued: 1 credit per keyword per device
+              // (rate card: rank_tracking.check.run).
+              creditsPerRun={
+                quote.credits
+                  ? (quote.units.find((u) => u.key === "keywords")?.count ?? 0) *
+                    (quote.units.find((u) => u.key === "devices")?.count ?? 1)
+                  : null
+              }
+            />
           </>
         )}
         onConfirm={(maxUsd) => void handleSave(maxUsd)}

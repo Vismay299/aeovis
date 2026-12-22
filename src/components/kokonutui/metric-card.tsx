@@ -397,7 +397,11 @@ function Breakdown({
               <span
                 className={cn(
                   "size-2 shrink-0 rounded-full",
-                  focus === i ? "bg-primary" : "bg-muted-foreground/40"
+                  // The series' own colour: the plotted line is these
+                  // segments together, or the one in focus.
+                  focus === null || focus === i
+                    ? "bg-chart-you"
+                    : "bg-chart-you/40"
                 )}
               />
               <span className="flex-1 truncate text-muted-foreground">
@@ -618,12 +622,15 @@ export default function MetricCard({
       )}
     >
       <div className="flex items-center justify-between gap-4">
-        <p className="truncate text-muted-foreground text-sm">
+        <h2
+          className="truncate text-base text-card-foreground leading-snug"
+          data-slot="card-title"
+        >
           {label}
           {focus !== null && (
-            <span className="text-foreground"> · {segments[focus]}</span>
+            <span className="text-muted-foreground"> · {segments[focus]}</span>
           )}
-        </p>
+        </h2>
         <div className="relative flex shrink-0 rounded-full bg-muted p-0.5 text-xs">
           {/* One pill slides between the periods. */}
           <span
@@ -737,19 +744,19 @@ export default function MetricCard({
           />
           {/* The area only fills the part being read. */}
           <path
-            className="fill-primary/10"
+            className="fill-chart-you/10"
             clipPath={`url(#${clipId})`}
             d={info.paths.area}
           />
           <path
-            className="fill-none stroke-primary/30"
+            className="fill-none stroke-chart-you/30"
             d={info.paths.current}
             strokeLinecap="round"
             strokeWidth={2}
             vectorEffect="non-scaling-stroke"
           />
           <path
-            className="fill-none stroke-primary"
+            className="fill-none stroke-chart-you"
             clipPath={`url(#${clipId})`}
             d={info.paths.current}
             strokeLinecap="round"
@@ -770,7 +777,7 @@ export default function MetricCard({
               aria-hidden
               className={cn(
                 "pointer-events-none absolute size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full",
-                lit ? "bg-primary" : "bg-primary/30"
+                lit ? "bg-chart-you" : "bg-chart-you/30"
               )}
               data-scan-day={info.current[i].date}
               key={info.current[i].date}
@@ -819,7 +826,7 @@ export default function MetricCard({
             {dayValue !== null && dayValue !== undefined && (
               <div
                 aria-hidden
-                className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary ring-4 ring-card"
+                className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-chart-you ring-4 ring-card"
                 style={{ left: `${pct(span.lo)}%`, top: topOf(dayValue) }}
               />
             )}

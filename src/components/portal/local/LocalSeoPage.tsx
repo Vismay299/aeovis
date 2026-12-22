@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { z } from "zod";
 import { PageHeader } from "@/components/app/PageHeader";
 import { NavTabButton, NavTabs } from "@/components/app/NavTabs";
@@ -79,6 +79,23 @@ export function LocalSeoPage({
 
   const activeTab = urlState.tab;
 
+  // At narrow widths the six tabs overflow their strip. Keep the current one
+  // in view (a deep link to `?tab=results` otherwise opens with it hidden).
+  // Only the strip scrolls; the page does not move.
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const nav = tabsRef.current?.querySelector("nav");
+    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !active) return;
+    const navBox = nav.getBoundingClientRect();
+    const tabBox = active.getBoundingClientRect();
+    if (tabBox.left < navBox.left) {
+      nav.scrollLeft += tabBox.left - navBox.left - 8;
+    } else if (tabBox.right > navBox.right) {
+      nav.scrollLeft += tabBox.right - navBox.right + 8;
+    }
+  }, [activeTab, ownBusiness?.id]);
+
   return (
     <div className="space-y-6" data-slot="local-seo-page">
       <PageHeader
@@ -112,10 +129,13 @@ export function LocalSeoPage({
             onRemoveCompetitor={removeBusiness}
             onRefreshProfile={refreshProfile}
             isRefreshingProfile={isRefreshingProfile}
+            // The Profile tab has its own "Load full profile" action.
+            showProfileAction={activeTab !== "profile"}
           />
 
           {ownBusiness && (
             <div className="space-y-6">
+              <div ref={tabsRef}>
               <NavTabs label="Local SEO sections">
                 {TABS.map((t) => (
                   <NavTabButton
@@ -127,6 +147,7 @@ export function LocalSeoPage({
                   </NavTabButton>
                 ))}
               </NavTabs>
+              </div>
 
               {selectedBusiness && (
                 <div data-slot="tab-content">

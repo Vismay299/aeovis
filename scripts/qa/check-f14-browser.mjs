@@ -61,6 +61,9 @@ const port = parseInt(origin.port || "3328", 10);
 const output = path.resolve(outputDirArg);
 await mkdir(output, { recursive: true });
 
+// Each row checkbox names its keyword; the header one is "Select all rows".
+const ROW_CHECKBOX = /^Select (?!all rows$)/;
+
 async function waitForServer(targetPort, timeoutMs = 30000) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
@@ -733,7 +736,7 @@ try {
       );
       await page.getByText("oversized t shirt").waitFor({ state: "visible", timeout: 15000 });
 
-      const rowCheckboxes = page.getByRole("checkbox", { name: "Select row" });
+      const rowCheckboxes = page.getByRole("checkbox", { name: ROW_CHECKBOX });
       await rowCheckboxes.nth(0).click();
       await rowCheckboxes.nth(1).click();
 
@@ -800,7 +803,7 @@ try {
 
       // A market change re-reads the overview; select a row again on the reloaded page.
       await page.getByText("oversized t shirt").waitFor({ state: "visible", timeout: 15000 });
-      await page.getByRole("checkbox", { name: "Select row" }).nth(0).click();
+      await page.getByRole("checkbox", { name: ROW_CHECKBOX }).nth(0).click();
 
       const disabledSave = page.getByRole("button", { name: "Save keywords" });
       await disabledSave.waitFor({ state: "visible", timeout: 10000 });
@@ -861,7 +864,7 @@ try {
           waitUntil: "networkidle",
         });
         await second.page.getByText("oversized t shirt").waitFor({ state: "visible", timeout: 15000 });
-        await second.page.getByRole("checkbox", { name: "Select row" }).nth(0).click();
+        await second.page.getByRole("checkbox", { name: ROW_CHECKBOX }).nth(0).click();
         await second.page.getByRole("toolbar", { name: "Bulk actions" }).waitFor({
           state: "visible",
           timeout: 10000,
@@ -928,7 +931,7 @@ try {
           { waitUntil: "networkidle" },
         );
         await third.page.getByText("oversized t shirt").waitFor({ state: "visible", timeout: 15000 });
-        await third.page.getByRole("checkbox", { name: "Select row" }).nth(0).click();
+        await third.page.getByRole("checkbox", { name: ROW_CHECKBOX }).nth(0).click();
 
         const noDataSave = third.page.getByRole("button", { name: "Save keywords" });
         await noDataSave.waitFor({ state: "visible", timeout: 10000 });
@@ -1955,7 +1958,7 @@ try {
 
       // Select one row so the bulk action bar is on screen: it is the phone-width
       // control set that used to overflow.
-      await page.getByRole("checkbox", { name: "Select row" }).first().click();
+      await page.getByRole("checkbox", { name: ROW_CHECKBOX }).first().click();
       const bulkBar = page.getByRole("toolbar", { name: "Bulk actions" });
       await bulkBar.waitFor({ state: "visible", timeout: 10000 });
 

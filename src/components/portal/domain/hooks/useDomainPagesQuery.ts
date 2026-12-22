@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { keys, stableStringify } from "@/shared/query/keys";
 import { fetchJson } from "@/shared/query/fetchJson";
 import { toPageSortMode } from "@/shared/domain";
+import type { DomainRowsNotCachedResponse } from "./useDomainKeywordsQuery";
 import type { ResearchScope } from "@/shared/researchScope";
 import type {
   DomainSortMode,
@@ -22,7 +23,9 @@ export type DomainPageItem = {
   keywords: number;
 };
 
-export type DomainPagesResponse = {
+export type DomainPagesResponse = DomainPagesOkResponse | DomainRowsNotCachedResponse;
+
+export type DomainPagesOkResponse = {
   status: "ok";
   domain: string;
   page: number;

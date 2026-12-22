@@ -55,7 +55,7 @@ export default function ScanForm({ size = "lg", testId }) {
           aria-describedby={error ? `${id}-err` : undefined}
         />
         <Magnet padding={40} magnetStrength={6} wrapperClassName="lp2-scan__magnet">
-          <button type="submit" className="lp2-btn">
+          <button type="submit" className="lp2-btn" aria-label="Run free scan">
             <span>Run free scan</span>
             <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
           </button>

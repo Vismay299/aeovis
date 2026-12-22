@@ -3,11 +3,16 @@
 // Modified for Perceev. See THIRD_PARTY_NOTICES.md.
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Sign-in problem | Perceev" };
 
 import Link from "next/link";
 import AuthLayout from "@/components/portal/AuthLayout";
 import { authErrorCopy, isAuthErrorCode } from "@/shared/auth-errors";
 import { firstParam, normalizeAuthRedirect, signInHref } from "@/shared/auth-redirect";
+
+// F24-AC-10 shows the code for support, but only where it adds something:
+// "unknown" tells a customer nothing and an expired link is fully explained.
+const SILENT_CODES = new Set(["unknown", "link_expired"]);
 
 export default async function AuthErrorPage({ searchParams }) {
   const params = await searchParams;
@@ -22,7 +27,7 @@ export default async function AuthErrorPage({ searchParams }) {
       title={copy.title}
       titleId="auth-error-title"
       subtitle={copy.description}
-      footer={<p className="font-mono text-xs text-muted-foreground">Code: {error}</p>}
+      footer={SILENT_CODES.has(error) ? null : <p className="font-mono text-xs text-muted-foreground">Code: {error}</p>}
     >
       <div className="space-y-4">
         <Link

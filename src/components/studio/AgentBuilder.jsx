@@ -1,26 +1,19 @@
 "use client";
 
-import { useState } from "react";
-import { Loader2, Save, Trash2, ArrowLeft, Check } from "lucide-react";
-import { Card } from "@/components/perceev/Card";
-import { Badge } from "@/components/perceev/Badge";
-import { Button } from "@/components/perceev/Button";
-import { Input } from "@/components/perceev/Input";
-import { Select } from "@/components/perceev/Select";
+import { useId, useState } from "react";
+import { Save, Trash2, ArrowLeft } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/shared/utils";
 import { CrewCanvas } from "./CrewCanvas";
+import { CHANNEL_LABELS, CHANNEL_OPTIONS } from "./agentLabels";
 
-const labelStyle = {
-  display: "block",
-  fontFamily: "var(--font-sans)",
-  fontSize: "13px",
-  fontWeight: 600,
-  textTransform: "none",
-  letterSpacing: "normal",
-  color: "var(--text-2)",
-  marginBottom: "var(--space-2)",
-};
-
-const CHANNELS = ["website", "blog", "linkedin", "x", "newsletter", "other"];
+const YES_NO = { true: "Yes", false: "No" };
 
 // Review dimensions the operator can emphasize, per base pipeline.
 const EMPHASIS_DIMS = {
@@ -58,6 +51,7 @@ export function AgentBuilder({ brand, formats, blocks, defaultPipelines, agent, 
     pipeline: agent?.pipeline || null,
     block_config: agent?.block_config || {},
   }));
+  const id = useId();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
 
@@ -123,173 +117,186 @@ export function AgentBuilder({ brand, formats, blocks, defaultPipelines, agent, 
   };
 
   return (
-    <div style={{ maxWidth: "760px" }} data-testid="agent-builder">
-      <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", marginBottom: "var(--space-5)" }}>
-        <Button variant="secondary" size="sm" onClick={onCancel}>
-          <ArrowLeft size={14} /> Agents
+    <div className="max-w-3xl space-y-5" data-testid="agent-builder">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant="outline" onClick={onCancel}>
+          <ArrowLeft aria-hidden="true" /> Agents
         </Button>
-        <h3 style={{ fontFamily: "var(--font-sans)", fontSize: "17px", fontWeight: 600, color: "var(--text-1)" }}>
-          {isEdit ? `Edit ${agent.name}` : "New agent"}
-        </h3>
-        {isBuiltin && <Badge variant="muted">{agent.is_template ? "Starter · saves as your own agent" : "built-in"}</Badge>}
+        <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+          <h2 className="text-lg font-semibold leading-snug text-foreground">
+            {isEdit ? `Edit ${agent.name}` : "New agent"}
+          </h2>
+          {isBuiltin ? <Badge variant="secondary">{agent.is_template ? "Starter · saves as your own agent" : "Built-in"}</Badge> : null}
+        </div>
       </div>
 
-      <Card variant="flush" style={{ padding: "var(--space-6)", display: "flex", flexDirection: "column", gap: "var(--space-6)" }}>
-        {/* Identity */}
-        <div style={{ display: "flex", gap: "var(--space-4)", alignItems: "flex-end" }}>
-          <div style={{ width: "72px" }}>
-            <label style={labelStyle}>Icon</label>
-            <input
-              aria-label="Agent icon"
-              data-testid="agent-emoji"
-              value={form.emoji}
-              onChange={(e) => set("emoji", e.target.value.slice(0, 4))}
-              className="inp" style={{ textAlign: "center", fontSize: "24px", padding: "6px" }}
+      <Card>
+        <CardContent className="flex flex-col gap-6">
+          {/* Identity */}
+          <div className="flex items-end gap-4">
+            <div className="w-[72px] shrink-0 space-y-2">
+              <Label htmlFor={`${id}-emoji`}>Icon</Label>
+              <Input
+                id={`${id}-emoji`}
+                aria-label="Agent icon"
+                data-testid="agent-emoji"
+                value={form.emoji}
+                onChange={(e) => set("emoji", e.target.value.slice(0, 4))}
+                className="h-12 px-1 text-center text-2xl md:text-2xl"
+              />
+            </div>
+            <div className="min-w-0 flex-1 space-y-2">
+              <Label htmlFor={`${id}-name`}>Agent name</Label>
+              <Input
+                id={`${id}-name`}
+                data-testid="agent-name"
+                value={form.name}
+                onChange={(e) => set("name", e.target.value)}
+                placeholder="e.g. Listicle Writer"
+                className="h-12"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor={`${id}-description`}>What it does (one line)</Label>
+            <Textarea
+              id={`${id}-description`}
+              data-testid="agent-description"
+              value={form.description}
+              onChange={(e) => set("description", e.target.value)}
+              rows={2}
+              placeholder="Ranked, scannable lists optimized to get lifted item-by-item by AI engines."
             />
           </div>
-          <Input
-            label="Agent name"
-            data-testid="agent-name"
-            value={form.name}
-            onChange={(e) => set("name", e.target.value)}
-            placeholder="e.g. Listicle Writer"
-            style={{ flex: 1 }}
-          />
-        </div>
 
-        <div>
-          <label style={labelStyle}>What it does (one line)</label>
-          <textarea
-            aria-label="What it does (one line)"
-            data-testid="agent-description"
-            value={form.description}
-            onChange={(e) => set("description", e.target.value)}
-            rows={2}
-            className="inp"
-            placeholder="Ranked, scannable lists optimized to get lifted item-by-item by AI engines."
-          />
-        </div>
-
-        {/* Format picker — the "what" */}
-        <div>
-          <label style={labelStyle}>Output format (what to build)</label>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: "var(--space-2)" }}>
-            {(formats || []).map((f) => {
-              const active = form.format === f.key;
-              return (
-                <button
-                  key={f.key}
-                  data-testid={`agent-format-${f.key}`}
-                  onClick={() => pickFormat(f)}
-                  title={f.blurb}
-                  style={{
-                    textAlign: "left",
-                    padding: "var(--space-3)",
-                    borderRadius: "var(--radius-1)",
-                    border: `1px solid ${active ? "var(--accent-border)" : "var(--border-1)"}`,
-                    background: active ? "var(--accent-soft)" : "var(--bg-1)",
-                    cursor: "pointer",
-                    transition: "all var(--dur-fast)",
-                  }}
-                >
-                  <div style={{ fontSize: "18px" }}>{f.emoji}</div>
-                  <div style={{ fontSize: "12px", fontWeight: 600, color: active ? "var(--accent-text)" : "var(--text-1)", marginTop: "2px" }}>
-                    {f.label}
-                  </div>
-                  <div style={{ fontSize: "10px", color: "var(--text-3)", marginTop: "2px", lineHeight: 1.35 }}>{f.blurb}</div>
-                </button>
-              );
-            })}
-          </div>
-          <div style={{ fontSize: "11px", color: "var(--text-3)", marginTop: "var(--space-2)" }}>
-            Runs on the <strong>{base === "linkedin_post" ? "social" : "GEO citation"}</strong> pipeline.
-          </div>
-        </div>
-
-        {/* Format-specific config */}
-        {selectedFormat.config_schema && (
-          <div style={{ display: "flex", gap: "var(--space-4)", flexWrap: "wrap" }}>
-            {Object.entries(selectedFormat.config_schema).map(([key, schema]) => (
-              <div key={key} style={{ minWidth: "140px" }}>
-                <label style={labelStyle}>{schema.label}</label>
-                {schema.type === "bool" ? (
-                  <Select
-                    value={String(form.format_config[key] ?? schema.default)}
-                    onChange={(e) => set("format_config", { ...form.format_config, [key]: e.target.value === "true" })}
+          {/* Format picker — the "what" */}
+          <fieldset className="space-y-2">
+            <legend className="mb-2 text-sm font-medium">Output format (what to build)</legend>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
+              {(formats || []).map((f) => {
+                const active = form.format === f.key;
+                return (
+                  <button
+                    key={f.key}
+                    type="button"
+                    data-testid={`agent-format-${f.key}`}
+                    onClick={() => pickFormat(f)}
+                    aria-pressed={active}
+                    className={cn(
+                      "rounded-lg border p-3 text-left transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                      active ? "border-primary/40 bg-primary/10" : "border-border bg-background hover:bg-muted",
+                    )}
                   >
-                    <option value="true">Yes</option>
-                    <option value="false">No</option>
-                  </Select>
-                ) : (
-                  <Input
-                    type="number"
-                    value={form.format_config[key] ?? schema.default}
-                    onChange={(e) => set("format_config", { ...form.format_config, [key]: Number(e.target.value) })}
-                  />
-                )}
-              </div>
-            ))}
-          </div>
-        )}
+                    <span className="block text-lg" aria-hidden="true">{f.emoji}</span>
+                    <span className={cn("mt-0.5 block text-sm font-semibold", active ? "text-primary" : "text-foreground")}>{f.label}</span>
+                    <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{f.blurb}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Runs on the <strong className="font-semibold text-foreground">{base === "linkedin_post" ? "social" : "GEO citation"}</strong> pipeline.
+            </p>
+          </fieldset>
 
-        {/* The crew — composable pipeline */}
-        <CrewCanvas
-          blocks={blocks}
-          pipeline={form.pipeline || defaultPipelines?.[base] || ["coordinate", "research", "benchmark", "draft", "review"]}
-          blockConfig={form.block_config}
-          onChange={(pipeline) => set("pipeline", pipeline)}
-          onConfigChange={(cfg) => set("block_config", cfg)}
-        />
-
-        {/* Where + length */}
-        <div style={{ display: "flex", gap: "var(--space-4)", flexWrap: "wrap" }}>
-          <div style={{ flex: 1, minWidth: "180px" }}>
-            <Select label="Channel (where it goes)" value={form.channel} onChange={(e) => set("channel", e.target.value)} data-testid="agent-channel">
-              {CHANNELS.map((c) => (
-                <option key={c} value={c}>{c}</option>
+          {/* Format-specific config */}
+          {selectedFormat.config_schema ? (
+            <div className="flex flex-wrap gap-4">
+              {Object.entries(selectedFormat.config_schema).map(([key, schema]) => (
+                <div key={key} className="min-w-[140px] space-y-2">
+                  <Label htmlFor={`${id}-config-${key}`}>{schema.label}</Label>
+                  {schema.type === "bool" ? (
+                    <Select
+                      items={YES_NO}
+                      value={String(form.format_config[key] ?? schema.default)}
+                      onValueChange={(value) => set("format_config", { ...form.format_config, [key]: value === "true" })}
+                    >
+                      <SelectTrigger id={`${id}-config-${key}`} className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="true">Yes</SelectItem>
+                        <SelectItem value="false">No</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Input
+                      id={`${id}-config-${key}`}
+                      type="number"
+                      value={form.format_config[key] ?? schema.default}
+                      onChange={(e) => set("format_config", { ...form.format_config, [key]: Number(e.target.value) })}
+                    />
+                  )}
+                </div>
               ))}
-            </Select>
+            </div>
+          ) : null}
+
+          {/* The crew — composable pipeline */}
+          <CrewCanvas
+            blocks={blocks}
+            pipeline={form.pipeline || defaultPipelines?.[base] || ["coordinate", "research", "benchmark", "draft", "review"]}
+            blockConfig={form.block_config}
+            onChange={(pipeline) => set("pipeline", pipeline)}
+            onConfigChange={(cfg) => set("block_config", cfg)}
+          />
+
+          {/* Where + length */}
+          <div className="flex flex-wrap gap-4">
+            <div className="min-w-[180px] flex-1 space-y-2">
+              <Label htmlFor={`${id}-channel`}>Channel (where it goes)</Label>
+              <Select items={CHANNEL_LABELS} value={form.channel} onValueChange={(value) => set("channel", value)}>
+                <SelectTrigger id={`${id}-channel`} className="w-full" data-testid="agent-channel">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CHANNEL_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="min-w-[180px] flex-1 space-y-2">
+              <Label htmlFor={`${id}-length`}>Target length</Label>
+              <Input id={`${id}-length`} value={form.length_hint} onChange={(e) => set("length_hint", e.target.value)} placeholder="e.g. 900 words" />
+            </div>
           </div>
-          <Input label="Target length" value={form.length_hint} onChange={(e) => set("length_hint", e.target.value)} placeholder="e.g. 900 words" style={{ flex: 1, minWidth: "180px" }} />
-        </div>
 
-        {/* How — design rules + custom instructions */}
-        <div>
-          <label style={labelStyle}>Design rules (one per line — added to the brand brief's tone rules)</label>
-          <textarea
-            aria-label="Design rules"
-            data-testid="agent-design-rules"
-            value={(form.design_rules || []).join("\n")}
-            onChange={(e) => set("design_rules", e.target.value.split("\n"))}
-            onBlur={(e) => set("design_rules", e.target.value.split("\n").map((s) => s.trim()).filter(Boolean))}
-            rows={3}
-            className="inp"
-            placeholder={"Bold each item name\nNo fluff intros\nOne sentence per idea"}
-          />
-        </div>
+          {/* How — design rules + custom instructions */}
+          <div className="space-y-2">
+            <Label htmlFor={`${id}-design-rules`}>Design rules (one per line, added to the brand brief's tone rules)</Label>
+            <Textarea
+              id={`${id}-design-rules`}
+              data-testid="agent-design-rules"
+              value={(form.design_rules || []).join("\n")}
+              onChange={(e) => set("design_rules", e.target.value.split("\n"))}
+              onBlur={(e) => set("design_rules", e.target.value.split("\n").map((s) => s.trim()).filter(Boolean))}
+              rows={3}
+              placeholder={"Bold each item name\nNo fluff intros\nOne sentence per idea"}
+            />
+          </div>
 
-        <div>
-          <label style={labelStyle}>Custom instructions (freeform — overrides defaults on conflict)</label>
-          <textarea
-            aria-label="Custom instructions"
-            data-testid="agent-custom-instructions"
-            value={form.custom_instructions}
-            onChange={(e) => set("custom_instructions", e.target.value)}
-            rows={3}
-            className="inp"
-            placeholder="Always end with a note that prices change quarterly. Never recommend a specific competitor by name."
-          />
-        </div>
+          <div className="space-y-2">
+            <Label htmlFor={`${id}-instructions`}>Custom instructions (freeform, overrides defaults on conflict)</Label>
+            <Textarea
+              id={`${id}-instructions`}
+              data-testid="agent-custom-instructions"
+              value={form.custom_instructions}
+              onChange={(e) => set("custom_instructions", e.target.value)}
+              rows={3}
+              placeholder="Always end with a note that prices change quarterly. Never recommend a specific competitor by name."
+            />
+          </div>
 
-        {/* Focus — rubric emphasis */}
-        <div>
-          <label style={labelStyle}>What the Editor should weight most</label>
-          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+          {/* Focus — rubric emphasis */}
+          <fieldset className="space-y-3">
+            <legend className="mb-3 text-sm font-medium">What the Editor should weight most</legend>
             {emphasisDims.map(([dim, dimLabel]) => {
               const val = form.rubric_emphasis[dim] ?? 1;
               return (
-                <div key={dim} style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
-                  <span style={{ fontSize: "12px", color: "var(--text-2)", width: "160px", flexShrink: 0 }}>{dimLabel}</span>
+                <div key={dim} className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:flex-nowrap">
+                  <span className="w-full text-xs text-muted-foreground sm:w-40 sm:shrink-0">{dimLabel}</span>
                   <input
                     type="range"
                     aria-label={dimLabel}
@@ -298,30 +305,30 @@ export function AgentBuilder({ brand, formats, blocks, defaultPipelines, agent, 
                     step="0.1"
                     value={val}
                     onChange={(e) => set("rubric_emphasis", { ...form.rubric_emphasis, [dim]: Number(e.target.value) })}
-                    style={{ flex: 1, accentColor: "var(--brand)" }}
+                    className="min-w-0 flex-1 accent-primary"
                   />
-                  <span style={{ fontFamily: "var(--font-mono)", fontSize: "11px", color: val > 1 ? "var(--accent-text)" : "var(--text-3)", width: "32px", textAlign: "right" }}>
+                  <span className={cn("w-9 text-right font-mono text-xs tabular-nums", val > 1 ? "text-primary" : "text-muted-foreground")}>
                     {val.toFixed(1)}×
                   </span>
                 </div>
               );
             })}
-          </div>
-        </div>
+          </fieldset>
 
-        {error && <div style={{ fontSize: "12px", color: "var(--crit)" }}>{error}</div>}
+          {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
 
-        <div style={{ display: "flex", gap: "var(--space-3)", alignItems: "center" }}>
-          <Button variant="primary" size="md" onClick={save} disabled={saving} data-testid="agent-save">
-            {saving ? <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} /> : <Save size={14} />}
-            {isEdit ? "Save changes" : "Create agent"}
-          </Button>
-          {isEdit && !isBuiltin && (
-            <Button variant="danger" size="md" onClick={del} disabled={saving}>
-              <Trash2 size={14} /> Delete
+          <div className="flex flex-wrap items-center gap-3">
+            <Button onClick={save} disabled={saving} pending={saving} data-testid="agent-save">
+              {saving ? null : <Save aria-hidden="true" />}
+              {isEdit ? "Save changes" : "Create agent"}
             </Button>
-          )}
-        </div>
+            {isEdit && !isBuiltin ? (
+              <Button variant="destructive" onClick={del} disabled={saving}>
+                <Trash2 aria-hidden="true" /> Delete
+              </Button>
+            ) : null}
+          </div>
+        </CardContent>
       </Card>
     </div>
   );

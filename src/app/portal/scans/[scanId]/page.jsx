@@ -40,13 +40,25 @@ import { useDebouncedDraft } from "@/components/app/hooks/useDebouncedDraft";
 import { scanReportQueryOptions } from "@/shared/query/portalQueries";
 import { isApiError } from "@/shared/query/fetchJson";
 import { describeError } from "@/shared/query/errors";
-import "@/components/portal/scans/scans.css";
 
 const questionFiltersSchema = z.object({
   view: z.enum(["all", "naming", "missing", "unanswered"]),
   q: z.string().max(200),
   engine: z.string().max(40),
 });
+
+/** The collection outcome in customer words; no internal observation jargon. */
+function collectionSummary(counts) {
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const parts = [`${counts.answered} answered`];
+  if (counts.valid_no_aio > 0) parts.push(`${plural(counts.valid_no_aio, "search", "searches")} where Google showed no AI Overview`);
+  parts.push(`${counts.failed} failed`);
+  if (counts.not_attempted > 0) parts.push(`${counts.not_attempted} not attempted`);
+  const extra = counts.diagnostics > 0
+    ? ` ${plural(counts.diagnostics, "branded check", "branded checks")} also ran and ${counts.diagnostics === 1 ? "is" : "are"} not counted in visibility.`
+    : "";
+  return `${counts.valid} of ${counts.planned} planned answers collected: ${parts.join(", ")}.${extra}`;
+}
 
 function KpiSkeleton() {
   return (
@@ -217,7 +229,7 @@ export default function ScanReportPage() {
             >
               {outcome.outcome === "legacy"
                 ? "Historical collection quality is unknown; no modern qualification is inferred."
-                : `${outcome.counts.valid} of ${outcome.counts.planned} valid observations: ${outcome.counts.answered} answered, ${outcome.counts.valid_no_aio} valid without AIO, ${outcome.counts.failed} failed, ${outcome.counts.not_attempted} not attempted. Diagnostics: ${outcome.counts.diagnostics}.`}
+                : collectionSummary(outcome.counts)}
             </Banner>
             <ExportMenu
               actions={["json"]}
@@ -266,7 +278,7 @@ export default function ScanReportPage() {
           </Banner>
         ) : null}
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 items-stretch gap-3 lg:grid-cols-4">
           {loading ? (
             <>
               <KpiSkeleton />
@@ -277,21 +289,25 @@ export default function ScanReportPage() {
           ) : (
             <>
               <Stat
+                className="h-full"
                 label="AI visibility"
                 value={roundedPct(quality.headline)}
                 suffix="%"
               />
               <Stat
+                className="h-full"
                 label="Answers naming you"
                 value={mentioned}
                 sub={tracked !== null ? `of ${tracked} questions` : undefined}
               />
               <Stat
+                className="h-full"
                 label="Share of voice"
                 value={roundedPct(quality.share)}
                 suffix="%"
               />
               <Stat
+                className="h-full"
                 label="Citation share"
                 value={roundedPct(quality.citation)}
                 suffix="%"
@@ -337,6 +353,7 @@ export default function ScanReportPage() {
             planned={scan?.planned_questions}
             questionIdByQuery={report?.questionIdByQuery}
             scanId={scanId}
+            brandKey={brandKey}
             filters={{ view: filters.view, search, engine: filters.engine }}
             onFiltersChange={(p) => {
               if ("search" in p) setSearch(p.search);

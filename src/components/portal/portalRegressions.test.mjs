@@ -386,7 +386,7 @@ test("the report renders its By engine card from the actual worker payload shape
   const fakeRq = createFakeReactQuery(lifecycle.react);
   const nextLink = { __esModule: true, default: "a" };
   const ui = await compileJsx(path.join(here, "ui.jsx"), { modules: new Map([["next/link", nextLink]]), autoNull: ["lucide-react"] });
-  const cards = await compileJsx(path.join(here, "scans/ReportCards.jsx"), { modules: new Map([["react", React], ["../ui", ui], ["./reportData", reportData], ["./scans.css", {}]]), autoNull: ["lucide-react", "@/components/portal/questions/history/QuestionHistoryLink"] });
+  const cards = await compileJsx(path.join(here, "scans/ReportCards.jsx"), { modules: new Map([["react", React], ["../ui", ui], ["./reportData", reportData], ["./scans.css", {}]]), autoNull: ["lucide-react", "@/components/portal/questions/history/QuestionHistoryLink"], autoStub: ["@/components/ui/", "@/components/app/markdown/MarkdownAnswer"] });
   const { default: ReportPage } = await compileJsx(path.join(here, "../../app/portal/scans/[scanId]/page.jsx"), {
     modules: new Map([
       ["react", lifecycle.react],
@@ -423,7 +423,7 @@ test("the report renders its By engine card from the actual worker payload shape
 
 test("a failed engine is visibly unmeasured even when an older score field contains a number", async () => {
   const ui = await compileJsx(path.join(here, "ui.jsx"), { modules: new Map([["react", React]]), autoNull: ["lucide-react", "next/link"] });
-  const cards = await compileJsx(path.join(here, "scans/ReportCards.jsx"), { modules: new Map([["react", React], ["../ui", ui], ["./reportData", reportData], ["./scans.css", {}]]), autoNull: ["lucide-react", "@/components/portal/questions/history/QuestionHistoryLink"] });
+  const cards = await compileJsx(path.join(here, "scans/ReportCards.jsx"), { modules: new Map([["react", React], ["../ui", ui], ["./reportData", reportData], ["./scans.css", {}]]), autoNull: ["lucide-react", "@/components/portal/questions/history/QuestionHistoryLink"], autoStub: ["@/components/ui/", "@/components/app/markdown/MarkdownAnswer"] });
   const html = renderToHtml(cards.EngineScoresCard, { engineScores: { aio: 73 }, engines: { aio: { visibility_pct: 73, non_branded_queries: 30, non_branded_with_answer: 7, errored_queries: 26, data_source_issue: true } } });
   const text = textOf(html);
   assert.ok(text.includes("Collection incomplete"));
@@ -439,7 +439,7 @@ test("failed engine slices remain in the report even when their visibility is co
 
 test("collection failures are not counted as measured missing-brand answers", async () => {
   const ui = await compileJsx(path.join(here, "ui.jsx"), { modules: new Map([["react", React]]), autoNull: ["lucide-react", "next/link"] });
-  const cards = await compileJsx(path.join(here, "scans/ReportCards.jsx"), { modules: new Map([["react", React], ["../ui", ui], ["./reportData", reportData], ["./scans.css", {}]]), autoNull: ["lucide-react", "@/components/portal/questions/history/QuestionHistoryLink"] });
+  const cards = await compileJsx(path.join(here, "scans/ReportCards.jsx"), { modules: new Map([["react", React], ["../ui", ui], ["./reportData", reportData], ["./scans.css", {}]]), autoNull: ["lucide-react", "@/components/portal/questions/history/QuestionHistoryLink"], autoStub: ["@/components/ui/", "@/components/app/markdown/MarkdownAnswer"] });
   const results = [
     { query: "named brand", engine: "chatgpt", answered: true, mentioned: true },
     { query: "measured gap", engine: "chatgpt", answered: true, mentioned: false },
@@ -459,7 +459,7 @@ test("collection failures are not counted as measured missing-brand answers", as
 
 test("healthy low-sample answers keep their measured score and do not appear as collection failures", async () => {
   const ui = await compileJsx(path.join(here, "ui.jsx"), { modules: new Map([["react", React]]), autoNull: ["lucide-react", "next/link"] });
-  const cards = await compileJsx(path.join(here, "scans/ReportCards.jsx"), { modules: new Map([["react", React], ["../ui", ui], ["./reportData", reportData], ["./scans.css", {}]]), autoNull: ["lucide-react", "@/components/portal/questions/history/QuestionHistoryLink"] });
+  const cards = await compileJsx(path.join(here, "scans/ReportCards.jsx"), { modules: new Map([["react", React], ["../ui", ui], ["./reportData", reportData], ["./scans.css", {}]]), autoNull: ["lucide-react", "@/components/portal/questions/history/QuestionHistoryLink"], autoStub: ["@/components/ui/", "@/components/app/markdown/MarkdownAnswer"] });
   const text = textOf(renderToHtml(cards.EngineScoresCard, { engines: {
     gemini: { visibility_pct: 0, data_source_issue: false, insufficient_sample: true, eliciting_queries: 4, non_branded_queries: 30, non_branded_with_answer: 30, errored_queries: 0 },
     chatgpt: { visibility_pct: null, data_source_issue: false, insufficient_sample: true, eliciting_queries: 0, non_branded_queries: 30, non_branded_with_answer: 30, errored_queries: 0 },
@@ -474,7 +474,7 @@ test("healthy low-sample answers keep their measured score and do not appear as 
 
 test("an unmeasured engine row draws a still 'not measured' rail, not a loading sweep", async () => {
   const ui = await compileJsx(path.join(here, "ui.jsx"), { modules: new Map([["react", React]]), autoNull: ["lucide-react", "next/link"] });
-  const cards = await compileJsx(path.join(here, "scans/ReportCards.jsx"), { modules: new Map([["react", React], ["../ui", ui], ["./reportData", reportData], ["./scans.css", {}]]), autoNull: ["lucide-react", "@/components/portal/questions/history/QuestionHistoryLink"] });
+  const cards = await compileJsx(path.join(here, "scans/ReportCards.jsx"), { modules: new Map([["react", React], ["../ui", ui], ["./reportData", reportData], ["./scans.css", {}]]), autoNull: ["lucide-react", "@/components/portal/questions/history/QuestionHistoryLink"], autoStub: ["@/components/ui/", "@/components/app/markdown/MarkdownAnswer"] });
   const html = renderToHtml(cards.EngineScoresCard, { engines: {
     aio: { visibility_pct: null, data_source_issue: true, non_branded_queries: 30, non_branded_with_answer: 0, errored_queries: 30 },
   } });
@@ -552,7 +552,7 @@ async function renderCustomerReport(t, scan) {
   const body = { scan, results: [] };
   t.mock.method(globalThis, "fetch", async () => response(200, body));
   const ui = await compileJsx(path.join(here, "ui.jsx"), { modules: new Map([["next/link", { __esModule: true, default: "a" }]]), autoNull: ["lucide-react"] });
-  const cards = await compileJsx(path.join(here, "scans/ReportCards.jsx"), { modules: new Map([["react", React], ["../ui", ui], ["./reportData", reportData], ["./scans.css", {}]]), autoNull: ["lucide-react", "@/components/portal/questions/history/QuestionHistoryLink"] });
+  const cards = await compileJsx(path.join(here, "scans/ReportCards.jsx"), { modules: new Map([["react", React], ["../ui", ui], ["./reportData", reportData], ["./scans.css", {}]]), autoNull: ["lucide-react", "@/components/portal/questions/history/QuestionHistoryLink"], autoStub: ["@/components/ui/", "@/components/app/markdown/MarkdownAnswer"] });
   const { default: ReportPage } = await compileJsx(path.join(here, "../../app/portal/scans/[scanId]/page.jsx"), {
     modules: new Map([
       ["react", lifecycle.react],
@@ -598,13 +598,14 @@ test("R05 customer report page shows honest terminal counts, withholds a thin 10
   const zero = await renderCustomerReport(t, await finalizedReport(30, 30, 0));
   assert.equal(zero.visibility, 0, "a qualified zero is a measurement, not missing data");
   assert.match(zero.banner.title, /Collection: complete/);
-  assert.match(zero.banner.text, /30 of 30 valid observations: 30 answered/);
+  assert.match(zero.banner.text, /30 of 30 planned answers collected: 30 answered/);
+  assert.doesNotMatch(zero.banner.text, /valid observations|valid without AIO|Diagnostics/, "the outcome banner speaks customer language");
 
   const partialScan = await finalizedReport(29);
   const partial = await renderCustomerReport(t, partialScan);
   const counts = partialScan.summary_stats.terminal_outcome.counts;
   assert.match(partial.banner.title, /Collection: partial/);
-  assert.ok(partial.banner.text.includes(`${counts.valid} of ${counts.planned} valid observations`));
+  assert.ok(partial.banner.text.includes(`${counts.valid} of ${counts.planned} planned answers collected`));
   assert.ok(partial.banner.text.includes(`${counts.failed} failed`));
   assert.match(partial.engineText, /Partial collection/);
 
@@ -647,6 +648,16 @@ test("R05 scan-level share and citation use the primary slice DTO only for singl
 });
 function qualifiedMetricValueOf(metric){return reportData.qualifiedMetricValue(metric);}
 
+test("rq04-3: a scan that collected no usable answer shows no share or citation figure",()=>{
+  const terminal_outcome={version:"r03-v1",outcome:"blocked",outcome_reason:"no_usable_collection",execution_phase:"terminal",blocked:null,
+    counts:{planned:30,answered:0,valid_no_aio:0,failed:30,not_attempted:0,valid:0},failed_reasons:{},equation:{holds:true},
+    metrics:{measured:false,aio_trigger:{surfaces:{}}},engines:[]};
+  const blocked=reportData.customerReportQuality({summary_stats:{terminal_outcome},share_of_voice_pct:null,brand_citation_share_pct:0});
+  assert.equal(blocked.citation,null);assert.equal(blocked.share,null);assert.equal(blocked.outcome.outcome,"blocked");
+  const measured=reportData.customerReportQuality({summary_stats:{terminal_outcome:{...terminal_outcome,outcome:"complete",metrics:{measured:true,aio_trigger:{surfaces:{}}}}},brand_citation_share_pct:0});
+  assert.equal(measured.citation,0);
+});
+
 test("every planned question is listed, including those with no collected row, with the engines that were not collected", async () => {
   const planned = { engines: ["aio", "chatgpt"], prompts: Array.from({ length: 30 }, (_, i) => `Planned question ${i}`) };
   const results = Array.from({ length: 5 }, (_, i) => ({ id: `r${i}`, engine: "chatgpt", query: `Planned question ${i}`, answered: true, mentioned: i === 0, raw: {} }));
@@ -657,7 +668,7 @@ test("every planned question is listed, including those with no collected row, w
   assert.deepEqual(reportData.engineOptions(results, planned).map((o) => o.value), ["aio", "chatgpt"]);
   assert.equal(reportData.groupQuestions(results, null).length, 5, "legacy reports without a plan keep their row-only list");
   const ui = await compileJsx(path.join(here, "ui.jsx"), { modules: new Map([["react", React]]), autoNull: ["lucide-react", "next/link"] });
-  const cards = await compileJsx(path.join(here, "scans/ReportCards.jsx"), { modules: new Map([["react", React], ["../ui", ui], ["./reportData", reportData], ["./scans.css", {}]]), autoNull: ["lucide-react", "@/components/portal/questions/history/QuestionHistoryLink"] });
+  const cards = await compileJsx(path.join(here, "scans/ReportCards.jsx"), { modules: new Map([["react", React], ["../ui", ui], ["./reportData", reportData], ["./scans.css", {}]]), autoNull: ["lucide-react", "@/components/portal/questions/history/QuestionHistoryLink"], autoStub: ["@/components/ui/", "@/components/app/markdown/MarkdownAnswer"] });
   const text = textOf(renderToHtml(cards.QuestionsCard, { results, planned }));
   assert.match(text, /All\D*30/);
   assert.ok(text.includes("Planned question 29"));
@@ -674,7 +685,7 @@ test("the finalizer stores the planned question list in panel order with the pla
 
 test("the Google card states the AI Overview trigger count from the terminal outcome, not '0 questions answered'", async () => {
   const ui = await compileJsx(path.join(here, "ui.jsx"), { modules: new Map([["react", React]]), autoNull: ["lucide-react", "next/link"] });
-  const cards = await compileJsx(path.join(here, "scans/ReportCards.jsx"), { modules: new Map([["react", React], ["../ui", ui], ["./reportData", reportData], ["./scans.css", {}]]), autoNull: ["lucide-react", "@/components/portal/questions/history/QuestionHistoryLink"] });
+  const cards = await compileJsx(path.join(here, "scans/ReportCards.jsx"), { modules: new Map([["react", React], ["../ui", ui], ["./reportData", reportData], ["./scans.css", {}]]), autoNull: ["lucide-react", "@/components/portal/questions/history/QuestionHistoryLink"], autoStub: ["@/components/ui/", "@/components/app/markdown/MarkdownAnswer"] });
   const metric = createMetric({ metricId: "observed_exposure", numerator: null, denominator: 0, eligiblePromptIds: [], collection: { valid: 26, planned: 30 } });
   const engines = { aio: { metrics: { observed_exposure: metric }, non_branded_queries: 30, non_branded_with_answer: 0, errored_queries: 4, data_source_issue: true } };
   const terminalOutcome = { engines: [{ name: "aio", planned: 30, valid: 26, answered: 0, valid_no_aio: 26, failed: 4, not_attempted: 0 }] };

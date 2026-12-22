@@ -22,7 +22,10 @@ import {
 import { formatLocationLabel, LOCATION_OPTIONS } from "@/shared/keyword-locations";
 import { formatNextRun } from "@/shared/schedule";
 import { formatUsd } from "@/shared/pricing";
+import { formatCredits } from "@/components/app/cost/CostReviewDialog";
+import { useCreditsBilling, RANK_CHECK_MAX_CREDITS } from "@/components/app/cost/useCreditsBilling";
 import {
+  devicesCount,
   devicesLabel,
   rankScheduleLabel,
   type ComparePeriod,
@@ -66,6 +69,13 @@ export function RankTrackingDetailHeader({
       String(config.locationCode));
 
   const quoteUsd = costUsd ?? config.approvedMaxUsd;
+  const creditsBilling = useCreditsBilling();
+  // Scheduled checks run queued (1 credit per keyword per device); a manual
+  // check runs live (2). Show the ceiling for this tracker's schedule.
+  const creditsPerCheck =
+    config.keywordCount *
+    devicesCount(config.devices) *
+    (config.scheduleInterval === "manual" ? RANK_CHECK_MAX_CREDITS : 1);
 
   return (
     <div className="flex flex-col justify-between gap-3 px-4 pt-4 pb-3 sm:flex-row sm:items-start">
@@ -109,11 +119,21 @@ export function RankTrackingDetailHeader({
               <span>Last: {new Date(lastCheckedAt).toLocaleDateString()}</span>
             </>
           )}
-          {quoteUsd != null && quoteUsd > 0 && (
-            <>
-              <span>·</span>
-              <span>up to {formatUsd(quoteUsd)}/check</span>
-            </>
+          {/* No price while billing is unknown (null), never USD. */}
+          {creditsBilling === null ? null : creditsBilling ? (
+            creditsPerCheck > 0 && (
+              <>
+                <span>·</span>
+                <span>up to {formatCredits(creditsPerCheck)}/check</span>
+              </>
+            )
+          ) : (
+            quoteUsd != null && quoteUsd > 0 && (
+              <>
+                <span>·</span>
+                <span>up to {formatUsd(quoteUsd)}/check</span>
+              </>
+            )
           )}
         </p>
       </div>
@@ -135,10 +155,13 @@ export function RankTrackingDetailHeader({
             ]}
             value={activeDevice}
             onChange={(val) => onActiveDeviceChange(val as "desktop" | "mobile")}
+            // Visible words: icons alone are unclear on touch, where the title tooltip never shows.
+            showLabels
           />
         )}
 
         <Select
+          items={COMPARE_ITEMS}
           value={comparePeriod}
           onValueChange={(val: string | null) => {
             if (val) onComparePeriodChange(val as ComparePeriod);

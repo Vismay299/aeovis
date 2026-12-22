@@ -25,7 +25,8 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
         title="Workspace settings"
         description={`Settings for ${brand?.display_name ?? "this workspace"}.`}
       />
-      <NavTabs label="Workspace settings sections">
+      {/* Wraps onto a second row on a phone, so the last tab is never cut off. */}
+      <NavTabs label="Workspace settings sections" className="flex-wrap">
         {tabs.map((tab) => (
           <NavTab key={tab.href} href={tab.href} exact={tab.exact}>
             {tab.label}

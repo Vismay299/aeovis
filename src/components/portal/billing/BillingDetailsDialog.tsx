@@ -13,6 +13,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { Currency } from "@/shared/billing/plans";
 import type { BillingDetails } from "./types";
 
@@ -40,6 +47,10 @@ const COUNTRIES: ReadonlyArray<{ code: string; label: string }> = [
   { code: "SG", label: "Singapore" },
   { code: "ZA", label: "South Africa" },
 ];
+
+// value → label map so the Select trigger shows "India", not "IN".
+const COUNTRY_ITEMS: ReadonlyArray<{ value: string; label: string }> =
+  COUNTRIES.map((option) => ({ value: option.code, label: option.label }));
 
 const GSTIN_PATTERN = /^[0-9A-Z]{15}$/;
 
@@ -127,20 +138,26 @@ export function BillingDetailsDialog({
 
           <div className="space-y-2">
             <Label htmlFor="billing-country">Country</Label>
-            <select
-              id="billing-country"
+            <Select
+              items={COUNTRY_ITEMS}
               name="billingCountry"
               value={country}
               disabled={pending}
-              onChange={(event) => setCountry(event.target.value)}
-              className="h-10 w-full rounded-lg border border-input bg-background px-3 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
+              onValueChange={(value) => {
+                if (typeof value === "string" && value) setCountry(value);
+              }}
             >
-              {COUNTRIES.map((option) => (
-                <option key={option.code} value={option.code}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="billing-country" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {COUNTRIES.map((option) => (
+                  <SelectItem key={option.code} value={option.code}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-2">

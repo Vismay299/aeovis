@@ -11,6 +11,18 @@ import {
 } from "@/components/ui/dialog";
 import { formatBillingDate } from "./format";
 
+/**
+ * "Your plan stays active until {date}. Credits expire then." — and, when the
+ * period end is unknown, the same promise without a placeholder date.
+ */
+export function cancelSummary(endDate: string | null | undefined): string {
+  const date = formatBillingDate(endDate);
+  if (date === "—") {
+    return "Your plan stays active until the end of the current billing period. Credits expire then.";
+  }
+  return `Your plan stays active until ${date}. Credits expire then.`;
+}
+
 /** F30 §6.6 — cancel confirmation: the plan stays active to period end. */
 export function CancelPlanDialog({
   open,
@@ -39,7 +51,7 @@ export function CancelPlanDialog({
           <DialogTitle>Cancel plan</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-muted-foreground">
-          {`Your plan stays active until ${formatBillingDate(endDate)}. Credits expire then.`}
+          {cancelSummary(endDate)}
         </p>
         {error ? (
           <Alert variant="destructive">

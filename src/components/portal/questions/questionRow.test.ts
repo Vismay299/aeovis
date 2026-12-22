@@ -44,7 +44,10 @@ const badge = ({ children, ...rest }: any) =>
 
 const historyIcon = (props: any) => React.createElement("svg", { "data-icon": "history", ...props });
 
-function renderActions(available: boolean) {
+const archiveConfirmStub = ({ ariaLabel, label = "Archive" }: any) =>
+  React.createElement("button", { type: "button", "data-archive-confirm": "true", "aria-label": ariaLabel }, label);
+
+function renderActions(available: boolean, tab: "active" | "paused" | "archived" = "active") {
   const historyAvailability = { QUESTION_HISTORY_AVAILABLE: available };
   const req = (id: string) => {
     if (id === "react") return React;
@@ -53,6 +56,7 @@ function renderActions(available: boolean) {
     if (id === "@/components/ui/button") return { Button: button };
     if (id === "@/components/ui/badge") return { Badge: badge };
     if (id === "./history/historyAvailability") return historyAvailability;
+    if (id === "./ArchiveConfirm") return { ArchiveConfirm: archiveConfirmStub };
     if (id === "./history/QuestionHistoryLink") {
       return loadTsx("history/QuestionHistoryLink.tsx", (inner: string) => {
         if (inner === "react") return React;
@@ -77,20 +81,35 @@ function renderActions(available: boolean) {
     createdAt: "2026-10-21T09:40:00.000Z",
   };
   return renderToStaticMarkup(
-    React.createElement(QuestionRowActions, { question, tab: "active" })
+    React.createElement(QuestionRowActions, { question, tab })
   );
 }
 
 test("question row renders QuestionHistoryLink when QUESTION_HISTORY_AVAILABLE is true", () => {
   const html = renderActions(true);
-  assert.match(html, /aria-label="Question history"/);
+  assert.match(html, /aria-label="History for “What is Aeovis\?”"/);
   assert.match(html, />History</);
   assert.match(html, /href="\/portal\/questions\/q-123"/);
 });
 
 test("question row renders nothing for history link when QUESTION_HISTORY_AVAILABLE is false", () => {
   const html = renderActions(false);
-  assert.doesNotMatch(html, /aria-label="Question history"/);
+  assert.doesNotMatch(html, /aria-label="History for/);
   assert.doesNotMatch(html, />History</);
   assert.doesNotMatch(html, /\/portal\/questions\/q-123/);
+});
+
+test("row actions name their question and archive goes through a confirm step (qa06-1, qa06-12)", () => {
+  const html = renderActions(true);
+  assert.match(html, /aria-label="Edit “What is Aeovis\?”"/);
+  assert.match(html, /aria-label="Pause “What is Aeovis\?”"/);
+  // Archive is the two-step ArchiveConfirm, never a plain one-click button.
+  assert.match(html, /data-archive-confirm="true" aria-label="Archive “What is Aeovis\?”"/);
+  assert.doesNotMatch(html, /flex-wrap/);
+});
+
+test("archived rows offer a named Restore and no archive", () => {
+  const html = renderActions(true, "archived");
+  assert.match(html, /aria-label="Restore “What is Aeovis\?”"/);
+  assert.doesNotMatch(html, /data-archive-confirm/);
 });

@@ -129,6 +129,7 @@ export function RankTrackingFilterPanel({
             AI Overview
           </Label>
           <Select
+            items={AI_OVERVIEW_OPTIONS}
             value={draft.aiOverview}
             onValueChange={(val: string | null) => {
               if (val) update("aiOverview", val as Filters["aiOverview"]);

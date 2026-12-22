@@ -362,7 +362,7 @@ export function PagesTable({
 
       <TableBulkActionBar
         selectedCount={selected.length}
-        selectedLabel="pages selected"
+        selectedLabel={selected.length === 1 ? "page selected" : "pages selected"}
         onClear={() => table.resetRowSelection()}
         actions={
           <>

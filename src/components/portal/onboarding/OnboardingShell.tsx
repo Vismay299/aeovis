@@ -6,6 +6,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { PerceevLogo } from "@/components/app/brand/PerceevLogo";
 import { Button } from "@/components/ui/button";
 import { ONBOARDING_STEP_LABELS, type OnboardingStep } from "@/shared/onboarding";
@@ -33,7 +34,13 @@ export function OnboardingShell({
   return (
     <div className="flex min-h-[100dvh] flex-col items-center bg-background px-4 pb-8">
       <header className="flex w-full max-w-5xl items-center justify-between py-5">
-        <PerceevLogo size="sm" />
+        <Link
+          href="/portal"
+          aria-label="Perceev, go to your workspace"
+          className="rounded-md text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <PerceevLogo size="sm" />
+        </Link>
         <details className="relative">
           <summary className="max-w-[65vw] cursor-pointer list-none truncate rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             {email || "Account"}

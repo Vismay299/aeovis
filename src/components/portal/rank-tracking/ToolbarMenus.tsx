@@ -33,6 +33,8 @@ export function MoreMenu({
   checkBusy,
   onRefreshMetrics,
   metricsRefreshing,
+  metricsPriceText = null,
+  metricsBlocked = false,
   trackedKeywordCount: _trackedKeywordCount,
   hasData,
 }: {
@@ -40,6 +42,8 @@ export function MoreMenu({
   checkBusy: boolean;
   onRefreshMetrics: (opts?: { maxUsd?: number }) => void;
   metricsRefreshing: boolean;
+  metricsPriceText?: string | null;
+  metricsBlocked?: boolean;
   trackedKeywordCount: number;
   hasData: boolean;
 }) {
@@ -80,7 +84,7 @@ export function MoreMenu({
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => onRefreshMetrics()}
-          disabled={metricsRefreshing || !hasData}
+          disabled={metricsRefreshing || !hasData || metricsBlocked}
           className="flex items-start gap-2.5 p-2 cursor-pointer"
         >
           <RefreshCw
@@ -90,7 +94,11 @@ export function MoreMenu({
           />
           <ItemText
             label={metricsRefreshing ? "Refreshing…" : "Update keyword stats"}
-            description="Volume, difficulty & CPC — not rankings"
+            description={
+              metricsPriceText
+                ? `Volume, difficulty & CPC · ${metricsPriceText}`
+                : "Volume, difficulty & CPC — not rankings"
+            }
           />
         </DropdownMenuItem>
       </DropdownMenuContent>

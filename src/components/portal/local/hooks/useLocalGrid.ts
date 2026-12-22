@@ -104,6 +104,7 @@ export function useLocalGrid(brandKey: string, gridId: string | null) {
     grid: gridQuery.data ?? null,
     isLoading: gridQuery.isLoading,
     isError: gridQuery.isError,
+    error: gridQuery.error ?? null,
     refetch: () => {
       if (gridId) {
         startTimesRef.current[gridId] = Date.now();

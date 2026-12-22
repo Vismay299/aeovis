@@ -6,7 +6,6 @@
 
 import { useState } from "react";
 import { usePortal } from "@/components/portal/PortalShell";
-import { PageFrame } from "@/components/app/PageFrame";
 import { PageHeader } from "@/components/app/PageHeader";
 import { EmptyState } from "@/components/app/EmptyState";
 import { NotFound } from "@/components/app/NotFound";
@@ -38,7 +37,8 @@ export function RankTrackingPage() {
   };
 
   return (
-    <PageFrame className="min-w-0 overflow-x-hidden">
+    // The portal shell supplies the PageFrame; no second frame here.
+    <div className="min-w-0 space-y-5 overflow-x-hidden">
       <PageHeader
         title="Rank Tracking"
         description="Track where your site ranks on Google for the searches that matter, and which of them show an AI Overview."
@@ -59,6 +59,6 @@ export function RankTrackingPage() {
           }}
         />
       )}
-    </PageFrame>
+    </div>
   );
 }

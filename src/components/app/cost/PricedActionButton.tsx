@@ -7,12 +7,39 @@ import {
   CreditsAvailableLine,
   GoToBillingLink,
   creditsAmountLabel,
-  creditsIncluded,
+  creditsPriceSentence,
   quoteCreditsOf,
 } from "@/components/app/cost/CostReviewDialog";
 import { usePriceQuote } from "@/components/app/cost/usePriceQuote";
 import { stableStringify } from "@/shared/query/keys";
 import { formatUsd, type PriceQuote } from "@/shared/pricing";
+
+/** A quote error caused by input that is not ready yet (HTTP 400). */
+export function isInputNotReadyError(error: unknown): boolean {
+  return (error as { status?: unknown } | null)?.status === 400;
+}
+
+/**
+ * The button text for a priced action. The price shows only when it prices
+ * the current input; a stale or missing quote shows the plain label. The
+ * credit figure includes follow-up requests the same click charges
+ * (`quote.credits.alsoCharged`, e.g. a lookup's first rows page).
+ */
+export function pricedButtonText(i: {
+  label: string;
+  pendingLabel: string;
+  pending: boolean;
+  quote: PriceQuote | null | undefined;
+  fresh: boolean;
+}): string {
+  if (i.pending) return i.pendingLabel;
+  const q = i.quote;
+  if (!q || !i.fresh) return i.label;
+  const credits = quoteCreditsOf(q);
+  if (credits?.blocked || q.blocked) return i.label;
+  if (credits) return `${i.label} · ${creditsAmountLabel(credits)}`;
+  return `${i.label} · up to ${formatUsd(q.totalUsd)}`;
+}
 
 export type PricedActionButtonProps = {
   label: string;
@@ -66,23 +93,32 @@ export function PricedActionButton({
     return () => window.clearTimeout(timer);
   }, [inputKey]);
 
-  const quote = usePriceQuote(
-    { brandKey, action, input: debouncedInput },
-    { enabled: Boolean(enabled && brandKey && action) },
-  );
-
-  const quoteData = quote.data;
+  const inputReady = Boolean(enabled && brandKey && action);
   // During the debounce the quote still prices the previous input; never run
   // directly on it (the dialog shows the refreshed quote instead).
   const isStale = inputKey !== stableStringify(debouncedInput);
+  // Only request a quote for the input the user settled on: a button that
+  // turns enabled mid-debounce would otherwise price the previous (often
+  // empty) input and get a 400 (qa11-5).
+  const quote = usePriceQuote(
+    { brandKey, action, input: debouncedInput },
+    { enabled: inputReady && !isStale },
+  );
+
+  // A disabled query stays "pending" forever; only an enabled one loads.
+  const quoteData = inputReady ? quote.data : undefined;
   // A quote that prices this exact input: not mid-debounce and not the
   // previous input's placeholder. Only a fresh quote may become an approval.
   const isFresh = !isStale && !quote.isPlaceholderData;
-  const isFirstLoading = quote.isPending && !quoteData && !quote.isError;
+  // Input the server rejects (an empty or malformed target) is "not ready",
+  // not a failed price: the button stays disabled without an error.
+  const inputNotReady = quote.isError && isInputNotReadyError(quote.error);
+  const isError = inputReady && quote.isError && !inputNotReady;
+  const isFirstLoading =
+    inputReady && !quoteData && !quote.isError && (quote.isPending || isStale);
   const credits = quoteCreditsOf(quoteData);
   const creditsBlock = credits?.blocked ?? null;
   const isBlocked = Boolean(quoteData?.blocked || creditsBlock);
-  const isError = quote.isError;
 
   const hasBlockingWarnings = Boolean(
     quoteData?.warnings?.some(
@@ -92,14 +128,14 @@ export function PricedActionButton({
 
   const canDirectRun =
     !alwaysConfirm &&
-    !isStale &&
+    isFresh &&
     quoteData != null &&
     quoteData.totalUsd <= dialogThresholdUsd &&
     !hasBlockingWarnings &&
     !isBlocked;
 
   const handleClick = () => {
-    if (pending || isFirstLoading || isBlocked || isError) return;
+    if (pending || isFirstLoading || isBlocked || isError || inputNotReady) return;
     if (quoteData != null && canDirectRun) {
       onRun(quoteData.totalUsd);
     } else {
@@ -109,19 +145,16 @@ export function PricedActionButton({
 
   const isDialogOpen = dialogOpen || Boolean(priceChanged);
 
-  let buttonText = label;
-  if (pending) {
-    buttonText = pendingLabel;
-  } else if (isFirstLoading) {
-    buttonText = label;
-  } else if (quoteData != null && !isBlocked) {
-    buttonText = credits
-      ? `${label} · ${creditsAmountLabel(credits)}`
-      : `${label} · up to ${formatUsd(quoteData.totalUsd)}`;
-  }
+  const buttonText = pricedButtonText({
+    label,
+    pendingLabel,
+    pending,
+    quote: quoteData,
+    fresh: isFresh,
+  });
 
   const isButtonDisabled =
-    !enabled || pending || isFirstLoading || isBlocked || isError;
+    !enabled || pending || isFirstLoading || isBlocked || isError || inputNotReady;
 
   return (
     <div className="inline-flex flex-col gap-1">
@@ -137,15 +170,13 @@ export function PricedActionButton({
       </Button>
 
       {/* Accessible price announcement */}
-      {quoteData != null ? (
+      {quoteData != null && isFresh ? (
         <span className="sr-only" aria-live="polite">
-          {credits
-            ? `Price: ${
-                creditsIncluded(credits)
-                  ? "Included in your plan."
-                  : `${credits.required.toLocaleString("en-US")} credits`
-              }`
-            : `Price: up to ${formatUsd(quoteData.totalUsd)}`}
+          {isBlocked
+            ? (creditsBlock?.message ?? quoteData.blocked?.message ?? "")
+            : credits
+              ? `Price: ${creditsPriceSentence(quoteData, credits)}`
+              : `Price: up to ${formatUsd(quoteData.totalUsd)}`}
         </span>
       ) : null}
 

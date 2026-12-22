@@ -21,7 +21,8 @@ type Props = {
   activeFilterCount: number;
   countLabel: string;
   totalCount: number | null;
-  fallbackCount: number;
+  /** Shown when there is no total; null hides the count (rows not loaded). */
+  fallbackCount: number | null;
   onExport: (format: ExportFormat) => void;
   filterPanel: ReactNode;
   costHint?: ReactNode;
@@ -57,9 +58,11 @@ export function DomainTableToolbar({
           activeCount={activeFilterCount}
           onToggle={onToggleFilters}
         />
-        <span className="text-sm text-muted-foreground">
-          {(totalCount ?? fallbackCount).toLocaleString()} {countLabel}
-        </span>
+        {(totalCount ?? fallbackCount) != null ? (
+          <span className="text-sm text-muted-foreground">
+            {(totalCount ?? fallbackCount ?? 0).toLocaleString()} {countLabel}
+          </span>
+        ) : null}
         {children}
         {costHint ? (
           <span className="text-xs text-muted-foreground">{costHint}</span>

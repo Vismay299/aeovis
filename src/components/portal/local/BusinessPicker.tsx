@@ -27,6 +27,7 @@ import { toast } from "sonner";
 import { Building2, MapPin, Hash, Search } from "lucide-react";
 import type { BusinessProfileView, SavedBusinessView } from "./hooks/useLocalBusinesses";
 import { CompetitorList } from "./CompetitorList";
+import { NEARBY_CLAIMED_OPTIONS, NEARBY_SORT_OPTIONS } from "./selectOptions";
 
 export type LocalBusinessRow = {
   title: string | null;
@@ -68,6 +69,11 @@ export type BusinessPickerProps = {
   onRemoveCompetitor: (id: string) => Promise<unknown>;
   onRefreshProfile: (businessId: string, maxUsd?: number) => Promise<unknown>;
   isRefreshingProfile?: boolean;
+  /**
+   * Show "Load full profile" in the compact header. Off on the Profile tab,
+   * whose card carries the same action: one primary action per screen.
+   */
+  showProfileAction?: boolean;
 };
 
 type Mode = "name" | "nearby" | "ids";
@@ -100,6 +106,7 @@ export function BusinessPicker({
   onRemoveCompetitor,
   onRefreshProfile,
   isRefreshingProfile,
+  showProfileAction = true,
 }: BusinessPickerProps) {
   const [mode, setMode] = useState<Mode>("name");
   const [showPicker, setShowPicker] = useState(false);
@@ -405,7 +412,7 @@ export function BusinessPicker({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {profile === null && (
+            {profile === null && showProfileAction && (
               <PricedActionButton
                 label="Load full profile"
                 pendingLabel="Loading profile…"
@@ -437,7 +444,7 @@ export function BusinessPicker({
                   onSelectBusinessId(val === ownBusiness.id ? null : val)
                 }
               >
-                <SelectTrigger className="w-52 h-8 text-xs">
+                <SelectTrigger size="sm" className="w-auto max-w-xs text-xs">
                   <SelectValue placeholder="Viewing: Your business" />
                 </SelectTrigger>
                 <SelectContent>
@@ -682,6 +689,7 @@ export function BusinessPicker({
               <Label htmlFor="nearby-claimed">Claimed</Label>
               <Select
                 value={nearbyClaimed}
+                items={NEARBY_CLAIMED_OPTIONS}
                 onValueChange={(val) => {
                   if (val) setNearbyClaimed(val as "any" | "claimed" | "unclaimed");
                 }}
@@ -690,9 +698,11 @@ export function BusinessPicker({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="any">Any</SelectItem>
-                  <SelectItem value="claimed">Claimed</SelectItem>
-                  <SelectItem value="unclaimed">Unclaimed</SelectItem>
+                  {NEARBY_CLAIMED_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -701,6 +711,7 @@ export function BusinessPicker({
               <Label htmlFor="nearby-sort">Sort</Label>
               <Select
                 value={nearbySort}
+                items={NEARBY_SORT_OPTIONS}
                 onValueChange={(val) => {
                   if (val) setNearbySort(val as "relevance" | "rating" | "reviews");
                 }}
@@ -709,9 +720,11 @@ export function BusinessPicker({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="relevance">Relevance</SelectItem>
-                  <SelectItem value="rating">Rating</SelectItem>
-                  <SelectItem value="reviews">Reviews</SelectItem>
+                  {NEARBY_SORT_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>

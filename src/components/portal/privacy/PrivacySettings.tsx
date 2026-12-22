@@ -23,7 +23,7 @@ export function PrivacySettings() {
 
   if (loading) {
     return (
-      <CardShell title="Usage analytics">
+      <CardShell title="Your privacy choices">
         <Skeleton className="h-6 w-full max-w-sm" />
       </CardShell>
     );
@@ -54,7 +54,7 @@ export function PrivacySettings() {
 
   return (
     <div className="space-y-6">
-      <CardShell title="Usage analytics">
+      <CardShell title="Your privacy choices">
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
             This setting applies to your account in every workspace.

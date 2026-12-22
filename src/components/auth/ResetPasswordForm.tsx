@@ -8,11 +8,14 @@ import Link from "next/link";
 import React, { useEffect, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import AuthLayout from "@/components/portal/AuthLayout";
+import { PageLoading } from "@/components/app/Spinner";
 import { getSupabaseBrowserClient } from "@/shared/supabase/browser";
 import { consumeCustomerAuthFragment } from "@/shared/supabase/authLink";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/shared/password";
+import { PasswordInput } from "./PasswordInput";
+
+const EXPIRED_MESSAGE = "This reset link may have expired.";
 
 export function ResetPasswordForm() {
   const [password, setPassword] = useState("");
@@ -20,42 +23,61 @@ export function ResetPasswordForm() {
   const [ready, setReady] = useState(false);
   const [fragmentError, setFragmentError] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
-  const [validationError, setValidationError] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [confirmError, setConfirmError] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // A reset link either lands here with a token fragment or, through
+  // /auth/callback, with a recovery session already set. Opened any other way
+  // there is no session to update, so show the expired-link state up front
+  // instead of a form that can only fail.
   useEffect(() => {
+    let cancelled = false;
     consumeCustomerAuthFragment()
-      .then(() => setReady(true))
+      .then(async () => {
+        const supabase = getSupabaseBrowserClient();
+        const res = supabase ? await supabase.auth.getUser() : null;
+        if (cancelled) return;
+        if (!res || res.error || !res.data?.user) {
+          setFragmentError(true);
+          return;
+        }
+        setReady(true);
+      })
       .catch(() => {
-        setFragmentError(true);
+        if (!cancelled) setFragmentError(true);
       });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function handleUpdatePassword(e: React.FormEvent) {
     e.preventDefault();
     if (!ready) return;
-    setValidationError("");
+    setPasswordError("");
+    setConfirmError("");
     setErrorMessage("");
 
     if (password.length < PASSWORD_MIN_LENGTH) {
-      setValidationError(`Password must be at least ${PASSWORD_MIN_LENGTH} characters.`);
+      setPasswordError(`Password must be at least ${PASSWORD_MIN_LENGTH} characters.`);
       return;
     }
     if (password.length > PASSWORD_MAX_LENGTH) {
-      setValidationError(`Password must be at most ${PASSWORD_MAX_LENGTH} characters.`);
+      setPasswordError(`Password must be at most ${PASSWORD_MAX_LENGTH} characters.`);
       return;
     }
 
     if (password !== confirmPassword) {
-      setValidationError("Passwords do not match.");
+      setConfirmError("Passwords do not match.");
       return;
     }
 
     setBusy(true);
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
-      setErrorMessage("This reset link may have expired. Request a fresh one from the sign-in page.");
+      setErrorMessage(EXPIRED_MESSAGE);
       setBusy(false);
       return;
     }
@@ -63,13 +85,13 @@ export function ResetPasswordForm() {
     try {
       const { error } = await supabase.auth.updateUser({ password });
       if (error) {
-        setErrorMessage("This reset link may have expired. Request a fresh one from the sign-in page.");
+        setErrorMessage(EXPIRED_MESSAGE);
         setBusy(false);
         return;
       }
       setIsComplete(true);
     } catch {
-      setErrorMessage("This reset link may have expired. Request a fresh one from the sign-in page.");
+      setErrorMessage(EXPIRED_MESSAGE);
     } finally {
       setBusy(false);
     }
@@ -79,7 +101,7 @@ export function ResetPasswordForm() {
     <p className="text-sm">
       <Link
         href="/login"
-        className="text-muted-foreground transition-colors hover:text-foreground"
+        className="text-foreground underline underline-offset-2 hover:text-foreground/80"
       >
         Back to sign in
       </Link>
@@ -104,6 +126,12 @@ export function ResetPasswordForm() {
         </div>
       </AuthLayout>
     );
+  }
+
+  // Until the session check settles, paint neither the form nor the expired
+  // state: a dead link must not flash a usable-looking form first (rq02-2).
+  if (!ready) {
+    return <PageLoading />;
   }
 
   if (isComplete) {
@@ -136,7 +164,13 @@ export function ResetPasswordForm() {
       <form onSubmit={handleUpdatePassword} className="space-y-4">
         {errorMessage ? (
           <Alert variant="destructive" role="alert">
-            <AlertDescription>{errorMessage}</AlertDescription>
+            <AlertDescription>
+              {errorMessage}{" "}
+              <Link href="/auth/forgot" className="underline underline-offset-2">
+                Request a new reset link
+              </Link>
+              .
+            </AlertDescription>
           </Alert>
         ) : null}
 
@@ -144,44 +178,52 @@ export function ResetPasswordForm() {
           <label htmlFor="password" className="sr-only">
             New password
           </label>
-          <Input
+          <PasswordInput
             id="password"
-            type="password"
             placeholder="New password…"
             minLength={PASSWORD_MIN_LENGTH}
             maxLength={PASSWORD_MAX_LENGTH}
             autoComplete="new-password"
             required
             value={password}
+            aria-invalid={passwordError ? true : undefined}
+            aria-describedby={passwordError ? "password-hint password-error" : "password-hint"}
             onChange={(e) => {
               setPassword(e.target.value);
-              if (validationError) setValidationError("");
+              if (passwordError) setPasswordError("");
             }}
             className="border-foreground/20 bg-card text-base md:text-base"
           />
-          <span className="text-xs text-muted-foreground">At least {PASSWORD_MIN_LENGTH} characters.</span>
+          <span id="password-hint" className="block text-xs text-muted-foreground">At least {PASSWORD_MIN_LENGTH} characters.</span>
+          {passwordError ? (
+            <p id="password-error" role="alert" className="text-sm text-destructive">
+              {passwordError}
+            </p>
+          ) : null}
         </div>
 
         <div className="space-y-1">
           <label htmlFor="confirmPassword" className="sr-only">
             Confirm new password
           </label>
-          <Input
+          <PasswordInput
             id="confirmPassword"
-            type="password"
+            toggleLabel="confirmation password"
             placeholder="Confirm new password…"
             autoComplete="new-password"
             required
             value={confirmPassword}
+            aria-invalid={confirmError ? true : undefined}
+            aria-describedby={confirmError ? "confirmPassword-error" : undefined}
             onChange={(e) => {
               setConfirmPassword(e.target.value);
-              if (validationError) setValidationError("");
+              if (confirmError) setConfirmError("");
             }}
             className="border-foreground/20 bg-card text-base md:text-base"
           />
-          {validationError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {validationError}
+          {confirmError ? (
+            <p id="confirmPassword-error" role="alert" className="text-sm text-destructive">
+              {confirmError}
             </p>
           ) : null}
         </div>

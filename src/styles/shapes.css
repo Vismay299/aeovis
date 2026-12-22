@@ -68,8 +68,13 @@
 
 /* ── Controls ──────────────────────────────────────────────────────── */
 
-[data-shape] [data-slot="button"],
-[data-shape] .pv-btn,
+/* A control a caller asks to be round (`rounded-full`: chips, icon sends)
+   keeps its pill shape. A Button rendered as a menu or popover trigger takes
+   the trigger's data-slot, so the Button class (`group/button`) is matched too
+   (qa10-6: Export beside "Update keyword stats"). */
+[data-shape] [data-slot="button"]:not(.rounded-full),
+[data-shape] .group\/button:not(.rounded-full),
+[data-shape] .pv-btn:not(.rounded-full),
 [data-shape] .btn {
   border-radius: var(--shape-control);
 }
@@ -129,6 +134,7 @@
   [data-shape] [data-slot="dialog-content"][data-fullscreen] {
     border-radius: 0;
     border: 0;
+    padding-top: max(1.375rem, env(safe-area-inset-top));
   }
 }
 [data-shape] :is([data-slot="dialog-title"], [data-slot="alert-dialog-title"]) {
@@ -145,12 +151,52 @@
   padding: 0.875rem 1.375rem;
   border-top: 1px solid var(--shape-edge);
   border-radius: 0 0 var(--shape-modal) var(--shape-modal);
-  background: color-mix(in oklab, var(--foreground) 4%, transparent);
+  /* The 4% tint laid over the dialog surface, not over what scrolls under
+     it: the footer is sticky (dialog.tsx), so it has to be opaque. */
+  background:
+    linear-gradient(color-mix(in oklab, var(--foreground) 4%, transparent), color-mix(in oklab, var(--foreground) 4%, transparent)),
+    var(--shape-surface);
+}
+/* Sticky (dialog.tsx): a footer pulled into the dialog's padding sticks to
+   the padding edge, so the offset is the padding, negated. */
+[data-shape] [data-slot="dialog-footer"] {
+  bottom: -1.375rem;
 }
 [data-shape] [data-slot="dialog-close"] {
   top: 0.875rem;
   right: 0.875rem;
   border-radius: 999px;
+}
+
+/* Full screen below `sm` (DialogContent fullScreenOnMobile): the header at
+   the top, the body under it at its own height, the footer pinned to the
+   bottom edge and the close control always in reach. The popup is the one
+   scroller; a wrapper that holds the footer (a <form>) grows to fill it so
+   the footer can sit at the bottom. */
+@media (max-width: 639px) {
+  [data-shape] [data-slot="dialog-content"][data-fullscreen] {
+    align-items: stretch;
+  }
+  [data-shape] [data-slot="dialog-content"][data-fullscreen] > :has([data-slot="dialog-footer"]) {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+  }
+  [data-shape] [data-slot="dialog-content"][data-fullscreen] [data-slot="dialog-footer"] {
+    margin-top: auto;
+    padding-bottom: max(0.875rem, env(safe-area-inset-bottom));
+    border-radius: 0;
+  }
+  /* Kept in view while the body scrolls: drawn first, stuck to the top
+     right, and taking no room of its own. */
+  [data-shape] [data-slot="dialog-content"][data-fullscreen] > [data-slot="dialog-close"] {
+    position: sticky;
+    /* sticky offsets count from the padding edge: 0.875rem from the top */
+    top: calc(0.875rem - 1.375rem);
+    order: -1;
+    align-self: flex-end;
+    margin: -0.5rem -0.5rem calc(0.5rem - 1.75rem - 1.125rem) 0;
+  }
 }
 
 /* A badge for the top of a dialog: what the dialog is about, at a glance. */

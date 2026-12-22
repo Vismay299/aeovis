@@ -376,17 +376,97 @@ function SidebarSeparator({
   );
 }
 
-function SidebarContent({ className, ...props }: React.ComponentProps<"div">) {
+/** Which ends of a scroller hide more content: "top", "bottom", "both". */
+function scrollFadeOf(el: HTMLElement): string | undefined {
+  const above = el.scrollTop > 1;
+  const below = el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+  if (above && below) return "both";
+  if (above) return "top";
+  if (below) return "bottom";
+  return undefined;
+}
+
+/**
+ * Brings the row marked `aria-current="page"` into view inside `scroller`
+ * without moving any other scroller, with a row's height of room to spare.
+ */
+function revealCurrentRow(scroller: HTMLElement) {
+  const row = scroller.querySelector<HTMLElement>('[aria-current="page"]');
+  if (!row) return;
+  const box = scroller.getBoundingClientRect();
+  const rowBox = row.getBoundingClientRect();
+  // Clear of the edge fade (2.5rem) as well as the edge.
+  const room = Math.max(rowBox.height, 40);
+  if (rowBox.bottom + room > box.bottom) {
+    scroller.scrollTop += rowBox.bottom + room - box.bottom;
+  } else if (rowBox.top - room < box.top) {
+    scroller.scrollTop -= box.top - (rowBox.top - room);
+  }
+}
+
+/**
+ * The sidebar's scrolling middle. Its scrollbar is thin and its edges fade
+ * where more rows are hidden (`data-scroll-fade`), so a list taller than the
+ * window reads as one to scroll. It keeps the current page's row in view:
+ * when it mounts (the mobile drawer opening) and whenever that row changes.
+ */
+function SidebarContent({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"div">) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [fade, setFade] = React.useState<string | undefined>(undefined);
+
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => setFade(scrollFadeOf(el));
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const resize =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    resize?.observe(el);
+    if (el.firstElementChild) resize?.observe(el.firstElementChild);
+    return () => {
+      el.removeEventListener("scroll", update);
+      resize?.disconnect();
+    };
+  }, []);
+
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    revealCurrentRow(el);
+    // The current row moves when a link is followed, and first appears
+    // when the rows replace their loading placeholders: follow it.
+    const watch = new MutationObserver(() => revealCurrentRow(el));
+    watch.observe(el, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["aria-current"],
+    });
+    return () => watch.disconnect();
+  }, []);
+
   return (
     <div
+      ref={ref}
       data-slot="sidebar-content"
       data-sidebar="content"
+      data-scroll-fade={fade}
       className={cn(
-        "no-scrollbar flex min-h-0 flex-1 flex-col gap-0 overflow-auto group-data-[collapsible=icon]:overflow-hidden",
+        "flex min-h-0 flex-1 flex-col gap-0 overflow-auto [scrollbar-color:var(--sidebar-border)_transparent] [scrollbar-width:thin] group-data-[collapsible=icon]:overflow-hidden",
+        "data-[scroll-fade=bottom]:[mask-image:linear-gradient(to_bottom,#000_calc(100%-2.5rem),transparent)]",
+        "data-[scroll-fade=top]:[mask-image:linear-gradient(to_top,#000_calc(100%-2.5rem),transparent)]",
+        "data-[scroll-fade=both]:[mask-image:linear-gradient(to_bottom,transparent,#000_2.5rem,#000_calc(100%-2.5rem),transparent)]",
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+    </div>
   );
 }
 

@@ -47,7 +47,7 @@ try {
   await fetch(new URL("/login", origin));
   await fetch(new URL("/portal", origin));
 
-  await record("F06-B01", "Scans history shows six labeled/selection headers and 8 skeleton rows while loading; an empty-cache failure replaces the table with Scans did not load.", async () => {
+  await record("F06-B01", "Scans history shows eight labeled/selection headers and 8 skeleton rows while loading; an empty-cache failure replaces the table with Scans did not load.", async () => {
     const history = await readFixture("scans-acme-history.json");
     const { context, page, blockedWrites } = await openScans();
     let contextClosed = false;
@@ -56,11 +56,11 @@ try {
       await page.goto(new URL("/portal/scans", origin).href, { waitUntil: "domcontentloaded" });
       const table = page.locator("table");
       await table.waitFor({ state: "visible", timeout: 15000 });
-      assert.equal(await page.locator("thead th").count(), 8, "phase 5 adds the Started by column to the seven physical columns");
+      assert.equal(await page.locator("thead th").count(), 9, "selection, Date, AI visibility, Questions, Naming, Engines, Collection, Started by and actions");
       const meaningfulHeaders = await page.locator("thead th").evaluateAll((cells) =>
         cells.filter((cell) => cell.querySelector('[role="checkbox"]') || cell.textContent.trim()).length,
       );
-      assert.equal(meaningfulHeaders, 7, "B01's seven populated/selection header cells are present; the eighth actions header is intentionally blank");
+      assert.equal(meaningfulHeaders, 8, "eight populated/selection header cells are present; the ninth actions header is intentionally blank");
       // Skeleton count is timing-dependent; the shared DataTable owns the 8-row
       // contract (F06-AC-01) and is covered by dataTableEmpty.test.mjs.
       await page.locator('a[href="/portal/scans/scan-1"]').waitFor({ state: "visible", timeout: 15000 });
@@ -82,7 +82,7 @@ try {
       } finally {
         await failed.context.close();
       }
-      return "Loading rendered six meaningful headers and 8 skeleton rows; empty-cache error replaced the table.";
+      return "Loading rendered eight meaningful headers and 8 skeleton rows; empty-cache error replaced the table.";
     } finally {
       if (!contextClosed) await context.close();
     }

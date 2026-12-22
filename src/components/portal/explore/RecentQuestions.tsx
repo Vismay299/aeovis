@@ -132,15 +132,15 @@ export function RecentQuestions({ brandKey, onSelectRun }: Props) {
                 <div className="text-sm font-medium truncate text-foreground group-hover:text-primary transition-colors">
                   {run.prompt}
                 </div>
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span className="hidden sm:inline-flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                  <span className="inline-flex items-center gap-1">
                     {run.models.map((m: ExploreModel) => exploreModelLabel(m)).join(", ")}
                     <span>·</span>
                   </span>
                   <span>{formatRunDate(run.createdAt)}</span>
                 </div>
               </div>
-              <div className="shrink-0 hidden sm:block">
+              <div className="shrink-0">
                 {statusBadge(run.status)}
               </div>
             </button>

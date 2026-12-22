@@ -15,6 +15,7 @@ import {
 import { fetchJson, isApiError } from "@/shared/query/fetchJson";
 import { describeError } from "@/shared/query/errors";
 import { formatUsd, type PriceQuote } from "@/shared/pricing";
+import { quotePriceText } from "@/components/app/cost/CostReviewDialog";
 
 export const REFRESH_STATS_DETAIL =
   "Fetches new volume, difficulty, and CPC for saved keywords not updated in the last 7 days. Keywords updated recently are skipped for free.";
@@ -91,7 +92,7 @@ export function useRefreshStats({
 
   const label =
     quote.data && !blocked
-      ? `Update keyword stats · up to ${formatUsd(quote.data.totalUsd)}`
+      ? `Update keyword stats · ${quotePriceText(quote.data, `up to ${formatUsd(quote.data.totalUsd)}`)}`
       : "Update keyword stats";
 
   const canOpen =

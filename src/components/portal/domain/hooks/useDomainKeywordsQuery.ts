@@ -25,7 +25,20 @@ export type DomainKeywordItem = {
   keywordDifficulty: number | null;
 };
 
-export type DomainKeywordsResponse = {
+/**
+ * A cache-only read that found nothing: the rows for this view were never
+ * bought (or expired). Not an empty result.
+ */
+export type DomainRowsNotCachedResponse = {
+  status: "not_cached";
+  domain: string;
+  page: number;
+  pageSize: number;
+};
+
+export type DomainKeywordsResponse = DomainKeywordsOkResponse | DomainRowsNotCachedResponse;
+
+export type DomainKeywordsOkResponse = {
   status: "ok";
   domain: string;
   page: number;

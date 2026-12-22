@@ -23,6 +23,8 @@ const SCANNED_DIRS = [
   "src/app/signup",
   "src/app/onboarding",
   "src/app/auth",
+  "src/app/demo",
+  "src/components/studio",
 ];
 const LEGACY_TOKENS = [
   "pv-app",

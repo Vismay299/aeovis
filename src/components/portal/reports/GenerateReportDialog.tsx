@@ -30,6 +30,7 @@ import {
 import { fetchJson } from "@/shared/query/fetchJson";
 import { describeError } from "@/shared/query/errors";
 import { formatUsd } from "@/shared/money";
+import { useCreditsBilling } from "@/components/app/cost/useCreditsBilling";
 import { Skeleton } from "@/components/ui/skeleton";
 import { assistantConfigQueryOptions } from "@/components/portal/assistant/hooks/useAssistantSessions.ts";
 import {
@@ -71,7 +72,11 @@ export function GenerateReportDialog({
     },
   });
 
-  const turnMaxUsd = configQuery.data?.turnMaxUsd;
+  // The rate card prices no assistant reply in credits, so a billing-managed
+  // workspace gets no per-reply figure rather than a dollar one; nor does one
+  // whose billing is still loading (null).
+  const creditsBilling = useCreditsBilling();
+  const turnMaxUsd = creditsBilling === false ? configQuery.data?.turnMaxUsd : undefined;
   const pending = generateMutation.isPending;
   // The session exists once the request succeeds, and the dialog stays up
   // while the assistant page loads. A second Start in that window would

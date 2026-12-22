@@ -20,6 +20,9 @@ import { formatNumber } from "@/shared/backlinks";
 
 type Series = { key: string; label: string; color: string; yAxisId?: string };
 
+// By the chart's own width; the axis may use one tick more or fewer.
+const X_AXIS_TICKS = { base: 3, sm: 4, md: 5 };
+
 const TREND_SERIES: Series[] = [
   { key: "backlinks", label: "Backlinks", color: "var(--chart-1)", yAxisId: "left" },
   {
@@ -92,7 +95,9 @@ function SeriesTrendChart({
         {dualAxis ? (
           <YAxis yAxisId="right" position="right" formatValue={formatAxisValue} />
         ) : null}
-        <XAxis labels={labels} />
+        {/* Twelve monthly labels: fewer ticks on narrow charts, so adjacent
+            labels ("Sep 26", "Nov 26") never run together. */}
+        <XAxis labels={labels} numTicks={X_AXIS_TICKS} />
         <ChartTooltip
           dateLabels={labels}
           content={({ point }) => (

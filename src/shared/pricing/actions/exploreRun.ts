@@ -144,7 +144,8 @@ export async function estimateExploreRun(
   }
 
   // 4. Build line items
-  const lines: Array<{ label: string; quantity: number; unitUsd: number; totalUsd: number }> = [];
+  const lines: Array<{ label: string; quantity: number; unitUsd: number; totalUsd: number; model: string }> = [];
+  const billableModels: ExploreModel[] = [];
   let totalMicros = 0;
   let reusedCount = 0;
   let activeCount = 0;
@@ -160,6 +161,7 @@ export async function estimateExploreRun(
         quantity: 1,
         unitUsd: 0,
         totalUsd: 0,
+        model,
       });
     } else if (decision?.skipped === "UNSUPPORTED_COUNTRY") {
       const cName = countryLabel(input.country);
@@ -168,6 +170,7 @@ export async function estimateExploreRun(
         quantity: 0,
         unitUsd: 0,
         totalUsd: 0,
+        model,
       });
     } else if (decision?.skipped === "NOT_AVAILABLE" || !decision?.route) {
       lines.push({
@@ -175,9 +178,11 @@ export async function estimateExploreRun(
         quantity: 0,
         unitUsd: 0,
         totalUsd: 0,
+        model,
       });
     } else {
       activeCount += 1;
+      billableModels.push(model);
       const unitUsd = decision.reserveUsd;
       totalMicros += toMicros(unitUsd);
       lines.push({
@@ -185,6 +190,7 @@ export async function estimateExploreRun(
         quantity: 1,
         unitUsd,
         totalUsd: unitUsd,
+        model,
       });
     }
   }
@@ -207,6 +213,7 @@ export async function estimateExploreRun(
       { key: "reused", label: "reused answers", count: reusedCount },
     ],
     lines,
+    billableModels,
     monthly: null,
     warnings: [
       {

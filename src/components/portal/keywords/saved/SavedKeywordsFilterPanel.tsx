@@ -5,6 +5,7 @@
 "use client";
 
 import {
+  DataTableFilterGroup,
   DataTableFilterPanel,
   DataTableRangeFilter,
 } from "@/components/app/table/DataTableToolbar";
@@ -25,25 +26,26 @@ export function SavedKeywordsFilterPanel({
 }) {
   return (
     <DataTableFilterPanel activeCount={activeCount} onReset={onClear}>
-      <div className="grid gap-3 lg:grid-cols-2">
-        <label className="grid gap-1 text-xs">
-          Include Terms
+      {/* The same labelled boxes and input height as the range filters. */}
+      <div className="grid gap-2 lg:grid-cols-2">
+        <DataTableFilterGroup label="Include Terms">
           <Input
             aria-label="Include Terms"
             placeholder="audit, checker, template"
+            className="h-7"
             value={value.include}
             onChange={(event) => onChange("include", event.target.value)}
           />
-        </label>
-        <label className="grid gap-1 text-xs">
-          Exclude Terms
+        </DataTableFilterGroup>
+        <DataTableFilterGroup label="Exclude Terms">
           <Input
             aria-label="Exclude Terms"
             placeholder="jobs, salary, course"
+            className="h-7"
             value={value.exclude}
             onChange={(event) => onChange("exclude", event.target.value)}
           />
-        </label>
+        </DataTableFilterGroup>
       </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         <DataTableRangeFilter

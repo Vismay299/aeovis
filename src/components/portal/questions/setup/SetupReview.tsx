@@ -197,9 +197,9 @@ export function SetupReview({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label>Country</Label>
-            <Select value={country} onValueChange={(v) => setCountry(v ?? "in")}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+            <Label htmlFor="setup-review-country">Country</Label>
+            <Select value={country} items={COUNTRIES} onValueChange={(v) => setCountry(v ?? "in")}>
+              <SelectTrigger id="setup-review-country" aria-label="Country" className="w-full"><SelectValue /></SelectTrigger>
               <SelectContent>{COUNTRIES.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
             </Select>
           </div>

@@ -1,20 +1,13 @@
 "use client";
 
-import { EmptyState } from "@/components/app/EmptyState";
 import { usePortal } from "@/components/portal/PortalShell";
 import { DomainOverviewPage } from "@/components/portal/domain/DomainOverviewPage";
+import { ResearchFeatureGate } from "@/components/portal/keywords/ResearchFeatureGate";
+
+const domainResearchOn = (features: Record<string, boolean>) => features.domain_research !== false;
 
 export default function DomainRoutePage() {
   const { brandKey, brand, features } = usePortal();
-
-  if (features && features.domain_research === false) {
-    return (
-      <EmptyState
-        title="This page is not available for your workspace yet."
-        description="Ask Perceev support to turn on domain research."
-      />
-    );
-  }
 
   const marketBrand = brand
     ? {
@@ -25,11 +18,16 @@ export default function DomainRoutePage() {
     : null;
 
   return (
-    <DomainOverviewPage
-      brandKey={brandKey || ""}
-      brand={marketBrand}
-      hasProjectMemory={features?.project_memory !== false}
-      canSaveKeywords={features?.keyword_research !== false}
-    />
+    <ResearchFeatureGate
+      isEnabled={domainResearchOn}
+      unavailableDescription="Ask Perceev support to turn on domain research."
+    >
+      <DomainOverviewPage
+        brandKey={brandKey || ""}
+        brand={marketBrand}
+        hasProjectMemory={features?.project_memory !== false}
+        canSaveKeywords={features?.keyword_research !== false}
+      />
+    </ResearchFeatureGate>
   );
 }

@@ -9,13 +9,13 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePortal } from "@/components/portal/PortalShell";
-import { PageFrame } from "@/components/app/PageFrame";
 import { QueryState } from "@/components/app/QueryState";
 import { SkeletonCard, SkeletonPage } from "@/components/app/SkeletonPresets";
 import { EmptyState } from "@/components/app/EmptyState";
 import { NotFound } from "@/components/app/NotFound";
 import { useUrlSearchState } from "@/components/app/hooks/useUrlSearchState";
-import { CostReviewDialog } from "@/components/app/cost/CostReviewDialog";
+import { CostReviewDialog, quoteCreditsOf, quotePriceText } from "@/components/app/cost/CostReviewDialog";
+import { formatUsd } from "@/shared/pricing";
 import { usePriceQuote } from "@/components/app/cost/usePriceQuote";
 import { fetchJson, withBrand } from "@/shared/query/fetchJson";
 import { keys } from "@/shared/query/keys";
@@ -181,6 +181,27 @@ export function RankTrackingDomainDetail({ configId }: { configId: string }) {
 
   const { refresh: refreshMetrics, isRefreshing: metricsRefreshing } =
     useMetricsRefresh(brandKey ?? "", configId);
+  // "Update keyword stats" runs straight from the menu, so the menu item shows
+  // its price and the click approves exactly that quote.
+  const metricsQuote = usePriceQuote(
+    {
+      brandKey: brandKey ?? "",
+      action: "rank_tracking.metrics.run",
+      input: { configId },
+    },
+    { enabled: Boolean(brandKey && configId) },
+  );
+  const metricsBlock =
+    quoteCreditsOf(metricsQuote.data)?.blocked?.message ??
+    metricsQuote.data?.blocked?.message ??
+    null;
+  const metricsPriceText = metricsQuote.data
+    ? metricsBlock ??
+      quotePriceText(
+        metricsQuote.data,
+        `up to ${formatUsd(metricsQuote.data.totalUsd)}`,
+      )
+    : null;
 
   // Matrix cells for history view and availability check
   const matrixQuery = useQuery({
@@ -295,19 +316,21 @@ export function RankTrackingDomainDetail({ configId }: { configId: string }) {
     );
   }
 
+  // The portal shell already wraps every page in PageFrame; a second frame
+  // doubled the padding and its entrance animation trapped the fixed bulk bar.
   if (configQuery.isPending) {
     return (
-      <PageFrame className="min-w-0 max-w-full overflow-x-hidden space-y-3">
+      <div className="min-w-0 max-w-full space-y-3 overflow-x-hidden">
         <SkeletonCard />
-      </PageFrame>
+      </div>
     );
   }
 
   if (configQuery.isError || !config) {
     return (
-      <PageFrame className="min-w-0 max-w-full overflow-x-hidden space-y-3">
+      <div className="min-w-0 max-w-full space-y-3 overflow-x-hidden">
         <NotFound />
-      </PageFrame>
+      </div>
     );
   }
 
@@ -350,7 +373,7 @@ export function RankTrackingDomainDetail({ configId }: { configId: string }) {
     liveTime < 60 ? `${liveTime}s` : `${Math.ceil(liveTime / 60)} min`;
 
   return (
-    <PageFrame className="min-w-0 max-w-full overflow-x-hidden space-y-3">
+    <div className="min-w-0 max-w-full space-y-3 overflow-x-hidden">
       {/* Run Alerts */}
       <RankRunAlerts
         run={latestRun}
@@ -429,8 +452,13 @@ export function RankTrackingDomainDetail({ configId }: { configId: string }) {
           historyAvailable={historyAvailable}
           onExport={handleExport}
           onCheckRankings={() => handleCheckPrompt()}
-          onRefreshMetrics={(opts) => refreshMetrics(opts)}
+          onRefreshMetrics={() => {
+            if (!metricsQuote.data || metricsBlock) return;
+            refreshMetrics({ maxUsd: metricsQuote.data.totalUsd });
+          }}
           metricsRefreshing={metricsRefreshing}
+          metricsPriceText={metricsPriceText}
+          metricsBlocked={!metricsQuote.data || Boolean(metricsBlock)}
           trackedKeywordCount={config.keywordCount || rows.length}
           checkBusy={isBusy}
           hasData={filteredRows.length > 0}
@@ -649,6 +677,6 @@ export function RankTrackingDomainDetail({ configId }: { configId: string }) {
           }}
         />
       )}
-    </PageFrame>
+    </div>
   );
 }

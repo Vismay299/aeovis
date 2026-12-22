@@ -4,14 +4,15 @@ import { useEffect, useId, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { Banner, Button, Card } from "../ui";
 import { PLAYBOOK_OPTIONS, contentRequest, cx } from "./shared";
-import { FORMATS } from "@/shared/content/agents/formats";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { agentSummary, formatLabel } from "@/components/studio/agentLabels";
 import { trackEvent } from "@/shared/telemetry/client";
 
 const TOPIC_MAX = 300;
 const BRIEF_MAX = 8000;
 
-// The shipped Input primitive's class list, copied because these controls stay
-// native: the render harness finds the <option> elements by type.
+// The shipped Input primitive's class list, copied because the topic and brief
+// fields stay native: the composer focuses the topic field through a ref.
 const INPUT_CLASSES =
   "w-full min-w-0 rounded-lg border border-input bg-background px-3 py-1 text-base text-foreground transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40";
 
@@ -24,6 +25,10 @@ export default function ComposerCard({ brandKey, topicRef, onCreated, onUnauthor
   const [playbook, setPlaybook] = useState("geo_article");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const formatOptions = selectedAgent
+    ? [{ value: selectedAgent.base, label: formatLabel(selectedAgent.format) }]
+    : PLAYBOOK_OPTIONS;
+  const formatItems = Object.fromEntries(formatOptions.map((option) => [option.value, option.label]));
 
   async function submit(event) {
     event.preventDefault();
@@ -52,7 +57,7 @@ export default function ComposerCard({ brandKey, topicRef, onCreated, onUnauthor
 
   return (
     <Card title="Create a draft">
-      {selectedAgent ? <Banner title={`Run ${selectedAgent.name}`} action={<Button size="sm" variant="secondary" onClick={onClearAgent}>Use default</Button>}>{selectedAgent.format} · {selectedAgent.channel}</Banner> : null}
+      {selectedAgent ? <Banner title={`Run ${selectedAgent.name}`} action={<Button size="sm" variant="secondary" onClick={onClearAgent}>Use default</Button>}>{agentSummary(selectedAgent)}</Banner> : null}
       <form className="grid gap-4" onSubmit={submit}>
         {error ? <Banner tone="error" onDismiss={() => setError("")}>{error}</Banner> : null}
 
@@ -78,17 +83,21 @@ export default function ComposerCard({ brandKey, topicRef, onCreated, onUnauthor
 
         <div className="space-y-1.5">
           <label className="text-sm font-medium" htmlFor={`${id}-format`}>Format</label>
-          <select
-            id={`${id}-format`}
-            className={cx(INPUT_CLASSES, "h-10 pr-8")}
+          <Select
+            items={formatItems}
             value={selectedAgent?.base || playbook}
             disabled={Boolean(selectedAgent)}
-            onChange={(event) => setPlaybook(event.target.value)}
+            onValueChange={(value) => { if (value) setPlaybook(value); }}
           >
-            {selectedAgent ? <option value={selectedAgent.base}>{FORMATS[selectedAgent.format]?.label || selectedAgent.format}</option> : PLAYBOOK_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </select>
+            <SelectTrigger id={`${id}-format`} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {formatOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         <div className="space-y-1.5">

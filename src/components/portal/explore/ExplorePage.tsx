@@ -16,9 +16,9 @@ import { usePriceQuote } from "@/components/app/cost/usePriceQuote";
 import { usePortal } from "@/components/portal/PortalShell";
 import { useQuery } from "@tanstack/react-query";
 import { panelQueryOptions } from "@/shared/query/portalQueries";
-import { formatUsd } from "@/shared/pricing";
 import type { PriceQuote } from "@/shared/pricing";
-import type { ExploreModel } from "@/shared/explore";
+import { supportsWebSearchCountry, type ExploreModel } from "@/shared/explore";
+import { exploreBreakdownRow } from "./exploreBreakdown";
 import {
   useExploreRun,
   useStartExploreRun,
@@ -234,7 +234,7 @@ export function ExplorePage() {
   // Feature disabled state
   if (features && !features.prompt_explorer) {
     return (
-      <div className="p-6">
+      <div>
         <EmptyState
           title="Prompt Explorer is not enabled for this workspace"
           description="Ask your Perceev contact to turn it on."
@@ -243,12 +243,21 @@ export function ExplorePage() {
     );
   }
 
-  const activeModelsCount = pendingValues?.models.length ?? 1;
+  // Same count the form's button shows: a model skipped for the chosen
+  // country is not asked (and not charged).
+  const activeModelsCount = pendingValues
+    ? pendingValues.models.filter(
+        (m) =>
+          !pendingValues.webSearch ||
+          !pendingValues.country ||
+          supportsWebSearchCountry(m, pendingValues.country),
+      ).length
+    : 1;
   const isRunning =
     runQuery.data?.status === "queued" || runQuery.data?.status === "running";
 
   return (
-    <div className="p-6 space-y-6 max-w-6xl mx-auto">
+    <div className="space-y-6">
       <PageHeader
         title="Prompt Explorer"
         description="Ask one question across ChatGPT, Gemini and Perplexity and compare their answers, sources and searches."
@@ -348,12 +357,15 @@ export function ExplorePage() {
           <div className="space-y-1.5 pt-2 border-t border-border/40">
             <div className="text-xs font-medium text-muted-foreground">Price breakdown</div>
             <ul className="space-y-1 text-xs">
-              {q.lines.map((line, idx) => (
-                <li key={idx} className="flex justify-between items-center text-muted-foreground">
-                  <span>{line.label}</span>
-                  <span className="font-mono">{formatUsd(line.totalUsd)}</span>
-                </li>
-              ))}
+              {q.lines.map((line, idx) => {
+                const row = exploreBreakdownRow(q, line);
+                return (
+                  <li key={idx} className="flex justify-between items-center gap-3 text-muted-foreground">
+                    <span>{row.label}</span>
+                    <span className="font-mono tabular-nums">{row.price}</span>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         )}

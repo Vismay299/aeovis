@@ -5,7 +5,7 @@
 "use client";
 
 import { RefreshCw } from "lucide-react";
-import { CostReviewDialog } from "@/components/app/cost/CostReviewDialog";
+import { CostReviewDialog, quotePriceText } from "@/components/app/cost/CostReviewDialog";
 import { ExportMenu } from "@/components/app/ExportMenu";
 import { PageHeader } from "@/components/app/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -20,11 +20,14 @@ import type { SavedKeywordsExportFormat } from "./hooks/useSavedKeywordsExport";
 /** The saved page's header: the one paid action plus the filtered export. */
 export function SavedKeywordsHeader({
   refresh,
+  nothingSaved = false,
   exportEnabled,
   exportBusy,
   onExport,
 }: {
   refresh: RefreshStatsController;
+  /** The workspace has no saved keywords, so there are no stats to update. */
+  nothingSaved?: boolean;
   exportEnabled: boolean;
   exportBusy: boolean;
   onExport: (format: SavedKeywordsExportFormat) => void;
@@ -39,10 +42,14 @@ export function SavedKeywordsHeader({
         title="Saved Keywords"
         description="Save keyword ideas from research, organize them with tags, and revisit when you're ready to act."
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          // Top-aligned: the helper lines under "Update keyword stats" must
+          // not push Export down beside it (rq06-1).
+          <div className="flex flex-wrap items-start gap-2">
             <div className="flex flex-col items-start gap-1">
+              {/* Small, like the Export menu beside it. */}
               <Button
                 variant="outline"
+                size="sm"
                 disabled={!refresh.canOpen}
                 pending={refresh.pending}
                 onClick={refresh.openDialog}
@@ -50,6 +57,11 @@ export function SavedKeywordsHeader({
                 <RefreshCw data-icon="inline-start" />
                 {refresh.label}
               </Button>
+              {nothingSaved ? (
+                <p className="text-xs text-muted-foreground">
+                  Save keywords first to update their stats.
+                </p>
+              ) : null}
               {refresh.blocked ? (
                 <p className="text-destructive text-xs">
                   {refresh.blocked.message}
@@ -69,7 +81,7 @@ export function SavedKeywordsHeader({
               ) : null}
               {price !== undefined ? (
                 <span className="sr-only" aria-live="polite">
-                  {`Price: up to ${formatUsd(price)}`}
+                  {`Price: ${quotePriceText(quote.data, `up to ${formatUsd(price)}`)}`}
                 </span>
               ) : null}
             </div>

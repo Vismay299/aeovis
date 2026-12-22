@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Forgot password | Perceev" };
 
 import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
 import { firstParam } from "@/shared/auth-redirect";

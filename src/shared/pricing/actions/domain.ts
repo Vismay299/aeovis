@@ -177,6 +177,23 @@ export async function estimateDomainLookupRun(
       : []),
   ];
 
+  // The same click loads this first page through its own route, charged as
+  // domain.keywords.page / domain.pages.page; the credit price names it so the
+  // button shows every charge the click triggers (qa12-5, qa13-1).
+  const followUpCharges =
+    secondLine && secondUnitUsd !== null
+      ? [
+          {
+            action: input.tab === "pages" ? "domain.pages.page" : "domain.keywords.page",
+            label:
+              input.tab === "pages"
+                ? `the first ${input.pageSize} top pages`
+                : `the first ${input.pageSize} ranked keywords`,
+            usd: secondUnitUsd,
+          },
+        ]
+      : [];
+
   return {
     totalUsd,
     expectedUsd: null,
@@ -185,6 +202,7 @@ export async function estimateDomainLookupRun(
     monthly: null,
     warnings,
     blocked: null,
+    ...(followUpCharges.length > 0 ? { followUpCharges } : {}),
   };
 }
 

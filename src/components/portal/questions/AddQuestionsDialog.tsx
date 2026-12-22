@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { toast } from "sonner";
 import { Sparkles } from "lucide-react";
-import { CostReviewDialog } from "@/components/app/cost/CostReviewDialog";
+import { CostReviewDialog, quoteCreditsOf, creditsAmountLabel } from "@/components/app/cost/CostReviewDialog";
 import { usePriceQuote } from "@/components/app/cost/usePriceQuote";
 import { formatUsd } from "@/shared/pricing";
 import type { QuestionsState } from "./hooks/useQuestions";
@@ -143,6 +143,7 @@ export function AddQuestionsDialog({
   }
 
   const quoteUsd = (generateQuote.data as any)?.totalUsd;
+  const enteredCount = fields.filter((f) => f.trim()).length;
 
   return (
     <>
@@ -176,7 +177,9 @@ export function AddQuestionsDialog({
                   <Sparkles className="mr-1.5 size-4" />
                   {pendingGenerate ? "Generating…" : "Generate"}
                 </Button>
-                {typeof quoteUsd === "number" ? (
+                {quoteCreditsOf(generateQuote.data as any) ? (
+                  <span className="text-sm text-muted-foreground">Uses {creditsAmountLabel(quoteCreditsOf(generateQuote.data as any)!)}</span>
+                ) : typeof quoteUsd === "number" ? (
                   <span className="text-sm text-muted-foreground">Up to {formatUsd(quoteUsd)}</span>
                 ) : null}
               </div>
@@ -184,7 +187,9 @@ export function AddQuestionsDialog({
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button onClick={addQuestions} disabled={mutations.patch.isPending}>Add questions</Button>
+            <Button onClick={addQuestions} disabled={mutations.patch.isPending || enteredCount === 0}>
+              {enteredCount > 1 ? `Add ${enteredCount} questions` : "Add question"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

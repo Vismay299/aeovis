@@ -4,8 +4,9 @@
  * The page quotes ONE demonstration reading: the sample report in
  * src/shared/mockData.js. Counts are computed from its rows, the question set
  * size comes from DEFAULT_UNBRANDED_TARGET, and engine names come from
- * deployedEngines(). Brightwave, NorthPeak and Lumen IQ are fictional and the
- * page labels every surface that shows them as a sample.
+ * deployedEngines(). Every brand in it (Brightwave, NorthPeak, Lumen IQ and the
+ * long tail of rivals) is fictional, and the page labels every surface that
+ * shows them as a sample.
  *
  * No number here is seeded, randomised or clocked. If a value cannot be read
  * from the sample it is left out, not filled with a zero.
@@ -53,10 +54,11 @@ export const STANDINGS = [
 
 /* Sources the engines cited, counted from the answers themselves: every
    reference an answer carried, and the answers that cited a page you control.
-   The bar and list below them come from the report's domain table. */
+   The bar and list below them come from the report's domain table: the bar
+   plots exactly the domains the list names, so no segment goes unlabelled. */
 export const CITATIONS_TOTAL = ROWS.reduce((sum, r) => sum + (r.aio_references || []).length, 0);
 export const CITATIONS_YOURS = ROWS.filter((r) => r.brand_cited).length;
-export const TOP_DOMAINS = SAMPLE_RESULT.topDomains.slice(0, 8);
+export const TOP_DOMAINS = SAMPLE_RESULT.topDomains.slice(0, 6);
 
 /* Three verbatim answers from the sample: one you won, one a rival won, one
    that named nobody. Text, citations and named brands come off the row. */

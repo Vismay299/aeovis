@@ -13,12 +13,19 @@ import DraftsLibrary from "./DraftsLibrary";
 import DraftEditor from "./DraftEditor";
 import { AgentsPanel } from "@/components/studio/AgentsPanel";
 import { AgentCanvas } from "@/components/studio/AgentCanvas";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const POLL_ACTIVE_MS = 4000;
 const POLL_IDLE_MS = 20000;
 const UNSAVED_MESSAGE = "You have unsaved changes. Leave without saving?";
 
 const isActive = (job) => CONTENT_JOB_ACTIVE.includes(job.status);
+
+const VIEWS = [
+  { value: "workspace", label: "Overview" },
+  { value: "drafts", label: "Drafts" },
+  { value: "agents", label: "Agents" },
+];
 
 /**
  * Content Studio page body. Owns the list and job data (polled only while a
@@ -147,6 +154,9 @@ export default function ContentStudio() {
     refreshOverview();
   }, [load, refreshOverview]);
 
+  const activeJob = (jobs || []).find(isActive);
+  const runAgent = useCallback((agent) => { setSelectedAgent(agent); focusComposer(); }, [focusComposer]);
+
   const generating = Boolean(selectedId) && (jobs || []).some((job) => job.item_id === selectedId && isActive(job));
 
   if (!brandKey) return <SkeletonRows rows={3} />;
@@ -165,85 +175,85 @@ export default function ContentStudio() {
         </Banner>
       ) : null}
 
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Content Studio views">
-        {[ ["workspace", "Workspace & canvas"], ["drafts", "Drafts"], ["agents", "Agents & crew canvas"] ].map(([key, label]) => (
-          <button
-            key={key}
-            role="tab"
-            className={
-              "inline-flex items-center justify-center rounded-lg border px-4 py-2 text-sm font-medium transition-colors "
-              + (studioTab === key
-                ? "border-primary/30 bg-primary/10 text-primary"
-                : "border-border bg-card text-muted-foreground hover:text-foreground")
-            }
-            aria-selected={studioTab === key}
-            onClick={() => setStudioTab(key)}
-          >{label}</button>
-        ))}
-      </div>
-      {studioTab === "workspace" ? <Card title="Content workflow" description="Research, draft and review, with your approval before anything is published.">
-        <AgentCanvas run={{ status: jobs?.find(isActive)?.status, query: jobs?.find(isActive)?.input?.query }} />
-      </Card> : null}
-      {studioTab === "workspace" || studioTab === "agents" ? <section className="min-w-0" aria-label="Workspace agents"><AgentsPanel key={brandKey} brand={brandKey} customer apiBase="/api/customer/agents" onRun={(agent) => { setSelectedAgent(agent); focusComposer(); }} /></section> : null}
-      <div
-        hidden={studioTab !== "drafts"}
-        style={studioTab === "drafts" ? undefined : { display: "none" }}
-        className="grid gap-5 lg:grid-cols-2"
-      >
-        <div className="min-w-0 space-y-4">
-          {notices.length ? (
-            <div className="space-y-2.5">
-              {notices.map((notice) => (
-                <Banner
-                  key={notice.key}
-                  tone="success"
-                  title="Your draft is ready for review"
-                  onDismiss={() => dismissNotice(notice.key)}
-                  action={
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => { if (changeDraft(notice.itemId)) dismissNotice(notice.key); }}
+      <Tabs value={studioTab} onValueChange={(value) => { if (VIEWS.some((view) => view.value === value)) setStudioTab(value); }} className="gap-5">
+        <TabsList aria-label="Content Studio views">
+          {VIEWS.map((view) => <TabsTrigger key={view.value} value={view.value} className="px-3">{view.label}</TabsTrigger>)}
+        </TabsList>
+
+        <TabsContent value="workspace" className="space-y-5">
+          <Card title="Content workflow" description="Research, draft and review, with your approval before anything is published.">
+            <AgentCanvas run={{ status: activeJob?.status, query: activeJob?.input?.query }} />
+          </Card>
+          <section className="min-w-0" aria-label="Workspace agents">
+            <AgentsPanel key={brandKey} brand={brandKey} customer apiBase="/api/customer/agents" onRun={runAgent} />
+          </section>
+        </TabsContent>
+
+        <TabsContent value="agents">
+          <section className="min-w-0" aria-label="Workspace agents">
+            <AgentsPanel key={brandKey} brand={brandKey} customer apiBase="/api/customer/agents" onRun={runAgent} />
+          </section>
+        </TabsContent>
+
+        {/* Kept mounted so a half-written draft request survives a tab switch. */}
+        <TabsContent value="drafts" keepMounted>
+          <div className="grid gap-5 lg:grid-cols-2">
+            <div className="min-w-0 space-y-4">
+              {notices.length ? (
+                <div className="space-y-2.5">
+                  {notices.map((notice) => (
+                    <Banner
+                      key={notice.key}
+                      tone="success"
+                      title="Your draft is ready for review"
+                      onDismiss={() => dismissNotice(notice.key)}
+                      action={
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => { if (changeDraft(notice.itemId)) dismissNotice(notice.key); }}
+                        >
+                          Open draft
+                        </Button>
+                      }
                     >
-                      Open draft
-                    </Button>
-                  }
-                >
-                  {notice.topic ? `"${notice.topic}" is written and waiting for your review.` : "A new draft is waiting for your review."}
-                </Banner>
-              ))}
+                      {notice.topic ? `"${notice.topic}" is written and waiting for your review.` : "A new draft is waiting for your review."}
+                    </Banner>
+                  ))}
+                </div>
+              ) : null}
+
+              {selectedId ? (
+                <DraftEditor
+                  key={selectedId}
+                  brandKey={brandKey}
+                  itemId={selectedId}
+                  generating={generating}
+                  onClose={() => changeDraft("")}
+                  onChanged={refreshAll}
+                  onUnauthorized={redirectToLogin}
+                  onDirtyChange={reportDirty}
+                />
+              ) : (
+                <DraftsLibrary items={items} onOpen={changeDraft} />
+              )}
             </div>
-          ) : null}
 
-          {selectedId ? (
-            <DraftEditor
-              key={selectedId}
-              brandKey={brandKey}
-              itemId={selectedId}
-              generating={generating}
-              onClose={() => changeDraft("")}
-              onChanged={refreshAll}
-              onUnauthorized={redirectToLogin}
-              onDirtyChange={reportDirty}
-            />
-          ) : (
-            <DraftsLibrary items={items} onOpen={changeDraft} />
-          )}
-        </div>
-
-        <div className="space-y-5">
-          <ComposerCard
-            initialTopic={searchParams.get("topic") || ""}
-            selectedAgent={selectedAgent}
-            onClearAgent={() => setSelectedAgent(null)}
-            topicRef={topicRef}
-            brandKey={brandKey}
-            onCreated={refreshAll}
-            onUnauthorized={redirectToLogin}
-          />
-          <GenerationQueue jobs={jobs} />
-        </div>
-      </div>
+            <div className="space-y-5">
+              <ComposerCard
+                initialTopic={searchParams.get("topic") || ""}
+                selectedAgent={selectedAgent}
+                onClearAgent={() => setSelectedAgent(null)}
+                topicRef={topicRef}
+                brandKey={brandKey}
+                onCreated={refreshAll}
+                onUnauthorized={redirectToLogin}
+              />
+              <GenerationQueue jobs={jobs} />
+            </div>
+          </div>
+        </TabsContent>
+      </Tabs>
     </>
   );
 }

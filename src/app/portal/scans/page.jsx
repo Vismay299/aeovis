@@ -35,6 +35,9 @@ import { exportFilename } from "@/shared/export/filenames";
 import { useQuery } from "@tanstack/react-query";
 import { fetchJson, withBrand } from "@/shared/query/fetchJson";
 import { keys, stableStringify } from "@/shared/query/keys";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import "@/components/portal/scans/scans.css";
 
 const FAILED_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -91,10 +94,32 @@ function finiteOrNull(value) {
   return Number.isFinite(n) ? n : null;
 }
 
+const STARTED_BY_ITEMS = [
+  { value: "any", label: "Any" },
+  { value: "manual", label: "Manual" },
+  { value: "scheduled", label: "Scheduled" },
+];
+
+const COLLECTION_ITEMS = [
+  { value: "all", label: "All" },
+  { value: "complete", label: "Complete" },
+  { value: "partial", label: "Partial" },
+  { value: "pending", label: "Pending or not measured" },
+];
+
+/**
+ * A finished scan without a visibility reading is "Not measured" (collection
+ * blocked or failed, or no answer named a tracked brand); only an unfinished
+ * scan is "Pending".
+ */
 function collectionStatus(scan) {
   if (scan.collection_partial === true) return "Partial";
-  return scanVisibilityState(scan) === "measured" ? "Complete" : "Pending";
+  const state = scanVisibilityState(scan);
+  if (state === "measured") return "Complete";
+  return state === "unmeasured" ? "Not measured" : "Pending";
 }
+
+const COLLECTION_TONE = { Complete: "good", Partial: "warn", "Not measured": "warn", Pending: "neutral" };
 
 function startedByLabel(value) {
   return value === "scheduled" ? "Scheduled" : "Manual";
@@ -219,6 +244,8 @@ function ScansHistoryTable({ brandKey, router, serverExports, scan }) {
       accessorFn: scanDate,
       sortDescFirst: true,
       header: ({ column }) => <SortableHeader column={column} label="Date" />,
+      // Keep "Dec 18, 2026, 1:49 AM" on one or two lines at phone width.
+      meta: { headerClassName: "min-w-36", cellClassName: "min-w-36" },
       cell: ({ row }) => (
         <PrefetchLink
           href={scanPath(row.original)}
@@ -271,6 +298,16 @@ function ScansHistoryTable({ brandKey, router, serverExports, scan }) {
       accessorFn: (row) => platformLabel(row.platform),
       header: "Engines",
       cell: ({ row }) => platformLabel(row.original.platform),
+    },
+    {
+      id: "collection",
+      accessorFn: collectionStatus,
+      enableSorting: false,
+      header: "Collection",
+      cell: ({ row }) => {
+        const status = collectionStatus(row.original);
+        return <Badge tone={COLLECTION_TONE[status] || "neutral"}>{status}</Badge>;
+      },
     },
     {
       id: "startedBy",
@@ -461,17 +498,17 @@ function ScansHistoryTable({ brandKey, router, serverExports, scan }) {
               <DataTableFilterPanel activeCount={activeFilterCount(search)} onReset={clearFilters}>
                 <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-5">
                   <DataTableFilterGroup label="Date">
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+                      <Input
                         type="date"
-                        className="h-7 rounded-md border border-border bg-background px-2 text-xs"
+                        className="h-7 min-w-[9.5rem] px-2 text-xs md:text-xs"
                         value={search.from || ""}
                         onChange={(event) => setParams({ from: event.target.value || undefined, page: undefined })}
                         aria-label="From date"
                       />
-                      <input
+                      <Input
                         type="date"
-                        className="h-7 rounded-md border border-border bg-background px-2 text-xs"
+                        className="h-7 min-w-[9.5rem] px-2 text-xs md:text-xs"
                         value={search.to || ""}
                         onChange={(event) => setParams({ to: event.target.value || undefined, page: undefined })}
                         aria-label="To date"
@@ -479,16 +516,18 @@ function ScansHistoryTable({ brandKey, router, serverExports, scan }) {
                     </div>
                   </DataTableFilterGroup>
                   <DataTableFilterGroup label="Started by">
-                    <select
-                      className="h-7 rounded-md border border-border bg-background px-2 text-xs"
-                      value={search.startedBy || ""}
-                      onChange={(event) => setParams({ startedBy: event.target.value || undefined, page: undefined })}
-                      aria-label="Started by"
+                    <Select
+                      value={search.startedBy || "any"}
+                      items={STARTED_BY_ITEMS}
+                      onValueChange={(value) => setParams({ startedBy: value && value !== "any" ? value : undefined, page: undefined })}
                     >
-                      <option value="">Any</option>
-                      <option value="manual">Manual</option>
-                      <option value="scheduled">Scheduled</option>
-                    </select>
+                      <SelectTrigger size="sm" aria-label="Started by" className="w-full text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {STARTED_BY_ITEMS.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
                   </DataTableFilterGroup>
                   <DataTableFilterGroup label="Engines">
                     <div className="flex flex-wrap gap-2">
@@ -496,11 +535,10 @@ function ScansHistoryTable({ brandKey, router, serverExports, scan }) {
                         const ids = engineIdsFrom(search);
                         const checked = option.ids.some((id) => ids.includes(id));
                         return (
-                          <label key={option.label} className="flex items-center gap-1 text-xs">
-                            <input
-                              type="checkbox"
+                          <label key={option.label} className="flex cursor-pointer items-center gap-1.5 text-xs">
+                            <Checkbox
                               checked={checked}
-                              onChange={() => toggleEngine(search, setParams, option.ids)}
+                              onCheckedChange={() => toggleEngine(search, setParams, option.ids)}
                             />
                             {option.label}
                           </label>
@@ -509,17 +547,18 @@ function ScansHistoryTable({ brandKey, router, serverExports, scan }) {
                     </div>
                   </DataTableFilterGroup>
                   <DataTableFilterGroup label="Collection">
-                    <select
-                      className="h-7 rounded-md border border-border bg-background px-2 text-xs"
-                      value={search.collection || ""}
-                      onChange={(event) => setParams({ collection: event.target.value || undefined, page: undefined })}
-                      aria-label="Collection"
+                    <Select
+                      value={search.collection || "all"}
+                      items={COLLECTION_ITEMS}
+                      onValueChange={(value) => setParams({ collection: value && value !== "all" ? value : undefined, page: undefined })}
                     >
-                      <option value="">All</option>
-                      <option value="complete">Complete</option>
-                      <option value="partial">Partial</option>
-                      <option value="pending">Pending</option>
-                    </select>
+                      <SelectTrigger size="sm" aria-label="Collection" className="w-full text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {COLLECTION_ITEMS.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
                   </DataTableFilterGroup>
                   <DataTableRangeFilter
                     label="AI visibility"
@@ -531,7 +570,7 @@ function ScansHistoryTable({ brandKey, router, serverExports, scan }) {
             ) : null}
           </>
         )}
-        footer={(
+        footer={totalCount > 0 ? (
           <TablePagination
             page={search.page}
             pageSize={search.size}
@@ -541,7 +580,7 @@ function ScansHistoryTable({ brandKey, router, serverExports, scan }) {
             onPageChange={(nextPage) => setParams({ page: nextPage })}
             onPageSizeChange={(nextSize) => setParams({ size: nextSize, page: undefined })}
           />
-        )}
+        ) : null}
         onRowClick={(row, event) => {
           if (event.target?.closest?.("a, button, [role='checkbox']")) return;
           router.push(scanPath(row.original));

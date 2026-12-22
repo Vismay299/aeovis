@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Brain } from "lucide-react";
 import { usePortal } from "@/components/portal/PortalShell";
+import { useCreditsBilling } from "@/components/app/cost/useCreditsBilling";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/app/ErrorState";
@@ -53,6 +54,8 @@ export function Conversation({
   const wasBusy = useRef(false);
 
   const configQuery = useQuery(assistantConfigQueryOptions(brandKey));
+  // Billing-managed workspaces see no dollar figures on replies.
+  const creditsBilling = useCreditsBilling();
   const skills = configQuery.data?.skills ?? [];
   const suggestions = configQuery.data?.suggestions ?? [];
 
@@ -172,6 +175,7 @@ export function Conversation({
               key={message.id}
               message={message}
               brandKey={brandKey}
+              creditsBilling={creditsBilling}
               streaming={
                 chat.isBusy && index === chat.messages.length - 1 && message.role === "assistant"
               }
@@ -225,7 +229,7 @@ export function Conversation({
                   key={question}
                   variant="outline"
                   size="sm"
-                  className="rounded-full text-xs text-muted-foreground"
+                  className="text-xs text-muted-foreground"
                   onClick={() => sendText(question, "suggestion")}
                 >
                   {question}
@@ -243,7 +247,7 @@ export function Conversation({
                     key={skill.name}
                     variant="outline"
                     size="sm"
-                    className="rounded-full text-xs text-muted-foreground"
+                    className="text-xs text-muted-foreground"
                     title={skill.description}
                     onClick={() => sendText(`Run the ${skill.title} workflow.`)}
                   >

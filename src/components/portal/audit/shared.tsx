@@ -121,11 +121,16 @@ export function HttpStatusBadge({
   return <Badge variant={variant}>{statusCode}</Badge>;
 }
 
-/** ≥ 90 good, 50–89 needs work, < 50 poor; null is "—", never 0. */
+/**
+ * ≥ 90 good, 50–89 needs work, < 50 poor; null is "—", never 0.
+ * The amber step pairs the dark warning ink (light surfaces) with the bright
+ * warning tone on dark surfaces, the same pairing as the warning Badge, so
+ * the text keeps ≥ 4.5:1 contrast in both themes.
+ */
 export function scoreClass(score: number | null | undefined): string {
   if (score == null) return "text-muted-foreground";
   if (score >= 90) return "text-success";
-  if (score >= 50) return "text-warning-foreground";
+  if (score >= 50) return "text-warning-foreground dark:text-warning";
   return "text-destructive";
 }
 

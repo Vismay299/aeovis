@@ -1385,8 +1385,21 @@ await test("deleting an owner keeps their billing history and re-homes an unpaid
 
 await test("slot states and choose_active_brands", async (client) => {
   const user = await createUser(client, "slots");
+  // now() is fixed inside this transaction, so date each workspace before the
+  // next one attaches. Otherwise all three tie and the random key picks the
+  // active one.
+  const attachedMinutesAgo = (brandKey, minutes) =>
+    q(
+      client,
+      `UPDATE public.billing_account_workspaces
+          SET attached_at = now() - make_interval(mins => $2)
+        WHERE brand_key = $1`,
+      [brandKey, minutes],
+    );
   const brand1 = await createBrand(client, user);
+  await attachedMinutesAgo(brand1, 3);
   const brand2 = await createBrand(client, user);
+  await attachedMinutesAgo(brand2, 2);
   const brand3 = await createBrand(client, user);
   const { rows: accountRows } = await q(
     client,
@@ -1395,15 +1408,6 @@ await test("slot states and choose_active_brands", async (client) => {
   );
   const accountId = accountRows[0].id;
   await q(client, "UPDATE public.billing_accounts SET brands = 2 WHERE id = $1", [accountId]);
-  await q(
-    client,
-    `UPDATE public.billing_account_workspaces
-        SET attached_at = now() - (CASE brand_key WHEN $2 THEN interval '3 minutes'
-                                                   WHEN $3 THEN interval '2 minutes'
-                                                   ELSE interval '1 minute' END)
-      WHERE account_id = $1`,
-    [accountId, brand1, brand2],
-  );
   await rpc(client, "billing_set_slot_states", { p_account: accountId });
   const states = async () => {
     const { rows } = await q(

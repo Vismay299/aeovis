@@ -34,6 +34,16 @@ import {
 import { SAMPLE_RESULT } from '@/shared/mockData';
 import { scanCompletionNotice } from '@/shared/scanCompletion';
 
+/* The page heading is an h1 (one per state; only the visible state is in the
+   accessibility tree) styled as the h2 it replaced. */
+const TITLE_STYLE = {
+  margin: '18px 0 14px',
+  fontSize: 'clamp(30px, 3.9vw, 52px)',
+  fontWeight: 300,
+  letterSpacing: '-0.045em',
+  fontVariationSettings: '"wdth" 104',
+};
+
 const STAGES = [
   { label: 'Brand accepted', detail: 'the domain is resolved and the run is queued' },
   { label: 'Questions sourced', detail: 'real buyer queries, none of which name you' },
@@ -106,7 +116,10 @@ export default function Scan() {
     else if (!/^([\w-]+\.)+[\w-]{2,}.*$/.test(website.replace(/^https?:\/\//, '')))
       e.website = 'That does not look like a domain. Try acme.com';
     setErrors(e);
-    return Object.keys(e).length === 0;
+    /* Take a keyboard or screen-reader user to the first field to fix. */
+    const first = e.brand ? 'brand' : e.website ? 'website' : null;
+    if (first) document.getElementById(first)?.focus();
+    return !first;
   };
 
   const start = async (ev) => {
@@ -184,7 +197,7 @@ export default function Scan() {
           {/* ── entry ──────────────────────────────────────────────── */}
           <div className={`state${scanning ? '' : ' is-on'}`}>
             <span className="tag tag--brand">Free · no signup</span>
-            <h2>Ask the engines about your brand.</h2>
+            <h1 style={TITLE_STYLE}>Ask the engines about your brand.</h1>
             <p className="lede scan__sub">
               We put unbranded buyer questions to every answer engine and report which brand each
               answer recommends — including how often that brand is you.
@@ -208,7 +221,7 @@ export default function Scan() {
                     aria-describedby={errors.brand ? 'brand-err' : undefined}
                   />
                   {errors.brand && (
-                    <p id="brand-err" style={{ color: 'var(--crit)', fontSize: 13, marginTop: 6 }}>
+                    <p id="brand-err" role="alert" style={{ color: 'var(--crit)', fontSize: 13, marginTop: 6 }}>
                       {errors.brand}
                     </p>
                   )}
@@ -229,7 +242,7 @@ export default function Scan() {
                     aria-describedby={errors.website ? 'website-err' : undefined}
                   />
                   {errors.website && (
-                    <p id="website-err" style={{ color: 'var(--crit)', fontSize: 13, marginTop: 6 }}>
+                    <p id="website-err" role="alert" style={{ color: 'var(--crit)', fontSize: 13, marginTop: 6 }}>
                       {errors.website}
                     </p>
                   )}
@@ -244,6 +257,7 @@ export default function Scan() {
                   data-testid="scan-industry-input"
                   value={industry}
                   onChange={(e) => setIndustry(e.target.value)}
+                  aria-describedby="industry-hint"
                 >
                   <option value="">Select an industry…</option>
                   {industries.map((ind) => (
@@ -251,7 +265,7 @@ export default function Scan() {
                   ))}
                   <option value="__custom__">Other — type your own…</option>
                 </select>
-                <p style={{ fontSize: 13, color: 'var(--ink-3)', marginTop: 6 }}>
+                <p id="industry-hint" style={{ fontSize: 13, color: 'var(--ink-3)', marginTop: 6 }}>
                   Used only if we cannot source enough real queries.
                 </p>
               </div>
@@ -279,8 +293,9 @@ export default function Scan() {
                   value={competitors}
                   onChange={(e) => setCompetitors(e.target.value)}
                   placeholder="e.g. NorthPeak, Lumen IQ"
+                  aria-describedby="competitors-hint"
                 />
-                <p style={{ fontSize: 13, color: 'var(--ink-3)', marginTop: 6 }}>
+                <p id="competitors-hint" style={{ fontSize: 13, color: 'var(--ink-3)', marginTop: 6 }}>
                   We also discover rivals from the answers themselves, so this only adds to them.
                 </p>
               </div>
@@ -326,7 +341,7 @@ export default function Scan() {
           {/* ── running ────────────────────────────────────────────── */}
           <div className={`state${scanning ? ' is-on' : ''}`} data-testid={scanning ? 'scan-loading' : undefined}>
             <span className="tag tag--brand">Probe running</span>
-            <h2>Asking the engines about {brand || 'your brand'}.</h2>
+            <h1 style={TITLE_STYLE}>Asking the engines about {brand || 'your brand'}.</h1>
             <p className="lede scan__sub">
               Every tracked question goes to each engine in turn. A run that is interrupted picks up
               where it stopped, so this can safely take a few minutes.
@@ -396,6 +411,7 @@ export default function Scan() {
             <div
               className="panel"
               data-testid="scan-error-banner"
+              role="alert"
               style={{ marginTop: 24, textAlign: 'left', borderColor: 'var(--crit)' }}
             >
               <div className="panel__h">

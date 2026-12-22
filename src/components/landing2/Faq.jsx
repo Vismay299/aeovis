@@ -12,7 +12,7 @@ const ITEMS = [
   },
   {
     q: "Which answer engines do you ask?",
-    a: `This deployment asks ${ENGINE_SENTENCE_LIST}. The report only ever shows engines that actually returned answers, so ${ENGINE_NAMES.length === 1 ? "it has a single engine column" : "every engine column is a real reading"}.`,
+    a: `Perceev asks ${ENGINE_SENTENCE_LIST}. The report only shows engines that returned answers, so ${ENGINE_NAMES.length === 1 ? "every result in it is a real answer from that engine" : "every engine in it is a real reading"}.`,
   },
   {
     q: "Why not just ask about my brand directly?",
@@ -20,7 +20,7 @@ const ITEMS = [
   },
   {
     q: "How long does a scan take?",
-    a: "It depends on how many engines are enabled. Progress is reported live while it runs, and if the run is interrupted it picks up where it stopped.",
+    a: "It depends on how many engines are asked. Progress is reported live while it runs, and if the run is interrupted it picks up where it stopped.",
   },
   {
     q: "Do the agents publish content for me?",
@@ -28,7 +28,7 @@ const ITEMS = [
   },
   {
     q: "Are the brands on this page real?",
-    a: "No. Brightwave, NorthPeak and Lumen IQ are fictional, and every figure here comes from one sample report so the numbers never contradict each other. Your scan shows your own brand and your real rivals.",
+    a: "No. Every brand on this page is fictional, Brightwave, NorthPeak and Lumen IQ included, and every figure here comes from one sample report so the numbers never contradict each other. Your scan shows your own brand and your real rivals.",
   },
 ];
 
@@ -37,7 +37,9 @@ function Item({ item, open, onToggle }) {
   return (
     <li className="lp2-faq__item" data-open={open ? "true" : "false"}>
       <h3>
-        <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle} className="lp2-faq__btn">
+        {/* aria-controls only while the answer is in the DOM: the collapsed
+            answer is unmounted, and a reference to a missing id is invalid. */}
+        <button type="button" aria-expanded={open} aria-controls={open ? id : undefined} onClick={onToggle} className="lp2-faq__btn">
           <span>{item.q}</span>
           <Plus size={18} aria-hidden="true" className="lp2-faq__icon" />
         </button>

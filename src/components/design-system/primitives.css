@@ -8,20 +8,31 @@
   text-decoration: none; white-space: nowrap; cursor: pointer;
   transition: background var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), color var(--t-fast), scale 110ms var(--ease);
 }
-.btn:active:not(:disabled), .pv-btn:active:not(:disabled):not([aria-disabled="true"]) { scale: .97; }
-.btn svg, .pv-btn svg { width: 16px; height: 16px; flex: none; }
-.btn:disabled, .pv-btn:disabled, .pv-btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
-.btn--primary, .pv-btn--primary { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
-.btn--primary:hover:not(:disabled), .pv-btn--primary:hover:not(:disabled) { background: var(--brand-lift); border-color: var(--brand-lift); }
-.btn--ghost, .pv-btn--secondary { background: var(--surface); color: var(--ink-1); border-color: var(--line-strong); }
-.btn--ghost:hover:not(:disabled), .pv-btn--secondary:hover:not(:disabled) { background: var(--sunken); }
-.btn--quiet, .pv-btn--ghost { background: transparent; color: var(--ink-2); }
-.btn--quiet:hover:not(:disabled), .pv-btn--ghost:hover:not(:disabled) { background: var(--sunken); color: var(--ink-1); }
-.btn--danger, .pv-btn--danger { background: var(--crit-tint); color: var(--crit); border-color: var(--crit); }
+.btn:active:not(:disabled), .pv-btn:not(.group\/button):active:not(:disabled):not([aria-disabled="true"]) { scale: .97; }
+.btn svg, .pv-btn:not(.group\/button) svg { width: 16px; height: 16px; flex: none; }
+.btn:disabled, .pv-btn:not(.group\/button):disabled, .pv-btn:not(.group\/button)[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.btn--primary, .pv-btn--primary:not(.group\/button) { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+.btn--primary:hover:not(:disabled), .pv-btn--primary:not(.group\/button):hover:not(:disabled) { background: var(--brand-lift); border-color: var(--brand-lift); }
+.btn--ghost, .pv-btn--secondary:not(.group\/button) { background: var(--surface); color: var(--ink-1); border-color: var(--line-strong); }
+.btn--ghost:hover:not(:disabled), .pv-btn--secondary:not(.group\/button):hover:not(:disabled) { background: var(--sunken); }
+.btn--quiet, .pv-btn--ghost:not(.group\/button) { background: transparent; color: var(--ink-2); }
+.btn--quiet:hover:not(:disabled), .pv-btn--ghost:not(.group\/button):hover:not(:disabled) { background: var(--sunken); color: var(--ink-1); }
+.btn--danger, .pv-btn--danger:not(.group\/button) { background: var(--crit-tint); color: var(--crit); border-color: var(--crit); }
 .btn--onbrand { background: var(--on-brand); color: var(--brand); border-color: var(--on-brand); }
-.btn--sm, .pv-btn--sm { min-height: var(--control-height-sm); padding: 0 12px; font-size: 13px; }
+.btn--sm, .pv-btn--sm:not(.group\/button) { min-height: var(--control-height-sm); padding: 0 12px; font-size: 13px; }
 .btn--lg { min-height: var(--control-height-lg); padding: 0 22px; font-size: 15px; }
 .pv-btn--block { width: 100%; }
+
+/* The portal facade (src/components/portal/ui.jsx) draws its buttons and
+   cards with the shared Button and Card classes (marked by `group/button` and
+   `group/card`) and keeps the pv-* names only as hooks. There the shared
+   primitive's metrics win: revert-layer hands each property back to the
+   Tailwind classes, so a facade button is the same height, size, weight and
+   padding as src/components/ui/button.tsx at the same size. */
+.pv-btn.group\/button {
+  gap: revert-layer; min-height: revert-layer; padding: revert-layer; border: revert-layer;
+  font: revert-layer; letter-spacing: revert-layer; transition: revert-layer;
+}
 
 .card, .panel, .pv-card {
   min-width: 0; background: var(--surface); color: var(--ink-1);
@@ -30,10 +41,10 @@
 }
 .card--flat { box-shadow: none; }
 .card--lift { box-shadow: var(--shadow-2); }
-.panel__h, .pv-card__header { padding: 18px 20px 0; gap: 12px; }
+.panel__h, .pv-card:not(.group\/card) .pv-card__header { padding: 18px 20px 0; gap: 12px; }
 .panel__h { padding-bottom: 16px; }
-.panel__h b, .pv-card__title { font-size: 15px; font-weight: 650; letter-spacing: -.015em; }
-.panel__b, .pv-card__body { padding: 16px 20px 20px; }
+.panel__h b, .pv-card:not(.group\/card) .pv-card__title { font-size: 15px; font-weight: 650; letter-spacing: -.015em; }
+.panel__b, .pv-card:not(.group\/card) .pv-card__body { padding: 16px 20px 20px; }
 .panel__b--flush { padding: 0; }
 
 .chip, .pv-badge {

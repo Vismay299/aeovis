@@ -122,6 +122,9 @@ export async function estimateBacklinksLookupRun(
   }> = [];
 
   const now = deps?.now ? deps.now() : new Date();
+  // The first page of the chosen tab is fetched (and charged as
+  // backlinks.page) by the same click; the credit price names it (qa13-1).
+  const followUpCharges: Array<{ action: string; label: string; usd: number }> = [];
 
   if (target.scope === "subfolder") {
     const singleRowCost = fromMicros(
@@ -184,6 +187,11 @@ export async function estimateBacklinksLookupRun(
       unitUsd: firstPageCost,
       totalUsd: firstPageCost,
     });
+    followUpCharges.push({
+      action: "backlinks.page",
+      label: `the first ${input.pageSize} backlinks`,
+      usd: firstPageCost,
+    });
     units.push({
       key: "backlinks",
       label: "Backlinks",
@@ -201,6 +209,11 @@ export async function estimateBacklinksLookupRun(
       unitUsd: firstPageCost,
       totalUsd: firstPageCost,
     });
+    followUpCharges.push({
+      action: "backlinks.page",
+      label: `the first ${input.pageSize} referring domains`,
+      usd: firstPageCost,
+    });
     units.push({
       key: "domains",
       label: "Referring domains",
@@ -217,6 +230,11 @@ export async function estimateBacklinksLookupRun(
       quantity: 1,
       unitUsd: firstPageCost,
       totalUsd: firstPageCost,
+    });
+    followUpCharges.push({
+      action: "backlinks.page",
+      label: `the first ${input.pageSize} top pages`,
+      usd: firstPageCost,
     });
     units.push({
       key: "pages",
@@ -237,6 +255,7 @@ export async function estimateBacklinksLookupRun(
     monthly: null,
     warnings,
     blocked: null,
+    ...(followUpCharges.length > 0 ? { followUpCharges } : {}),
   };
 }
 

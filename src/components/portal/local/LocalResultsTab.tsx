@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { AlertCircle, ExternalLink } from "lucide-react";
+import { AlertCircle, ExternalLink, MapPinned } from "lucide-react";
 import { CardShell } from "@/components/app/CardShell";
+import { EmptyState } from "@/components/app/EmptyState";
 import { RowActionsMenu } from "@/components/app/RowActionsMenu";
 import { DataTable, useDataTable } from "@/components/app/table/DataTable";
 import { PricedActionButton } from "@/components/app/cost/PricedActionButton";
@@ -23,6 +24,7 @@ import { parseMapsLocation, googleMapsPointUrl } from "@/shared/local-coordinate
 import { describeError } from "@/shared/query/errors";
 import type { SavedBusinessView, SaveBusinessInput } from "./hooks/useLocalBusinesses";
 import { useLocalSerp, type LocalSerpRow } from "./hooks/useLocalSerp";
+import { DEVICE_OPTIONS, RESULTS_TYPE_OPTIONS } from "./selectOptions";
 
 export type LocalResultsTabProps = {
   brandKey: string;
@@ -302,6 +304,7 @@ export function LocalResultsTab({
                 <Label htmlFor="results-type">Type</Label>
                 <Select
                   value={searchType}
+                  items={RESULTS_TYPE_OPTIONS}
                   onValueChange={(value) => {
                     if (value === "maps" || value === "local_finder") {
                       setSearchType(value);
@@ -312,8 +315,11 @@ export function LocalResultsTab({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="maps">Google Maps</SelectItem>
-                    <SelectItem value="local_finder">Local Finder</SelectItem>
+                    {RESULTS_TYPE_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -322,6 +328,7 @@ export function LocalResultsTab({
                 <Label htmlFor="results-device">Device</Label>
                 <Select
                   value={device}
+                  items={DEVICE_OPTIONS}
                   onValueChange={(value) => {
                     if (value === "desktop" || value === "mobile") setDevice(value);
                   }}
@@ -330,8 +337,11 @@ export function LocalResultsTab({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="mobile">Mobile</SelectItem>
-                    <SelectItem value="desktop">Desktop</SelectItem>
+                    {DEVICE_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -426,6 +436,12 @@ export function LocalResultsTab({
             />
           )}
         </div>
+      ) : !error && !isSearching ? (
+        <EmptyState
+          icon={MapPinned}
+          title="No local search yet"
+          description="Search a term near a location to see which businesses Google shows there and where yours ranks."
+        />
       ) : null}
     </div>
   );

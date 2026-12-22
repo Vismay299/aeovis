@@ -120,7 +120,7 @@ export function VerifyEmailCard({
     <p className="text-sm">
       <Link
         href={loginLink}
-        className="text-muted-foreground transition-colors hover:text-foreground"
+        className="text-foreground underline underline-offset-2 hover:text-foreground/80"
       >
         Back to sign in
       </Link>

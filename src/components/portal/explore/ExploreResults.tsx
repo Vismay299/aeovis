@@ -17,6 +17,7 @@ import {
 import { MarkdownAnswer } from "@/components/app/markdown/MarkdownAnswer";
 import { ExpandableList } from "@/components/app/ExpandableList";
 import { formatUsd } from "@/shared/pricing";
+import { useCreditsBilling } from "@/components/app/cost/useCreditsBilling";
 import {
   countryLabel,
   exploreModelLabel,
@@ -80,9 +81,11 @@ function isSafeUrl(url: string): boolean {
 function SuccessCard({
   result,
   brandName,
+  creditsBilling,
 }: {
   result: ExploreSuccessResult;
   brandName: string;
+  creditsBilling: boolean;
 }) {
   const accent = ENGINE_ACCENTS[result.model as ExploreModel] ?? {
     borderClass: "border-l-border",
@@ -91,8 +94,7 @@ function SuccessCard({
   };
 
   const isReused = Boolean(result.reusedFrom);
-  const providerLabel =
-    result.route === "dataforseo" ? "DataForSEO" : "OpenRouter";
+  const modelLabel = result.label || exploreModelLabel(result.model as ExploreModel);
 
   return (
     <article
@@ -106,13 +108,8 @@ function SuccessCard({
         <div className="flex flex-wrap items-center gap-2">
           <span className={cn("size-2.5 rounded-full shrink-0", accent.dotClass)} />
           <h3 className="font-semibold text-base tracking-tight">
-            {result.label || exploreModelLabel(result.model as ExploreModel)}
+            {modelLabel}
           </h3>
-          {result.modelName ? (
-            <code className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-muted-foreground">
-              {result.modelName}
-            </code>
-          ) : null}
 
           {/* Reused badge */}
           {isReused && result.reusedFrom?.observedAt ? (
@@ -137,7 +134,7 @@ function SuccessCard({
           ) : (
             <Badge variant="secondary" className="gap-1 text-muted-foreground">
               <X className="size-3" />
-              <span>no {brandName}</span>
+              <span>{brandName} not mentioned</span>
             </Badge>
           )}
 
@@ -162,11 +159,15 @@ function SuccessCard({
               {result.outputTokens} tokens
             </span>
           ) : null}
-          <span className="font-medium text-foreground">
-            {result.costState === "unknown"
-              ? "Cost unknown"
-              : formatUsd(result.costUsd ?? 0)}
-          </span>
+          {/* A billing-managed workspace pays credits, not this provider
+              charge, so the dollar figure is not shown there. */}
+          {creditsBilling ? null : (
+            <span className="font-medium text-foreground">
+              {result.costState === "unknown"
+                ? "Cost unknown"
+                : formatUsd(result.costUsd ?? 0)}
+            </span>
+          )}
         </div>
       </header>
 
@@ -246,7 +247,11 @@ function SuccessCard({
             result.fanOutQueries && result.fanOutQueries.length > 0 ? (
               <div className="flex flex-wrap gap-1.5">
                 {result.fanOutQueries.map((query: string, index: number) => (
-                  <Badge key={index} variant="outline" className="font-normal text-xs">
+                  <Badge
+                    key={index}
+                    variant="outline"
+                    className="h-auto max-w-full font-normal text-xs whitespace-normal break-words text-left"
+                  >
                     {query}
                   </Badge>
                 ))}
@@ -266,13 +271,19 @@ function SuccessCard({
 
       {/* Footer */}
       <footer className="pt-3 border-t border-border/40 text-xs text-muted-foreground">
-        Answered by {result.label || exploreModelLabel(result.model)} through {providerLabel} (model API)
+        Answered by {modelLabel}{isReused ? " (reused answer)" : ""}
       </footer>
     </article>
   );
 }
 
-function ErrorCard({ result }: { result: ExploreErrorResult }) {
+function ErrorCard({
+  result,
+  creditsBilling,
+}: {
+  result: ExploreErrorResult;
+  creditsBilling: boolean;
+}) {
   const accent = ENGINE_ACCENTS[result.model as ExploreModel] ?? {
     borderClass: "border-l-destructive",
     dotClass: "bg-destructive",
@@ -304,15 +315,17 @@ function ErrorCard({ result }: { result: ExploreErrorResult }) {
           <Badge variant={badgeVariant}>{badgeText}</Badge>
         </div>
 
-        <div className="text-xs text-muted-foreground font-medium">
-          {formatUsd(result.costUsd ?? 0)}
-        </div>
+        {creditsBilling ? null : (
+          <div className="text-xs text-muted-foreground font-medium">
+            {formatUsd(result.costUsd ?? 0)}
+          </div>
+        )}
       </header>
 
       <div className="space-y-3 text-sm">
         <p className="text-muted-foreground">{result.message}</p>
 
-        {result.errorCode === "UPSTREAM_ERROR" ? (
+        {result.errorCode === "UPSTREAM_ERROR" && !creditsBilling ? (
           <p className="text-xs text-muted-foreground">
             {result.costUsd > 0
               ? `You were charged ${formatUsd(result.costUsd)} for this attempt.`
@@ -331,6 +344,9 @@ export function ExploreResults({
   onAskAgain,
 }: Props) {
   const brandName = run.highlightBrand || defaultBrandName;
+  // Here the flag only hides dollar figures, so "not known yet" (null) hides
+  // them too: a credits workspace never sees USD while billing loads.
+  const creditsBilling = useCreditsBilling() !== false;
   const isFailed = run.status === "failed";
   const isPartial = run.status === "partial";
 
@@ -389,8 +405,12 @@ export function ExploreResults({
               <span>Web search {run.webSearch ? "on" : "off"}</span>
               <span>·</span>
               <span>Country hint: {countryDisplay}</span>
-              <span>·</span>
-              <span>Cost {costLabel}</span>
+              {creditsBilling ? null : (
+                <>
+                  <span>·</span>
+                  <span>Cost {costLabel}</span>
+                </>
+              )}
             </div>
           </div>
 
@@ -413,6 +433,7 @@ export function ExploreResults({
                 key={`${result.model}-${index}`}
                 result={result}
                 brandName={brandName}
+                creditsBilling={creditsBilling}
               />
             );
           }
@@ -420,6 +441,7 @@ export function ExploreResults({
             <ErrorCard
               key={`${result.model}-${index}`}
               result={result as ExploreErrorResult}
+              creditsBilling={creditsBilling}
             />
           );
         })}

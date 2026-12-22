@@ -1374,7 +1374,8 @@ try {
       });
 
       await page.goto(new URL("/portal/backlinks?target=offcult.in&scope=subdomains", origin).href);
-      await page.getByText("4,120").waitFor({ state: "visible", timeout: 15000 });
+      // The tracked-history panel repeats the figure in its screen-reader table.
+      await page.getByText("4,120").first().waitFor({ state: "visible", timeout: 15000 });
       await page.getByRole("columnheader", { name: "Source" }).waitFor({ state: "visible", timeout: 10000 });
       return { context, page, writes, overviewRequests };
     }

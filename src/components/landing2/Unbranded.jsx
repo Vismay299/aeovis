@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useGsap, gsap } from "./motion";
+import { useTabs } from "./tabs";
 import { Tokens, tokenize } from "./markup";
 import { BRAND, UNBRANDED_EXAMPLE } from "./sample";
 
@@ -36,6 +37,7 @@ export default function Unbranded() {
   const root = useRef(null);
   const [mode, setMode] = useState("branded");
   const m = MODES[mode];
+  const { tabProps, panelProps } = useTabs(Object.keys(MODES), mode, setMode);
 
   useGsap(root, ({ reduced }) => {
     if (reduced) return;
@@ -70,11 +72,8 @@ export default function Unbranded() {
             {Object.entries(MODES).map(([key, val]) => (
               <button
                 key={key}
-                type="button"
-                role="tab"
-                aria-selected={mode === key}
+                {...tabProps(key)}
                 className="lp2-seg__btn"
-                onClick={() => setMode(key)}
               >
                 {mode === key ? (
                   <motion.span layoutId="lp2-seg-pill" className="lp2-seg__pill" transition={{ type: "spring", stiffness: 420, damping: 34 }} />
@@ -84,7 +83,14 @@ export default function Unbranded() {
             ))}
           </div>
 
-          <div className="lp2-unb__screen" role="tabpanel" aria-live="polite">
+          <div className="lp2-unb__screen lp2-stack" {...panelProps()} aria-live="polite">
+            {/* Both answers are laid out invisibly in the same cell, so switching
+                never changes the panel's height. */}
+            {Object.entries(MODES).map(([key, val]) => (
+              <div key={key} className="lp2-stack__sizer" aria-hidden="true">
+                <ModeBody m={val} />
+              </div>
+            ))}
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={mode}
@@ -93,22 +99,30 @@ export default function Unbranded() {
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
               >
-                <div className="lp2-unb__meta">
-                  <span className="lp2-chip lp2-chip--ghost">{m.tag}</span>
-                </div>
-                <p className="lp2-unb__q">
-                  <span className="lp2-console__label">Prompt</span>
-                  {m.q}
-                </p>
-                <p className="lp2-unb__a">
-                  <Tokens tokens={tokenize(m.a, { youNamed: m.youNamed })} className="is-lit" />
-                </p>
-                <p className={`lp2-unb__verdict lp2-unb__verdict--${m.tone}`}>{m.verdict}</p>
+                <ModeBody m={m} />
               </motion.div>
             </AnimatePresence>
           </div>
         </div>
       </div>
     </section>
+  );
+}
+
+function ModeBody({ m }) {
+  return (
+    <>
+      <div className="lp2-unb__meta">
+        <span className="lp2-chip lp2-chip--ghost">{m.tag}</span>
+      </div>
+      <p className="lp2-unb__q">
+        <span className="lp2-console__label">Prompt</span>
+        {m.q}
+      </p>
+      <p className="lp2-unb__a">
+        <Tokens tokens={tokenize(m.a, { youNamed: m.youNamed })} className="is-lit" />
+      </p>
+      <p className={`lp2-unb__verdict lp2-unb__verdict--${m.tone}`}>{m.verdict}</p>
+    </>
   );
 }

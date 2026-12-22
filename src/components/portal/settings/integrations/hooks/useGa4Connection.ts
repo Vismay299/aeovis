@@ -22,11 +22,16 @@ export type Ga4ConnectionState = {
   connectedAt: string | null;
 };
 
-export function useGa4Connection(brandKey: string) {
+/**
+ * The workspace's GA4 connection. Pass `enabled: false` until the `ga4` flag is
+ * known to be on: with the flag off the API answers 404, and a page should not
+ * fire a failing request just to learn what the flag already says.
+ */
+export function useGa4Connection(brandKey: string, enabled = true) {
   return useQuery({
     queryKey: keys.ga4Connection(brandKey),
     queryFn: () => fetchJson<Ga4ConnectionState>(withBrand("/api/customer/ga4", brandKey)),
-    enabled: Boolean(brandKey),
+    enabled: Boolean(brandKey) && enabled,
   });
 }
 

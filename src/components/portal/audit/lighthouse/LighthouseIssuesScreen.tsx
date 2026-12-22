@@ -13,10 +13,14 @@ import { keys } from "@/shared/query/keys";
 import { BackLink } from "@/components/app/PageHeader";
 import { QueryError } from "@/components/app/QueryState";
 import { SkeletonPage } from "@/components/app/SkeletonPresets";
-import { ExportMenu } from "@/components/app/ExportMenu";
 import { Card } from "@/components/ui/card";
 import type { CategoryTab, LighthouseDetail } from "./types.ts";
-import { LighthouseIssuesHeader, LighthouseIssueList, LighthouseIssuesToolbar } from "./LighthouseIssuesParts.tsx";
+import {
+  LighthouseIssuesHeader,
+  LighthouseIssueList,
+  LighthouseIssuesToolbar,
+  type LighthouseExportMode,
+} from "./LighthouseIssuesParts.tsx";
 
 function downloadFile(content: string, filename: string) {
   const blob = new Blob([content], { type: "application/json" });
@@ -64,7 +68,7 @@ export function LighthouseIssuesScreen({
     info: visible.filter((i) => i.severity === "info").length,
   };
 
-  async function runExport(mode: "full" | "issues" | "category") {
+  async function runExport(mode: LighthouseExportMode) {
     setBusy(true);
     try {
       const params = mode === "category" ? { mode, category } : { mode };
@@ -86,69 +90,45 @@ export function LighthouseIssuesScreen({
   if (detailQuery.isPending) return <SkeletonPage />;
   if (detailQuery.isError) {
     return (
-      <div className="px-4 py-4 md:px-6 md:py-6">
-        <div className="mx-auto max-w-7xl space-y-4">
-          <BackLink href={`/portal/audit/${auditId}?view=performance`}>Back to audit</BackLink>
-          <QueryError error={detailQuery.error} fallback="Couldn't load this Lighthouse report." onRetry={() => detailQuery.refetch()} isRetrying={detailQuery.isFetching} />
-        </div>
+      <div className="space-y-4">
+        <BackLink href={`/portal/audit/${auditId}?view=performance`}>Back to audit</BackLink>
+        <QueryError error={detailQuery.error} fallback="Couldn't load this Lighthouse report." onRetry={() => detailQuery.refetch()} isRetrying={detailQuery.isFetching} />
       </div>
     );
   }
   if (!detailQuery.data?.hasIssueDetails) {
     return (
-      <div className="px-4 py-4 md:px-6 md:py-6">
-        <div className="mx-auto max-w-7xl space-y-4">
-          <BackLink href={`/portal/audit/${auditId}?view=performance`}>Back to audit</BackLink>
-          <p className="text-sm text-muted-foreground">This Lighthouse run was saved without issue details. Run a new audit to see them.</p>
-        </div>
+      <div className="space-y-4">
+        <BackLink href={`/portal/audit/${auditId}?view=performance`}>Back to audit</BackLink>
+        <p className="text-sm text-muted-foreground">This Lighthouse run was saved without issue details. Run a new audit to see them.</p>
       </div>
     );
   }
 
-  const strategyLabel = detailQuery.data.strategy === "mobile" ? "Mobile" : "Desktop";
-  let path = "";
-  try {
-    path = detailQuery.data.finalUrl ? new URL(detailQuery.data.finalUrl).pathname || "/" : "";
-  } catch {
-    path = detailQuery.data.finalUrl ?? "";
-  }
+  const strategyLabel = detailQuery.data.strategy === "desktop" ? "Desktop" : "Mobile";
 
   return (
-    <div className="px-4 py-4 md:px-6 md:py-6 pb-24 md:pb-8 overflow-auto">
-      <div className="mx-auto max-w-7xl space-y-4">
-        <LighthouseIssuesHeader
-          auditId={auditId}
-          isLoading={false}
-          scannedAt={detailQuery.data.createdAt}
-          finalUrl={detailQuery.data.finalUrl}
-          scores={detailQuery.data.scores}
-          metrics={detailQuery.data.metrics}
-          severityCounts={severityCounts}
+    <div className="space-y-4">
+      <LighthouseIssuesHeader
+        auditId={auditId}
+        isLoading={false}
+        scannedAt={detailQuery.data.createdAt}
+        finalUrl={detailQuery.data.finalUrl}
+        strategyLabel={strategyLabel}
+        scores={detailQuery.data.scores}
+        metrics={detailQuery.data.metrics}
+        severityCounts={severityCounts}
+      />
+      <Card>
+        <LighthouseIssuesToolbar
+          category={category}
+          categoryCounts={counts}
+          onCategoryChange={onCategoryChange}
+          onExport={runExport}
+          busy={busy}
         />
-        <p className="sr-only">
-          {path} · {strategyLabel}
-        </p>
-        <Card>
-          <LighthouseIssuesToolbar
-            category={category}
-            categoryCounts={counts}
-            onCategoryChange={onCategoryChange}
-            onExport={runExport}
-            busy={busy}
-          />
-          <div className="flex flex-wrap gap-2 px-4 py-2">
-            <ExportMenu
-              actions={["json"]}
-              busy={busy}
-              onExport={(action) => {
-                if (action === "json") void runExport("full");
-              }}
-            />
-            <span className="text-xs text-muted-foreground">Download full report (JSON) · Download issues (JSON) · Download this category (JSON)</span>
-          </div>
-          <LighthouseIssueList issues={visible} isLoading={false} emptyMessage={issues.length && !visible.length ? "No issues in this category." : undefined} />
-        </Card>
-      </div>
+        <LighthouseIssueList issues={visible} isLoading={false} emptyMessage={issues.length && !visible.length ? "No issues in this category." : undefined} />
+      </Card>
     </div>
   );
 }

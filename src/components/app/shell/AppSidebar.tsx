@@ -32,6 +32,7 @@ import { usePortal } from "@/components/portal/PortalShell";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { AccountMenu } from "./AccountMenu";
 import { ScanRunningCard } from "./ScanRunningCard";
+import { useDocumentTitle } from "./DocumentTitle";
 
 /** The nav row: the active row carries an accent and a 3 px brand bar. */
 // The active highlight is SidebarActivePill, one element that slides between
@@ -56,6 +57,14 @@ export function AppSidebar({ ready }: { ready: boolean }) {
   // One active row: the deepest visible match, never every row that matches.
   const activeId = activeNavItemId(groups, pathname);
   const placeholder = !ready;
+  const activeLabel = groups
+    .flatMap((group) => group.items)
+    .find((item) => item.id === activeId)?.label;
+
+  // The browser tab and history name the page, not only the product. A
+  // drill-in (a scan report) takes its section's name; a page outside the
+  // nav (the 404) keeps its own.
+  useDocumentTitle(!placeholder && activeLabel ? `${activeLabel} | Perceev` : null);
 
   const awaitingReview = (overview?.content_items || []).filter(
     (item: { status?: string }) => item.status === "awaiting_approval"

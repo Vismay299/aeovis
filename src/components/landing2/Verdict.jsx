@@ -168,7 +168,7 @@ export default function Verdict() {
                 ))}
               </div>
               <ul className="lp2-src__list">
-                {TOP_DOMAINS.slice(0, 6).map((d) => (
+                {TOP_DOMAINS.map((d) => (
                   <li key={d.domain} data-type={d.type}><i aria-hidden="true" />{d.domain}<span>{d.count}</span></li>
                 ))}
               </ul>

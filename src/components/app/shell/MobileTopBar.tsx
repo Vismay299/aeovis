@@ -7,10 +7,12 @@
 import Link from "next/link";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { PerceevLogo } from "@/components/app/brand/PerceevLogo";
+import { BackToTop } from "./BackToTop";
 
 /**
  * The bar that stands in for the sidebar below the md breakpoint: the drawer
- * trigger and the product name.
+ * trigger, the product name and, once the pane has scrolled, Back to top
+ * (here rather than floating, so it never covers content on a phone).
  */
 export function MobileTopBar() {
   return (
@@ -19,6 +21,7 @@ export function MobileTopBar() {
       <Link href="/portal" className="ml-1">
         <PerceevLogo size="sm" />
       </Link>
+      <BackToTop placement="bar" />
     </div>
   );
 }

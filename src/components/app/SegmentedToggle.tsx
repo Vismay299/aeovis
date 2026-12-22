@@ -22,14 +22,21 @@ export function SegmentedToggle<T extends string>({
   value,
   onChange,
   showLabels = false,
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
 }: {
   items: SegmentedToggleItem<T>[];
   value: T;
   onChange: (value: T) => void;
   showLabels?: boolean;
+  /** Names the group itself (it renders `role="group"`). */
+  "aria-label"?: string;
+  "aria-labelledby"?: string;
 }) {
   return (
     <ToggleGroup
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
       size="sm"
       spacing={0.5}
       value={[value]}
@@ -48,7 +55,7 @@ export function SegmentedToggle<T extends string>({
           value={item.value}
           aria-label={showLabels ? undefined : item.label}
           title={item.label}
-          className="h-[22px] text-muted-foreground aria-pressed:bg-primary/15 aria-pressed:text-primary"
+          className="h-6 text-muted-foreground aria-pressed:bg-primary/15 aria-pressed:text-primary"
         >
           {item.icon}
           {showLabels && (

@@ -40,6 +40,9 @@ import {
 } from "@/shared/explore";
 import { WEB_SEARCH_COUNTRY_CODES } from "@/shared/web-search-countries";
 import { cn } from "@/shared/utils";
+import { EXPLORE_MODEL_CREDITS } from "@/shared/billing/rateCard";
+import { formatCredits } from "@/components/app/cost/CostReviewDialog";
+import { useCreditsBilling } from "@/components/app/cost/useCreditsBilling";
 
 type Props = {
   defaultWorkspaceName?: string;
@@ -128,6 +131,14 @@ export function ExploreForm({
   });
 
   const activeCount = activeSelectedModels.length;
+  // Credits-billed workspaces see the most this ask can use on the button,
+  // like every other paid action (rq10-2). Answers reused from a recent run
+  // cost less, so the dialog then shows the exact figure.
+  const creditsBilling = useCreditsBilling();
+  const maxAskCredits = activeSelectedModels.reduce(
+    (sum, model) => sum + (EXPLORE_MODEL_CREDITS[model] ?? 50),
+    0,
+  );
 
   const handleModelToggle = (model: ExploreModel, checked: boolean) => {
     if (checked) {
@@ -205,7 +216,7 @@ export function ExploreForm({
                 setPrompt(e.target.value);
                 if (validationError) setValidationError(null);
               }}
-              placeholder="What your buyers might ask AI."
+              placeholder="e.g. Which project management tools are best for small teams?"
               disabled={disabled}
               className="resize-y"
             />
@@ -308,6 +319,10 @@ export function ExploreForm({
                   placeholder="Search countries"
                   aria-label="Web search country"
                   disabled={disabled || !webSearch}
+                  // The field shows the chosen country's name; select it on
+                  // focus so typing searches instead of editing that name.
+                  onFocus={(e) => e.currentTarget.select()}
+                  onClick={(e) => e.currentTarget.select()}
                 />
                 <ComboboxContent>
                   <ComboboxEmpty>No supported countries match.</ComboboxEmpty>
@@ -349,6 +364,9 @@ export function ExploreForm({
               disabled={disabled || submitDisabled || activeCount === 0}
             >
               Ask {activeCount} {activeCount === 1 ? "model" : "models"}
+              {creditsBilling && activeCount > 0
+                ? ` · up to ${formatCredits(maxAskCredits)}`
+                : null}
             </Button>
           </div>
         </form>

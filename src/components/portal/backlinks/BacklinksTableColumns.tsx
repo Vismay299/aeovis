@@ -12,6 +12,10 @@ import { SafeExternalLink } from "@/components/app/SafeExternalLink";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { formatCredits } from "@/components/app/cost/CostReviewDialog";
+import { estimateCredits, useCreditsBilling } from "@/components/app/cost/useCreditsBilling";
+import { dataforseoPricing } from "@/shared/pricing/dataforseo";
+import { formatUsd } from "@/shared/pricing";
 import type {
   BacklinksRow,
   BacklinksRowsSortField,
@@ -115,6 +119,7 @@ function SourceCell({
   displayRow: BacklinksDisplayRow;
   onToggleDomain?: (domain: string) => void;
 }) {
+  const creditsBilling = useCreditsBilling();
   if (displayRow.kind === "status") {
     return <StatusCell status={displayRow.status} />;
   }
@@ -139,10 +144,17 @@ function SourceCell({
         <Button
           variant="ghost"
           size="icon-xs"
-          className="-ml-1 shrink-0"
-          aria-label={`${expanded ? "Hide" : "Show"} all links from ${domainLabel}`}
+          // A 24px icon with a 44px-tall hit area for touch. It grows up, down
+          // and left, not right, so it never covers the source link beside it.
+          className="relative -ml-1 shrink-0 after:absolute after:-top-2.5 after:-bottom-2.5 after:-left-2.5 after:right-0 after:content-['']"
+          // The price is in the name, not only in a hover title.
+          aria-label={
+            expanded
+              ? `Hide all links from ${domainLabel}`
+              : `Show all links from ${domainLabel}${expandPriceSuffix(creditsBilling)}`
+          }
           aria-expanded={expanded}
-          title={`Load all links from ${domainLabel} · up to $0.03`}
+          title={`Load all links from ${domainLabel}${expandPriceSuffix(creditsBilling)}`}
           onClick={() => onToggleDomain(row.domainFrom ?? "")}
         >
           <ChevronRight
@@ -158,6 +170,35 @@ function SourceCell({
       </div>
     </div>
   );
+}
+
+// The same estimate the server quotes for backlinks.expand_domain (one page
+// of up to 100 links from one domain). No price while billing is unknown.
+function expandPriceSuffix(creditsBilling: boolean | null): string {
+  if (creditsBilling === null) return "";
+  const usd = dataforseoPricing.backlinks.rows({ limit: 100 });
+  if (creditsBilling) {
+    return ` · uses ${formatCredits(estimateCredits("backlinks.expand_domain", usd) ?? 0)}`;
+  }
+  return ` · up to ${formatUsd(Math.ceil(usd * 100) / 100)}`;
+}
+
+// DataForSEO's link types. A plain text link ("anchor") is the norm and says
+// nothing, so it gets no label; the rest are named, unknown ones as given.
+const LINK_TYPE_LABELS: Record<string, string> = {
+  anchor: "",
+  image: "Image link",
+  meta: "Meta refresh",
+  canonical: "Canonical link",
+  alternate: "Alternate link",
+  redirect: "Redirect",
+};
+
+export function linkTypeLabel(itemType: string | null | undefined): string {
+  const type = itemType?.trim().toLowerCase() ?? "";
+  if (!type) return "";
+  if (type in LINK_TYPE_LABELS) return LINK_TYPE_LABELS[type] ?? "";
+  return type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, " ");
 }
 
 function linkCell(
@@ -207,8 +248,10 @@ function buildBaseColumns(
       cell: linkCell((row) => (
         <div className="space-y-0.5 wrap-anywhere">
           <span className="text-sm">{row.anchor || "No anchor text"}</span>
-          {row.itemType ? (
-            <div className="text-xs text-muted-foreground">{row.itemType}</div>
+          {linkTypeLabel(row.itemType) ? (
+            <div className="text-xs text-muted-foreground">
+              {linkTypeLabel(row.itemType)}
+            </div>
           ) : null}
         </div>
       )),

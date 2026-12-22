@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { Suspense, useEffect } from "react";
 import { PageHeader } from "@/components/app/PageHeader";
-import { NotFound } from "@/components/app/NotFound";
 import { SkeletonPage } from "@/components/app/SkeletonPresets";
 import { EmptyState } from "@/components/app/EmptyState";
 import { DataTableTabs } from "@/components/app/table/DataTableToolbar";
 import { TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
 import { usePortal } from "@/components/portal/PortalShell";
 import { useUrlSearchState } from "@/components/app/hooks/useUrlSearchState";
 import { Ga4ConnectionCard } from "@/components/portal/settings/integrations/Ga4ConnectionCard";
@@ -74,6 +74,31 @@ function numericPropertyId(propertyId: string): string {
   return propertyId.replace(/^properties\//, "");
 }
 
+/**
+ * The page frame for a workspace without the `ga4` feature: a stale link or a
+ * bookmark lands on a clear explanation, not on the app's 404.
+ */
+export function AnalyticsUnavailable() {
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Analytics"
+        description="Organic search traffic and conversions from Google Analytics 4, joined with Search Console."
+      />
+      <EmptyState
+        variant="card"
+        title="Analytics isn't available for this workspace yet"
+        description="Google Analytics reports aren't turned on for this workspace. Your visibility reports and Search Console data are unaffected."
+        action={
+          <Button nativeButton={false} render={<Link href="/portal" />} variant="outline">
+            Back to Overview
+          </Button>
+        }
+      />
+    </div>
+  );
+}
+
 /** /portal/analytics (§6.6.3): overview plus the nine report tabs. */
 export function AnalyticsPage() {
   const { brandKey, features, isOwner } = usePortal();
@@ -82,14 +107,21 @@ export function AnalyticsPage() {
     ANALYTICS_DEFAULTS,
   );
 
-  const connection = useGa4Connection(brandKey);
-  const overview = useGa4Overview(brandKey, search.range);
+  // No GA4 request until the flag is known to be on: with it off the API
+  // answers 404, and the page already knows that from `features`.
+  const ga4On = features?.ga4 === true;
+  const connection = useGa4Connection(brandKey, ga4On);
+  const overview = useGa4Overview(
+    brandKey,
+    search.range,
+    ga4On && connection.data?.connected === true,
+  );
 
   useEffect(() => {
-    trackGa4Event("ga4:tab_view", { tab: search.tab });
-  }, [search.tab]);
+    if (ga4On) trackGa4Event("ga4:tab_view", { tab: search.tab });
+  }, [ga4On, search.tab]);
 
-  if (features === null || connection.isPending) return <SkeletonPage />;
+  if (features === null) return <SkeletonPage />;
   if (!brandKey) {
     return (
       <EmptyState
@@ -98,7 +130,8 @@ export function AnalyticsPage() {
       />
     );
   }
-  if (features?.ga4 !== true) return <NotFound />;
+  if (!ga4On) return <AnalyticsUnavailable />;
+  if (connection.isPending) return <SkeletonPage />;
 
   const state = connection.data;
   const connected = state?.connected === true;

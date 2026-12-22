@@ -47,8 +47,24 @@ export function scanSeries(scans) {
     .sort((a, b) => new Date(a.at || 0).getTime() - new Date(b.at || 0).getTime());
 }
 
-/** Engine key ("chatgpt_web") -> "Chatgpt web". */
+const ENGINE_NAMES = {
+  all: "Overall",
+  aio: "Google AI Overviews",
+  google_ai_overview: "Google AI Overviews",
+  chatgpt: "ChatGPT",
+  openai: "ChatGPT",
+  gemini: "Gemini",
+  perplexity: "Perplexity",
+  claude: "Claude",
+};
+
+/**
+ * Engine key -> customer name: "aio" -> "Google AI Overviews", the blended
+ * "all" row -> "Overall"; an unknown key ("chatgpt_web") -> "Chatgpt web".
+ */
 export function engineLabel(engine) {
+  const known = ENGINE_NAMES[String(engine || "").toLowerCase()];
+  if (known) return known;
   const text = String(engine || "Unknown").replace(/[_-]+/g, " ").trim();
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : "Unknown";
 }

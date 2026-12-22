@@ -106,6 +106,8 @@ type TopPagesApiResponse = {
   fetchedAt: string;
 };
 
+export const INVALID_TARGET_MESSAGE = "Enter a valid domain like example.com";
+
 function getBacklinksErrorMessage(
   error: unknown,
   fallback: string,
@@ -113,7 +115,8 @@ function getBacklinksErrorMessage(
   if (!error) return null;
   if (isApiError(error)) {
     if (error.code === "invalid_target" || error.code === "validation_error") {
-      return "Enter a valid domain or page URL.";
+      // The same words the search card's price check uses for this input.
+      return INVALID_TARGET_MESSAGE;
     }
     return error.message;
   }

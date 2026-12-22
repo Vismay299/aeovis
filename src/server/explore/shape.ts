@@ -71,6 +71,15 @@ export function extractText(response: RawLlmResponse | null | undefined): string
   return "";
 }
 
+/**
+ * Some providers leave an empty citation marker "()" where a source link was
+ * stripped ("…Houzz ratings. ()"). Drop the empty marker and the space before
+ * it; a call like "foo()" (no space) is left alone.
+ */
+export function stripEmptyCitationMarkers(text: string): string {
+  return text.replace(/[ \t]+\(\s*\)(?=[\s|.,;:!?)\]]|$)/g, "");
+}
+
 export function extractCitations(response: RawLlmResponse | null | undefined): ExploreCitation[] {
   if (!response) return [];
 
@@ -195,7 +204,7 @@ export function shapeExploreSuccess(params: {
   observationId: string;
   observedAt?: string | null;
 }): ExploreSuccessResult {
-  const text = extractText(params.response);
+  const text = stripEmptyCitationMarkers(extractText(params.response));
   const rawCitations = extractCitations(params.response);
 
   const citations = rawCitations.map((c) => ({

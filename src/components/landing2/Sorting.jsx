@@ -126,7 +126,7 @@ export default function Sorting() {
               ))}
             </ul>
             <p className="lp2-sort__note">
-              Sample report. Brightwave, NorthPeak and Lumen IQ are fictional; the questions are the sample set.
+              Sample report. Every brand on this page is fictional; the questions are the sample set.
             </p>
           </div>
         </div>

@@ -28,6 +28,7 @@ import { FirstScanStep } from "./FirstScanStep";
 import { useOnboardingState } from "./hooks/useOnboardingState";
 import type { OnboardingState } from "./hooks/useOnboardingState";
 import { trackOnboardingEvent } from "./telemetry";
+import { alreadySetUp } from "./setupState";
 
 type SignedInUser = { id: string; email: string; user_metadata?: Record<string, unknown> };
 
@@ -157,11 +158,16 @@ function OnboardingWizardPage() {
     if (previous) goToStep(previous);
   }, [step, state, goToStep]);
 
+  // Someone who already belongs to a workspace and has nothing left to set up
+  // goes straight back to it. That includes an owner or member whose workspace
+  // predates the wizard: they have memberships but no onboarding row, so the
+  // state carries no `workspace`, only `needsOnboarding: false`.
+  const setupFinished = state ? alreadySetUp(state) : false;
   useEffect(() => {
-    if (!state || !state.workspace || (!state.completedAt && state.needsOnboarding)) return;
+    if (!setupFinished) return;
     const safe = finishDestination({ redirect, handoffDomain: null, handoffScan: null, workspaceHost: null, domainOverviewOn: false });
     window.location.replace(safe || "/portal");
-  }, [state?.completedAt, state?.needsOnboarding, state?.workspace, redirect]);
+  }, [setupFinished, redirect]);
 
   useEffect(() => {
     if (!state?.needsOnboarding || !state.workspace?.hasScans || completionStarted.current) return;
@@ -188,7 +194,7 @@ function OnboardingWizardPage() {
   }
   if (state?.enabled === false) return <LegacyOnboardingForm />;
   if (!state || !step || !user) return <StatusScreen logo pending title="Setting up your workspace" description="Loading your onboarding steps…" />;
-  if (state.workspace && (!state.needsOnboarding || state.completedAt)) return <StatusScreen logo pending title="Your workspace is ready" description="Taking you to your workspace…" />;
+  if (setupFinished) return <StatusScreen logo pending title="Your workspace is ready" description="Taking you to your workspace…" />;
 
   const workspace = state.workspace;
   const portalBrand = workspace ? {

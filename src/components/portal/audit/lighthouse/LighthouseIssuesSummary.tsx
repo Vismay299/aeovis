@@ -5,14 +5,8 @@
 "use client";
 
 import { MetricsTable } from "@/components/app/MetricsTable";
+import { scoreClass } from "../shared.tsx";
 import type { LighthouseMetrics, LighthouseScores } from "./types.ts";
-
-function scoreClass(score: number | null): string {
-  if (score == null) return "text-muted-foreground";
-  if (score >= 90) return "text-green-600";
-  if (score >= 50) return "text-amber-600";
-  return "text-red-600";
-}
 
 function scoreText(score: number | null): string {
   return score == null ? "—" : String(score);

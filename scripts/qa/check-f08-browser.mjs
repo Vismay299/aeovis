@@ -275,11 +275,12 @@ try {
       await genDialog.waitFor({ state: "visible", timeout: 10000 });
       await genDialog.getByRole("button", { name: "Generate" }).click();
       await page.waitForTimeout(500);
-      await page.getByRole("button", { name: "Add questions" }).last().click();
+      await page.getByRole("button", { name: "Add 2 questions", exact: true }).click();
       await page.getByText("Manual question two").waitFor({ timeout: 10000 });
       await page.getByRole("button", { name: "Edit" }).first().click();
       await page.locator("#edit-question-text").fill("Old question text edited");
       await page.getByRole("button", { name: "Save" }).click();
+      await page.locator("#edit-question-text").waitFor({ state: "detached", timeout: 10000 });
       await page.getByRole("tab", { name: /Archived/ }).click();
       await page.getByText("Old question text").waitFor({ timeout: 10000 });
       await page.getByRole("button", { name: "Restore" }).first().click();

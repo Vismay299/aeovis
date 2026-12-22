@@ -9,7 +9,6 @@ import { BackButton, PageHeader } from "@/components/app/PageHeader";
 import { EmptyState } from "@/components/app/EmptyState";
 import { ErrorState } from "@/components/app/ErrorState";
 import { RecentSearches } from "@/components/app/RecentSearches";
-import { PageFrame } from "@/components/app/PageFrame";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useKeywordResearchController } from "./hooks/useKeywordResearchController";
@@ -75,14 +74,15 @@ export function KeywordResearchPage() {
   const showSaveDialog = () => setSaveOpen(true);
 
   if (!c.featureEnabled) {
-    return <PageFrame><EmptyState title="This page is not available for your workspace yet." description="Ask Perceev support to turn on keyword research." /></PageFrame>;
+    return <EmptyState title="This page is not available for your workspace yet." description="Ask Perceev support to turn on keyword research." />;
   }
 
-  return <PageFrame className="min-w-0 overflow-x-hidden">
+  // The portal shell supplies the page frame; a second one indented this page.
+  return <div className="min-w-0 space-y-5 overflow-x-hidden">
     <PageHeader title="Keyword Research" description="Discover keyword ideas, search demand, and ranking opportunities." backLink={c.params.q ? <BackButton onClick={() => { c.setParams({ q: "" }); c.setDraft(""); }}>Recent searches</BackButton> : undefined} />
-    <KeywordResearchSearchBar brandKey={c.brandKey} draft={c.draft} onDraftChange={c.setDraft} locationCode={c.params.loc} onLocationChange={(code) => { c.setLocationPref(code); c.setAreaDraft(undefined); c.setParams({ loc: code, locName: "" }); }} locationName={c.areaDraft} onLocationNameChange={c.setAreaDraft} localVolumeUsd={c.localVolumeUsd} options={options} onOptionsChange={(next) => c.setParams({ kLimit: next.resultLimit, mode: next.mode, cs: next.clickstream, grp: next.groupKeywords })} onRun={requestSearch} pending={c.research.isFetching && c.liveMode} warnings={c.researchQuote.data?.warnings ?? []} priceChanged={c.priceChanged} onClosePriceReview={() => c.setPriceChanged(null)} />
+    <KeywordResearchSearchBar brandKey={c.brandKey} draft={c.draft} onDraftChange={c.setDraft} locationCode={c.params.loc} onLocationChange={(code) => { c.setLocationPref(code); c.setAreaDraft(undefined); c.setParams({ loc: code, locName: "" }); }} locationName={c.areaDraft} onLocationNameChange={c.setAreaDraft} localVolumeUsd={c.localVolumeUsd} priceInCredits={c.priceInCredits} options={options} onOptionsChange={(next) => c.setParams({ kLimit: next.resultLimit, mode: next.mode, cs: next.clickstream, grp: next.groupKeywords })} onRun={requestSearch} pending={c.research.isFetching && c.liveMode} warnings={c.researchWarnings} priceChanged={c.priceChanged} onClosePriceReview={() => c.setPriceChanged(null)} />
 
-    {!c.params.q ? <RecentSearches items={c.history.history} loaded={c.history.isLoaded} onRemove={c.history.removeHistoryItem} renderLink={(item, props) => <button {...props} onClick={() => { c.setDraft(item.keyword); c.setParams({ q: item.keyword, loc: item.locationCode, locName: item.locationName ?? "" }, { replace: false }); }}>{props.children}</button>} getTitle={(item) => item.keyword} getSubtitle={(item) => item.locationName ?? (LOCATION_OPTIONS.find((loc) => loc.code === item.locationCode)?.label ?? "Country")} emptyTitle="Enter a keyword to get started" emptyDescription="Search for any keyword to see volume, difficulty, CPC, and related keyword ideas." /> : null}
+    {!c.params.q ? <RecentSearches items={c.history.history} loaded={c.history.isLoaded} onRemove={c.history.removeHistoryItem} renderLink={(item, props) => <button {...props} onClick={() => { c.setDraft(item.keyword); c.setParams({ q: item.keyword, loc: item.locationCode, locName: item.locationName ?? "" }, { replace: false }); }}>{props.children}</button>} getTitle={(item) => item.keyword} getSubtitle={(item) => item.locationName ?? (LOCATION_OPTIONS.find((loc) => loc.code === item.locationCode)?.label ?? "Country")} emptyTitle={c.draft.trim() ? "Ready to search" : "Enter a keyword to get started"} emptyDescription={c.draft.trim() ? "Run the search to see volume, difficulty, CPC, and related keyword ideas." : "Search for any keyword to see volume, difficulty, CPC, and related keyword ideas."} /> : null}
 
     {c.params.q && (isLoadingCache || (c.research.isFetching && c.liveMode)) ? <KeywordResearchLoadingState /> : null}
     {c.params.q && c.research.isError ? <ErrorState title="Keyword data could not be loaded" message={c.research.error instanceof Error ? c.research.error.message : "Keyword data is unavailable right now. Please retry."} onRetry={retryUnavailable ? undefined : c.retryResearch} /> : null}
@@ -102,10 +102,10 @@ export function KeywordResearchPage() {
         <aside className={`min-w-0 space-y-4 xl:col-span-2 ${c.mobileTab === "keywords" ? "hidden md:block" : ""}`}>
           {selectedRow ? <div className="hidden md:block xl:hidden"><OverviewStats keyword={selectedRow.keyword} volume={selectedRow.searchVolume} cpc={selectedRow.cpc} competition={selectedRow.competition} difficulty={selectedRow.keywordDifficulty} intent={selectedRow.intent} brandKey={c.brandKey} locationCode={c.params.loc} languageCode={c.location?.languageCode ?? "en"} /></div> : null}
           {selectedRow ? <div className="hidden md:block"><AreaTrendChart row={selectedRow} /></div> : null}
-          {c.selectedKeyword ? <SerpAnalysisCard brandKey={c.brandKey} keyword={c.selectedKeyword} locationCode={c.params.loc} languageCode={c.location?.languageCode ?? "en"} result={c.serp.data} top20Result={c.serpTop20Result} pending={c.serpPending} cacheOnlyMiss={Boolean(c.serp.data?.notCached)} maxUsd={c.serpMaxUsd} depth={c.serpDepth} onRun={requestSerp} onLoadTop100={c.runSerpDeep} onShowTop20={c.showSerpTop20} onRetry={() => void c.serp.refetch()} deepCrawlFailed={c.serpDepth === 100 && c.serp.isError} error={c.serp.isError ? (c.serp.error instanceof Error ? c.serp.error.message : "Search results are unavailable right now. Please retry.") : undefined} /> : null}
+          {c.selectedKeyword ? <SerpAnalysisCard brandKey={c.brandKey} keyword={c.selectedKeyword} locationCode={c.params.loc} languageCode={c.location?.languageCode ?? "en"} result={c.serp.data} top20Result={c.serpTop20Result} pending={c.serpPending} cacheOnlyMiss={Boolean(c.serp.data?.notCached)} maxUsd={c.serpMaxUsd} credits={c.serpCredits} depth={c.serpDepth} onRun={requestSerp} onLoadTop100={c.runSerpDeep} onShowTop20={c.showSerpTop20} onRetry={() => void c.serp.refetch()} deepCrawlFailed={c.serpDepth === 100 && c.serp.isError} error={c.serp.isError ? (c.serp.error instanceof Error ? c.serp.error.message : "Search results are unavailable right now. Please retry.") : undefined} /> : null}
         </aside>
       </div>
       <SaveKeywordsDialog open={saveOpen} onOpenChange={setSaveOpen} brandKey={c.brandKey} keywords={c.selectedKeywords} locationCode={c.params.loc} languageCode={c.location?.languageCode ?? "en"} areaName={c.params.locName || undefined} onSaved={c.clearSelectedKeywords} />
     </> : null}
-  </PageFrame>;
+  </div>;
 }
