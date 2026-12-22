@@ -1027,7 +1027,7 @@ try {
       });
 
       // Expand question row
-      const questionToggle = page.locator(".pv-scans-q__toggle").first();
+      const questionToggle = page.getByRole("button", { name: questionText }).first();
       await questionToggle.waitFor({ state: "visible", timeout: 10000 });
       await questionToggle.click();
 

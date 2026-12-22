@@ -301,7 +301,9 @@ async function makePage({ flag = true, curation = true, cacheMiss = true, serpCa
     }
     const url = new URL(request.url());
     savedListRequests.push(url.search);
-    const empty = savedList === "empty" || savedList === "filteredEmpty";
+    // "filteredEmpty": the workspace has saved keywords, but none match a filter.
+    const filtered = url.searchParams.has("include") || url.searchParams.has("tags");
+    const empty = savedList === "empty" || (savedList === "filteredEmpty" && filtered);
     const fixture = savedList === "cluster" ? clusterRowsFixture : savedRowsFixture;
     const pageNumber = Number(url.searchParams.get("page") ?? 1);
     const pageSize = Number(url.searchParams.get("size") ?? 50);
@@ -853,7 +855,7 @@ try {
         const params = new URL(location.href).searchParams;
         return !params.has("include") && !params.has("tags");
       });
-      await page.getByText("No saved keywords yet").waitFor();
+      await page.getByRole("checkbox", { name: "Select oversized t shirt" }).waitFor();
     } finally { await filteredState.context.close(); }
 
     const phoneState = await openSaved({ viewport: { width: 375, height: 812 } });

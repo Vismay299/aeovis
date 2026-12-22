@@ -117,12 +117,12 @@ try {
     await page.goto(new URL("/portal/scans/scan-1", origin).href, { waitUntil: "networkidle" });
 
     // Expand the question row to show the answers
-    const toggle = page.locator(".pv-scans-q__toggle").first();
+    const toggle = page.getByRole("button", { name: "Best anvil for roadrunners?" }).first();
     await toggle.waitFor({ state: "visible", timeout: 15000 });
     await toggle.click();
 
     // Check 1: Consumer app badge
-    const consumerBadge = page.locator('.pv-scans-answer').locator('text="Consumer app"').first();
+    const consumerBadge = page.getByText("Consumer app", { exact: true }).first();
     await consumerBadge.waitFor({ state: "visible", timeout: 10000 });
     const consumerTitle = await consumerBadge.getAttribute("title");
     assert.equal(
@@ -133,7 +133,7 @@ try {
     console.log("ok 1 Consumer app badge rendered");
 
     // Check 2: Model API badge
-    const modelBadge = page.locator('.pv-scans-answer').locator('text="Model API"').first();
+    const modelBadge = page.getByText("Model API", { exact: true }).first();
     await modelBadge.waitFor({ state: "visible", timeout: 10000 });
     console.log("ok 2 Model API badge rendered");
 
