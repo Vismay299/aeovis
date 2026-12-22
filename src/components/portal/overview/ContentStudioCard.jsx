@@ -5,11 +5,17 @@ import { PenLine } from "lucide-react";
 import { Badge, Button, Card, EmptyState, SkeletonRows, formatRelative } from "../ui";
 import { contentItemStatus } from "../status";
 
-export default function ContentStudioCard({ overview }) {
+export default function ContentStudioCard({ overview, comingSoon = false }) {
   const items = overview ? (overview.content_items || []).slice(0, 5) : null;
 
   let body;
-  if (!items) {
+  if (comingSoon) {
+    body = (
+      <EmptyState icon={PenLine} title="Coming soon">
+        Soon you&apos;ll be able to turn a question you&apos;re losing into an article AI engines can cite.
+      </EmptyState>
+    );
+  } else if (!items) {
     body = <SkeletonRows rows={3} />;
   } else if (!items.length) {
     body = (
@@ -54,7 +60,7 @@ export default function ContentStudioCard({ overview }) {
       title="Content Studio"
       description="Drafts for the questions you are losing"
       flush
-      actions={<Button variant="ghost" size="sm" href="/portal/content">Open studio</Button>}
+      actions={comingSoon ? null : <Button variant="ghost" size="sm" href="/portal/content">Open studio</Button>}
     >
       {body}
     </Card>

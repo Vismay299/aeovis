@@ -28,6 +28,7 @@ export default function OverviewPage() {
   } = usePortal();
   const workspace = useWorkspace();
   const onboardingWizard = workspace?.features?.onboarding_wizard === true;
+  const contentStudioOff = workspace?.features?.content_studio === false;
 
   const name = brand?.display_name || overview?.brand?.display_name || "Your brand";
   const host = websiteHost(brand?.website || overview?.brand?.website);
@@ -47,9 +48,11 @@ export default function OverviewPage() {
             <Button icon={Play} onClick={scan.start} loading={scan.starting} disabled={scan.active}>
               Run scan
             </Button>
-            <Button variant="secondary" icon={PenLine} href="/portal/content?new=1">
-              New draft
-            </Button>
+            {contentStudioOff ? null : (
+              <Button variant="secondary" icon={PenLine} href="/portal/content?new=1">
+                New draft
+              </Button>
+            )}
             <NextRunBadge />
           </>
         }
@@ -82,7 +85,7 @@ export default function OverviewPage() {
 
           <div className="grid gap-5 lg:grid-cols-2 items-start">
             <RecentScans overview={overview} scan={scan} />
-            <ContentStudioCard overview={overview} />
+            <ContentStudioCard overview={overview} comingSoon={contentStudioOff} />
           </div>
         </div>
       </div>

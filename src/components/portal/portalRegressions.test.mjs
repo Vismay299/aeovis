@@ -1025,3 +1025,27 @@ test("Overview renders SetupChecklist only when onboarding_wizard is on, else no
   assert.match(flagOn, /data-testid="setup-checklist"/);
   assert.doesNotMatch(textOf(flagOn), /Getting started/);
 });
+
+test("Content Studio shows Coming soon only when its flag is off", async () => {
+  let features = null;
+  const page = await compileJsx(path.join(here, "../../app/portal/content/page.jsx"), {
+    modules: new Map([
+      ["react", React],
+      ["@/components/portal/PortalShell", { usePortal: () => ({ features }) }],
+      ["@/components/portal/content/ContentStudio", { __esModule: true, default: () => React.createElement("main", null, "Studio is here") }],
+      ["@/components/portal/ui", {
+        PageHeader: ({ title }) => React.createElement("h1", null, title),
+        Button: ({ children, href }) => React.createElement("a", { href }, children),
+        EmptyState: ({ title, children, action }) => React.createElement("section", null, title, children, action),
+        SkeletonRows: () => React.createElement("div", null, "loading"),
+      }],
+    ]),
+    autoNull: ["lucide-react"],
+  });
+  assert.equal(textOf(renderToHtml(page.default)), "loading");
+  features = { content_studio: false };
+  assert.match(textOf(renderToHtml(page.default)), /Coming soon/);
+  assert.doesNotMatch(textOf(renderToHtml(page.default)), /Studio is here/);
+  features = { content_studio: true };
+  assert.equal(textOf(renderToHtml(page.default)), "Studio is here");
+});

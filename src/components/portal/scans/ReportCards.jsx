@@ -243,7 +243,7 @@ function EngineBadges({ rows }) {
   });
 }
 
-function QuestionRow({ question, engine, questionIdByQuery, scanId, brandKey }) {
+function QuestionRow({ question, engine, questionIdByQuery, scanId, brandKey, canDraft = true }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const rows = engine === "all" ? question.rows : question.rows.filter((row) => row.engine === engine);
@@ -274,7 +274,7 @@ function QuestionRow({ question, engine, questionIdByQuery, scanId, brandKey }) 
               <QuestionHistoryLink questionId={linkedQuestionId} fromScan={scanId} />
             </div>
           ) : null}
-          {rows.some((row) => row.answered === true && !row.raw?.error && row.mentioned === false && row.brand_cited !== true) ? <a href={`/portal/content?new=1&topic=${encodeURIComponent(question.query)}`} className="inline-flex text-xs font-medium text-primary hover:underline">Create content for this gap &rarr;</a> : null}
+          {canDraft && rows.some((row) => row.answered === true && !row.raw?.error && row.mentioned === false && row.brand_cited !== true) ? <a href={`/portal/content?new=1&topic=${encodeURIComponent(question.query)}`} className="inline-flex text-xs font-medium text-primary hover:underline">Create content for this gap &rarr;</a> : null}
           {rows.map((row, index) => (
             <AnswerBlock key={`${row.id || row.engine || "row"}-${index}`} row={row} brandKey={brandKey} />
           ))}
@@ -286,7 +286,7 @@ function QuestionRow({ question, engine, questionIdByQuery, scanId, brandKey }) 
 }
 
 /** Questions grouped by text, with tabs, search and an engine filter. */
-export function QuestionsCard({ results, planned, filters: externalFilters, onFiltersChange, questionIdByQuery, scanId, brandKey }) {
+export function QuestionsCard({ results, planned, filters: externalFilters, onFiltersChange, questionIdByQuery, scanId, brandKey, canDraft = true }) {
   const [internalView, setInternalView] = useState("all");
   const [internalSearch, setInternalSearch] = useState("");
   const [internalEngine, setInternalEngine] = useState("all");
@@ -410,6 +410,7 @@ export function QuestionsCard({ results, planned, filters: externalFilters, onFi
                   key={question.query}
                   question={question}
                   engine={engine}
+                  canDraft={canDraft}
                   questionIdByQuery={questionIdByQuery}
                   scanId={scanId}
                   brandKey={brandKey}

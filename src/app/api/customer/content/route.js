@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { customerRouteContext } from "@/shared/supabase/customerRoute";
 import { getSupabaseAdmin } from "@/shared/supabase/admin";
+import { isFeatureEnabled } from "@/server/features/flags";
 import { createContentJob, hasActiveContentJobForBrand } from "@/server/db/content";
 import { startContentJob } from "@/shared/content/contentWorker";
 import { runInBackground } from "@/server/background";
@@ -31,6 +32,7 @@ export async function POST(request) {
   const body = await request.json().catch(() => ({}));
   const ctx = await customerRouteContext(request, body.brand_key);
   if (ctx.response) return ctx.response;
+  if (!(await isFeatureEnabled("content_studio", ctx.brand.brandKey))) return json({ error: "Content Studio is coming soon." }, 404);
   const query = typeof body.query === "string" ? body.query.trim() : "";
   const brief = typeof body.brief === "string" ? body.brief.trim() : "";
   let playbook = body.playbook || "geo_article";

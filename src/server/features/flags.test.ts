@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { featureEnvName, invalidateFeatureFlagCache, isFeatureEnabled } from "./flags.ts";
 import { FEATURES } from "./names.ts";
@@ -72,6 +73,21 @@ test("isFeatureEnabled treats a declared platform production as production even 
 test("isFeatureEnabled is on by default outside production", async () => {
   assert.equal(await isFeatureEnabled("jobs_tick", freshBrand(), { env: { NODE_ENV: "development" }, admin: null }), true);
   assert.equal(await isFeatureEnabled("jobs_tick", freshBrand(), { env: { NODE_ENV: "test" }, admin: null }), true);
+});
+
+test("the Worker config turns Content Studio off on production and on for dev", async () => {
+  const config = readFileSync(new URL("../../../wrangler.jsonc", import.meta.url), "utf8");
+  const [production, dev] = [...config.matchAll(/"FEATURE_CONTENT_STUDIO": "(\w+)"/g)].map((match) => match[1]);
+  const devStart = config.indexOf('"name": "perceev-dev"');
+  assert.ok(config.indexOf('"FEATURE_CONTENT_STUDIO"') < devStart);
+  assert.ok(config.lastIndexOf('"FEATURE_CONTENT_STUDIO"') > devStart);
+  const enabled = (value: string, VERCEL_ENV: string) =>
+    isFeatureEnabled("content_studio", freshBrand(), {
+      env: { NODE_ENV: "production", VERCEL_ENV, FEATURE_CONTENT_STUDIO: value },
+      admin: null,
+    });
+  assert.equal(await enabled(production, "production"), false);
+  assert.equal(await enabled(dev, "preview"), true);
 });
 
 test("isFeatureEnabled honours on, off and any other value", async () => {

@@ -29,6 +29,7 @@ export const SAMPLE_FEATURES = Object.freeze({
   assistant_skills: true,
   assistant_content_drafts: true,
   project_memory: true,
+  content_studio: true,
   project_memory_content: true,
   reports: true,
   report_sharing: true,

@@ -40,6 +40,8 @@
   "vars": {
     "VERCEL_ENV": "production",
     "NEXT_PUBLIC_VERCEL_ENV": "production",
+    // Content Studio reads "Coming soon" on production until it is ready.
+    "FEATURE_CONTENT_STUDIO": "off",
     "SCAN_RATE_LIMIT_IP_HEADER": "cf-connecting-ip",
     "POSTHOG_CLI_ENV_ID": "317138",
     "POSTHOG_CLI_HOST": "https://eu.posthog.com",
@@ -62,6 +64,7 @@
       "vars": {
         "VERCEL_ENV": "preview",
         "NEXT_PUBLIC_VERCEL_ENV": "preview",
+        "FEATURE_CONTENT_STUDIO": "on",
         "SCAN_RATE_LIMIT_IP_HEADER": "cf-connecting-ip"
       },
       // Crons run on production only (the staging job tick is disabled too).

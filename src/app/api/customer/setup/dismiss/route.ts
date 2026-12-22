@@ -56,16 +56,18 @@ export async function POST(
     const setDismissedFn = deps?.setDismissed ?? defaultSetDismissed;
     await setDismissedFn(ws.admin, ws.user.id, ws.brandKey, body.step, body.dismissed);
 
-    const [siteAudit, schedule, ga4] = await Promise.all([
+    const [siteAudit, schedule, ga4, contentStudio] = await Promise.all([
       isFlagOn("site_audit", ws.brandKey),
       isFlagOn("customer_scheduling", ws.brandKey),
       isFlagOn("ga4", ws.brandKey),
+      isFlagOn("content_studio", ws.brandKey),
     ]);
 
     const features: Record<string, boolean> = {
       site_audit: siteAudit,
       customer_scheduling: schedule,
       ga4: ga4,
+      content_studio: contentStudio,
     };
 
     const getActivation = deps?.getSetupActivation ?? defaultGetSetupActivation;

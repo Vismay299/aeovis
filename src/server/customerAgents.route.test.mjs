@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
 register("./customerRoutes.test.hooks.mjs", import.meta.url);
+process.env.FEATURE_CONTENT_STUDIO = "on";
 const agents = await import("../app/api/customer/agents/route.js");
 const agentItem = await import("../app/api/customer/agents/[id]/route.js");
 const content = await import("../app/api/customer/content/route.js");
@@ -63,6 +64,19 @@ test("tenant mock scans use authorized workspace facts, make no vendor calls and
   assert.equal((await mockScan.POST(request("POST",{brand_key:"workspace-b"},"scan/mock"))).status,404);
   globalThis.customerRouteFixture.context.user=null;
   assert.equal((await mockScan.POST(request("POST",{brand_key:"workspace-a"},"scan/mock"))).status,401);
+});
+
+test("no draft can start while Content Studio is off",async(t)=>{
+  const {invalidateFeatureFlagCache}=await import("./features/flags.ts");
+  const before=process.env.FEATURE_CONTENT_STUDIO;
+  t.after(()=>{if(before===undefined)delete process.env.FEATURE_CONTENT_STUDIO;else process.env.FEATURE_CONTENT_STUDIO=before;invalidateFeatureFlagCache();});
+  process.env.FEATURE_CONTENT_STUDIO="off";
+  invalidateFeatureFlagCache();
+  const {writes}=fixture();
+  const response=await content.POST(request("POST",{brand_key:"workspace-a",query:"A topic"},"content"));
+  assert.equal(response.status,404);
+  assert.deepEqual(await response.json(),{error:"Content Studio is coming soon."});
+  assert.equal(writes.length,0);
 });
 
 test("unknown starter agents cannot create a job",async()=>{

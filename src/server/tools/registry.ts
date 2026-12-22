@@ -59,9 +59,10 @@ export async function availableTools(
   const enabled = deps.isFeatureEnabled ?? isFeatureEnabled;
   const featureNames = [
     ...new Set(
-      TOOL_REGISTRY.map((registration) => registration.feature).filter(
-        (feature): feature is FeatureName => feature !== null,
-      ),
+      TOOL_REGISTRY.flatMap((registration) => [
+        registration.feature,
+        registration.alsoRequires ?? null,
+      ]).filter((feature): feature is FeatureName => feature !== null),
     ),
   ];
   const enabledFeatures = new Map<FeatureName, boolean>(
@@ -79,8 +80,10 @@ export async function availableTools(
   return filterOwnerTools(
     TOOL_REGISTRY.filter(
       (registration) =>
-        registration.feature === null ||
-        enabledFeatures.get(registration.feature) === true,
+        (registration.feature === null ||
+          enabledFeatures.get(registration.feature) === true) &&
+        (registration.alsoRequires === undefined ||
+          enabledFeatures.get(registration.alsoRequires) === true),
     ),
     ctx.role,
   );

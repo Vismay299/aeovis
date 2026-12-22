@@ -63,7 +63,7 @@ test("F27-AC-15 returns todo for uncompleted and un-dismissed step", () => {
 
 test("F27-AC-15 visibleSetupSteps filters by flag and role", () => {
   // Owner with all flags on
-  const allOn = { site_audit: true, customer_scheduling: true, ga4: true };
+  const allOn = { site_audit: true, customer_scheduling: true, ga4: true, content_studio: true };
   assert.deepEqual(visibleSetupSteps(allOn, "owner"), [
     "questions",
     "scan",
@@ -86,13 +86,12 @@ test("F27-AC-15 visibleSetupSteps filters by flag and role", () => {
     "draft",
   ]);
 
-  // Owner with all flags off: audit, schedule, ga4 are omitted
-  const allOff = { site_audit: false, customer_scheduling: false, ga4: false };
+  // Owner with all flags off: audit, schedule, ga4, draft are omitted
+  const allOff = { site_audit: false, customer_scheduling: false, ga4: false, content_studio: false };
   assert.deepEqual(visibleSetupSteps(allOff, "owner"), [
     "questions",
     "scan",
     "gsc",
-    "draft",
     "team",
   ]);
 
@@ -101,6 +100,5 @@ test("F27-AC-15 visibleSetupSteps filters by flag and role", () => {
     "questions",
     "scan",
     "gsc",
-    "draft",
   ]);
 });

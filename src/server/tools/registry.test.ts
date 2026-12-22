@@ -27,9 +27,10 @@ test("the registry is exactly the declared tool names, unique and sorted", () =>
 test("availableTools evaluates each registration feature once and fails closed on rejected flags", async () => {
   const expected = [
     ...new Set(
-      TOOL_REGISTRY.map((registration) => registration.feature).filter(
-        (feature): feature is FeatureName => feature !== null,
-      ),
+      TOOL_REGISTRY.flatMap((registration) => [
+        registration.feature,
+        registration.alsoRequires ?? null,
+      ]).filter((feature): feature is FeatureName => feature !== null),
     ),
   ].sort();
 
@@ -51,6 +52,18 @@ test("availableTools evaluates each registration feature once and fails closed o
   );
   assert.ok(member.every((registration) => registration.feature !== "question_curation"));
   assert.ok(member.every((registration) => !registration.ownerOnly));
+});
+
+test("the assistant cannot start drafts while Content Studio is coming soon", async () => {
+  const names = async (studio: boolean) =>
+    (
+      await availableTools(
+        { brandKey: "brand-a", role: "owner" },
+        { isFeatureEnabled: async (feature) => feature !== "content_studio" || studio },
+      )
+    ).map((registration) => registration.def.name);
+  assert.ok((await names(true)).includes("start_content_draft"));
+  assert.ok(!(await names(false)).includes("start_content_draft"));
 });
 
 test("owner filtering retains owner-only rows only for owners", () => {
