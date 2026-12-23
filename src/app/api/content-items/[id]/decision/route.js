@@ -18,8 +18,7 @@ const VERDICTS = ["approved", "changes_requested", "rejected"];
  * R5.2.2 — approved items are ready for publish, not yet published.
  *
  * This route used to synthesize a URL on a studio host that publishes nothing
- * (the host is named in docs/BUILD_JOURNAL.md, finding B13, and in
- * src/app/api/content-events/route.js, which quarantines the rows it wrote)
+ * (the host is named in src/app/api/content-events/route.js, which quarantines the rows it wrote)
  * and persist it as a `content_events` row, which the lift computation then
  * treated as a real published page: the product reported engagement against a
  * URL that exists nowhere. The synthesis and the write are deleted — and the

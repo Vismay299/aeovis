@@ -13,7 +13,7 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { chromium } from "../../worker/node_modules/playwright/index.mjs";
+import { chromium } from "playwright";
 import { openAuth, openPortal, readFixture } from "./portalFixtureHarness.mjs";
 
 const origin = new URL(process.argv[2] || "http://127.0.0.1:3328");

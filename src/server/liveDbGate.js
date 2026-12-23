@@ -78,8 +78,7 @@ export const LIVE_TEST_COMMAND_RAW =
  * treated as the real environment however it was constructed, because it
  * reaches the same database. The escape hatch survives: an env carrying values that are
  * not the live credentials (`{ DATABASE_URL: "postgres://x" }`) opens nothing
- * and is exempt, which is what `src/server/probeQueue.test.mjs` and the guard's
- * own self-test rely on. `src/server/liveWriteGuard.test.mjs` enforces the static
+ * and is exempt, which is what the guard's own self-test relies on. `src/server/liveWriteGuard.test.mjs` enforces the static
  * half of the same rule over the whole tree.
  */
 export function liveDbGate(env = process.env) {
@@ -181,10 +180,10 @@ function requireArmedGuard() {
  * ```
  *
  * It returns `{ enabled, reason }` and not a ready-made `opts`, because
- * `src/server/probeQueue.test.mjs` and `src/server/scanRuns.test.mjs` assert on the
- * literal `skip: GATE.reason` in the live files' source: those two guards exist
+ * `src/server/scanRuns.test.mjs` asserts on the
+ * literal `skip: GATE.reason` in the live files' source: that guard exists
  * to stop a live case from being skipped without carrying its reason, and
- * hiding the expression behind a helper would retire them.
+ * hiding the expression behind a helper would retire it.
  *
  * `allow` defaults to NOTHING, so a live test that names no table can write no
  * table. Widening is a deliberate act that shows up in the diff, and

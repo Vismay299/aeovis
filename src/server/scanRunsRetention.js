@@ -33,7 +33,7 @@
  * says, and the two must not be the same answer (standing rule 1). The route
  * turns `ok: false` into an HTTP 500 so platform cron alerting sees it.
  *
- * Driven daily by GET /api/scan-runs/retention (vercel.json).
+ * Driven daily by GET /api/scan-runs/retention (Cloudflare cron, wrangler.jsonc).
  */
 
 import { supabase } from "./db.js";

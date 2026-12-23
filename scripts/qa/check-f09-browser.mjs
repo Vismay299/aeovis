@@ -13,11 +13,7 @@ import path from "node:path";
 import { openPortal, readFixture } from "./portalFixtureHarness.mjs";
 
 let chromium;
-try {
-  ({ chromium } = await import("../../worker/node_modules/playwright/index.mjs"));
-} catch {
-  ({ chromium } = await import("playwright"));
-}
+({ chromium } = await import("playwright"));
 
 const origin = new URL(process.argv[2] || "http://127.0.0.1:3328");
 assert.ok(

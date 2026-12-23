@@ -17,13 +17,10 @@ import { supabase } from "./db.js";
  * reader that has nothing but heartbeats to read. This is that something.
  *
  * WHY THE OPEN/CLOSE PAIRING IS IN SQL AND NOT HERE
- * The fleet in worker/ may not import from src/ (src/server/workerIsolation.test.mjs
- * fails the build on any crossing import), so anything implemented in this file
- * would have to exist twice and would drift. `open_scan_run`,
- * `heartbeat_scan_run` and `close_scan_run` are one implementation with two
- * callers. What IS duplicated — the vocabulary and the two pure readers below —
- * is duplicated deliberately and checked by a guard test in
- * src/server/scanRuns.test.mjs.
+ * It was written for two callers that could not share code: this app and the
+ * probe fleet in worker/ (removed 20 December 2026). `open_scan_run`,
+ * `heartbeat_scan_run` and `close_scan_run` stay in SQL as the one
+ * implementation.
  *
  * WIRED BY: R3.2.1 (the scan chunk's one row per execution) and R3.2.2 (the
  * skip reasons that used to be discarded — the scheduler's declined schedules
@@ -32,11 +29,8 @@ import { supabase } from "./db.js";
  * src/server/workers/scanWorker.js. STILL UNWIRED: R3.2.3's status route reads
  * nothing from here yet, so a row written today is written for a reader that
  * does not exist — which is why the writes must be right before it does.
- * `worker/src/lib/runLedger.js` is the fleet's copy and IS wired, in
- * worker/src/index.js.
  *
- * `deps.client` is test-only injection, matching db.js, jobLease.js and
- * probeQueue.js.
+ * `deps.client` is test-only injection, matching db.js and jobLease.js.
  */
 
 /**
@@ -72,9 +66,10 @@ export const RUN_OUTCOME_LIST = Object.freeze([
  * REAPER joined the list in R3.3.4. It was declared locally in scanWorker.js by
  * R3.3.2 (which could not edit this file), which meant the one runner name that
  * appears on OTHER runners' rows — every reaped row records `reaped_by` — lived
- * somewhere a reader of this vocabulary would not find it. `worker/src/lib/
- * runLedger.js` carries the same four names and a guard test in
- * src/server/scanRuns.test.mjs fails if the two lists ever differ.
+ * somewhere a reader of this vocabulary would not find it.
+ *
+ * FLEET names rows the retired probe fleet wrote (removed 20 December 2026).
+ * Nothing writes it now; it stays so historical scan_runs rows still read.
  */
 export const RUNNERS = Object.freeze({
   FLEET: "probe-fleet",
@@ -150,8 +145,7 @@ function countOut(value) {
  * Read a scan_runs row into the shape callers use.
  *
  * PURE — no client, no network — so the honesty properties are testable without
- * a database. `worker/src/lib/runLedger.js` carries a byte-identical copy (it
- * may not import this file); a guard test asserts the two agree.
+ * a database.
  */
 export function normalizeRun(raw) {
   if (!raw || typeof raw !== "object" || !raw.id) {

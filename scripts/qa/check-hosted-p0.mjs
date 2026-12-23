@@ -3,7 +3,7 @@
 // cookies are consumed from private files and are never printed or committed.
 import assert from "node:assert/strict";
 import {readFile,writeFile} from "node:fs/promises";
-import {chromium} from "../../worker/node_modules/playwright/index.mjs";
+import { chromium } from "playwright";
 const [origin,fixturePath,cookiePath]=process.argv.slice(2);
 let stage="input",browser,fixture,operatorContext,cleaned=false,paidRequests=0;
 const passed=[];

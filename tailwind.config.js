@@ -2,7 +2,7 @@
 
 /* Tailwind is the utility layer over the Perceev token system defined in
    src/app/globals.css. The tokens are the API; everything here just makes
-   them reachable from a class name. See docs/design/DESIGN-SYSTEM.md. */
+   them reachable from a class name. See DESIGN.md. */
 
 module.exports = {
   theme: {

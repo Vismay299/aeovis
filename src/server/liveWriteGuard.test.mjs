@@ -384,16 +384,15 @@ test("GUARD — every table this repo creates or reads is classified, so a new o
     const out = [];
     for (const e of await readdir(dir, { withFileTypes: true })) {
       const full = path.join(dir, e.name);
-      // worker/ is its own npm workspace: a `worker/node_modules` on disk is
-      // full of vendors' README examples (`.from("avatars")`, `very_big_table`),
-      // none of which is a table this app touches.
+      // A `node_modules` on disk is full of vendors' README examples
+      // (`.from("avatars")`, `very_big_table`), none of which is a table this app touches.
       if (e.isDirectory() && e.name === "node_modules") continue;
       if (e.isDirectory()) out.push(...(await walk(full)));
       else if (/\.(mjs|js|jsx)$/.test(e.name) && !/\.test\.mjs$/.test(e.name)) out.push(full);
     }
     return out;
   }
-  const sources = [...(await walk(path.join(ROOT, "src"))), ...(await walk(path.join(ROOT, "worker")))];
+  const sources = await walk(path.join(ROOT, "src"));
   assert.ok(sources.length >= 50, `expected to walk the app's source; found ${sources.length} files`);
 
   const named = new Set();
@@ -963,7 +962,7 @@ test("THE STATIC RULE CATCHES A COPY OF THE REAL ENVIRONMENT — planted offende
   }
 
   // …and the escape hatch survives: an env object of the caller's OWN values
-  // opens no database, and src/server/probeQueue.test.mjs plus this file depend on
+  // opens no database, and this file's own self-tests depend on
   // being able to ask the question that way.
   const EXEMPT = [
     "assert.equal(liveDbGate({}).enabled, false);",
@@ -1004,9 +1003,8 @@ test("META — every file that imports the live gate arms the write guard", asyn
     const out = [];
     for (const e of await readdir(dir, { withFileTypes: true })) {
       const full = path.join(dir, e.name);
-      // worker/ is its own npm workspace: a `worker/node_modules` on disk is
-      // full of vendors' README examples (`.from("avatars")`, `very_big_table`),
-      // none of which is a table this app touches.
+      // A `node_modules` on disk is full of vendors' README examples
+      // (`.from("avatars")`, `very_big_table`), none of which is a table this app touches.
       if (e.isDirectory() && e.name === "node_modules") continue;
       if (e.isDirectory()) out.push(...(await walk(full)));
       else if (/\.(mjs|js|jsx)$/.test(e.name)) out.push(full);
@@ -1065,7 +1063,6 @@ test("META — every file that imports the live gate arms the write guard", asyn
   assert.deepEqual(
     armed.sort(),
     [
-      "src/server/probeTasksRace.test.mjs",
       "src/server/scanRunsLive.test.mjs",
       // R3.3.5 — close_scan_run double-close and the reaper race; declares only scan_runs.
       "src/server/workers/reaperCloseLive.test.mjs",
@@ -1163,7 +1160,7 @@ test("THE GATE REFUSES A COPY OF THE REAL ENVIRONMENT — the spread that defeat
     assert.doesNotMatch(out, /OPENED-UNGUARDED/, `the ${name} form opened the gate on an unguarded process`);
   }
 
-  // The escape hatch still works, or probeQueue.test.mjs and this file's own
+  // The escape hatch still works, or this file's own
   // self-tests could not ask the gate anything: an env of the caller's OWN
   // values names no live credential and opens no database.
   const hatch =

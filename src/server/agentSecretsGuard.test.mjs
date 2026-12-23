@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -17,10 +17,10 @@ import { fileURLToPath } from "node:url";
  *
  * R6.1.9 (operator decision, 2026-09-15) — the full rule lives ONCE.
  * AGENTS.md is now the canonical instruction file; Claude imports it through
- * CLAUDE.md, and all sessions and delegated agents must receive the rules. Each `.claude/agents/rebuild-*.md`
- * keeps a pointer section; this guard fails if AGENTS.md loses any phrase of the
- * rule, or if a rebuild definition (read off disk, never hardcoded) loses its
- * pointer — or grows a second full copy that could drift.
+ * CLAUDE.md, and all sessions and delegated agents must receive the rules. This
+ * guard fails if AGENTS.md loses any phrase of the rule, or if CLAUDE.md grows a
+ * second copy that could drift. (The rebuild-* agent definitions that used to
+ * carry pointer sections were removed on 20 December 2026.)
  *
  * Honest about its limits: this asserts the rule is IN the brief. It cannot
  * assert an agent obeyed it, and it cannot see a transcript. The behavioural
@@ -28,7 +28,6 @@ import { fileURLToPath } from "node:url";
  */
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const AGENTS_DIR = path.join(REPO, ".claude/agents");
 
 import { assertCorpusIntact } from "./testCorpus.mjs";
 
@@ -87,15 +86,6 @@ test("GUARD — REQUIRED_PHRASES corpus is intact", () => {
   });
 });
 
-/** `.claude/agents/rebuild-*.md`, discovered on disk, never hardcoded. */
-async function rebuildAgentDefinitions() {
-  const entries = await readdir(AGENTS_DIR, { withFileTypes: true });
-  return entries
-    .filter((e) => e.isFile() && e.name.startsWith("rebuild-") && e.name.endsWith(".md"))
-    .map((e) => e.name)
-    .sort();
-}
-
 const collapse = (s) => s.replace(/\s+/g, " ");
 
 test("GUARD — AGENTS.md carries the full secrets-hygiene rule for every session and agent", async () => {
@@ -116,42 +106,6 @@ test("GUARD — CLAUDE.md imports AGENTS.md without duplicating the secrets rule
   assert.match(text, /Before starting any work, read and follow `AGENTS\.md`/);
   assert.ok(!text.includes("**Never print a credential value.**"), "Do not duplicate the secrets rule");
   assert.equal(execFileSync("git", ["ls-files", "CLAUDE.md"], { cwd: REPO }).toString("utf8").trim(), "CLAUDE.md");
-});
-
-/** What a rebuild-* pointer must say: the section, the headline, and where the rule lives. */
-const POINTER_PHRASES = [
-  "## Secrets hygiene",
-  "**Never print a credential value.**",
-  '`AGENTS.md` § "Secrets hygiene"',
-];
-
-test("GUARD — every rebuild-* agent definition points to the AGENTS.md rule, without a second copy", async () => {
-  const files = await rebuildAgentDefinitions();
-
-  // A guard that finds nothing must fail, not pass quietly: an empty sweep is
-  // not a clean one.
-  assert.ok(
-    files.length >= 6,
-    `expected the six known rebuild-* definitions in ${AGENTS_DIR}, found ${files.length}: ${files.join(", ")}`,
-  );
-
-  const problems = [];
-  for (const file of files) {
-    const text = collapse(await readFile(path.join(AGENTS_DIR, file), "utf8"));
-    for (const phrase of POINTER_PHRASES) {
-      if (!text.includes(collapse(phrase))) problems.push(`${file} is missing: ${phrase}`);
-    }
-    // The body phrases belong to AGENTS.md alone; a copy here is the thing that drifts.
-    if (text.includes(collapse("stop, do not repeat it, disclose it"))) {
-      problems.push(`${file} carries a second full copy of the rule — keep only the pointer`);
-    }
-  }
-
-  assert.deepEqual(
-    problems,
-    [],
-    `every rebuild-* agent must point to the one secrets rule:\n  ${problems.join("\n  ")}`,
-  );
 });
 
 test("GUARD — .env.local and .env are git-ignored, .env.example is tracked", () => {

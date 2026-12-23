@@ -117,8 +117,7 @@ export const CHUNK_TIME_BUDGET_MS = 150_000;
 //
 // One row per CHUNK EXECUTION -- one call of runScanChunk -- opened before the
 // work, heartbeated while it is in flight, closed with an outcome, a reason and
-// counters that were MEASURED. worker/src/lib/runLedger.js + worker/src/index.js
-// are the fleet's copy of this shape (R1.2.3) and this deliberately mirrors them.
+// counters that were MEASURED. (The retired probe fleet wrote the same shape, R1.2.3.)
 //
 // WHAT THIS REPLACES. Every early return below already computes a structured
 // reason -- "sourcing_claimed_elsewhere", "checkpointed", "noop", "read_failed"
@@ -3508,8 +3507,7 @@ export async function runSchedulerTick(nowIso, deps = {}) {
 // Three numbers already exist in this codebase and the threshold is built out
 // of them rather than beside them:
 //
-//   30s   CHUNK_RUN_HEARTBEAT_MS — how often an in-flight chunk beats. The
-//         fleet's FALLBACK_HEARTBEAT_MS (worker/src/index.js) is the same 30s.
+//   30s   CHUNK_RUN_HEARTBEAT_MS — how often an in-flight chunk beats.
 //   180s  HEARTBEAT_STALE_MS (src/server/db.js), imported above. Six consecutive
 //         missed beats. This is ALREADY this project's line for "dead": it is
 //         what isJobAlive uses, and jobLease.js's LEASE_TTL_MS is set equal to

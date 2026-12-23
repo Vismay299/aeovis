@@ -294,8 +294,7 @@ export const AnswersView = ({
   // positive label creates a contradiction on the same screen. Every consumer
   // that reads `visible` for aggregation (chip counts, filters, lift) must
   // gate on `!p.error`. The ROW itself stays honest — visible = true on an
-  // errored-but-cited row is correct (probeResultContract.js:397 enforces the
-  // identity) — but a count that includes it under "Names you" contradicts
+  // errored-but-cited row is correct (visible = mentioned || cited) — but a count that includes it under "Names you" contradicts
   // the row's own VerdictChip.
   const filtered = useMemo(() => prompts.filter((p) => {
     if (engineFilter !== 'all' && (p.engine || 'aio') !== engineFilter) return false;

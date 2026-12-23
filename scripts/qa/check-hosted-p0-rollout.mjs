@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import pg from 'pg';
-import {chromium} from '../../worker/node_modules/playwright/index.mjs';
+import {chromium} from 'playwright';
 const [origin,fixturePath,cookiePath]=process.argv.slice(2);
 let browser,db,fixture,jobId,stage='input',rollbackAt;
 const log=()=>console.log(JSON.stringify({stage,job_id:jobId||null}));
