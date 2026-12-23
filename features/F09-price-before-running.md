@@ -1,7 +1,7 @@
 # F09 — Price before running
 
 > <!-- doc-status -->
-> **Status: LIVE.** Implementation spec. Not built yet.
+> **Status: LIVE.** Implementation spec. Built: the code is in the repository. Any unticked box below is an owner-run live check, not unbuilt work.
 
 | Field | Value |
 |---|---|
@@ -40,7 +40,7 @@ Before any paid run, the customer sees what it can cost and approves that amount
 - **Which observations a scan reserves for.** Rows = frozen engines × panel queries (`durableProbing.js:116-142`). Panel queries are all `payload.prompts`, non-diagnostic first then diagnostic (`src/server/workers/scanWorker.js:1475-1479` and the diagnostic merge after it). Engines resolve from the brand's `scan_schedules.engines`, else `ENGINES` (`scanWorker.js:1463-1465`, `:1635-1644`; `src/shared/scoring/enginePipeline.js:2238-2271`). Unconfigured engines are frozen but blocked without a claim (`durableProbing.js:157-167`), so they reserve nothing. A panel scan makes no other paid call: sourcing comes from the panel (`stats.cost = 0`, `scanWorker.js:1450, 1475-1480`), and finalize uses the deterministic judge.
 - **Single-flight.** `scan_jobs_one_running_per_brand` (migration 007) and `DuplicateScanError` (`src/server/db.js:840-900`).
 - **From F01 and F03:** `reserveSpend` with `subject` and `ttlSeconds`, `toErrorResponse`, `requireWorkspace`, `AppError(details)`; F03 settles scan holds (`settle_scan_hold`), exposes `engine_cost_stats(30)` for typical cost, and seeds `ai_visibility.scan` enabled.
-- **Must not break:** P0 functions (unchanged), the private owner demo script that POSTs `/api/customer/scan` without any price field (`docs/audits/2026-10-16/HANDOFF-2026-10-20-demo-and-consolidation.md:50-52`), existing 201/409 shapes, and the portal tests listed above (updated only where §8 says so).
+- **Must not break:** P0 functions (unchanged), the private owner demo script that POSTs `/api/customer/scan` without any price field (described in the 20 October 2026 demo handoff, since deleted), existing 201/409 shapes, and the portal tests listed above (updated only where §8 says so).
 
 ## 4. Target behaviour and acceptance criteria
 
@@ -484,7 +484,7 @@ Secondary button "Cancel" (ghost), disabled while starting. Title "Run scan". Th
   - [x] **P3.T2.S1** *Files:* `src/components/portal/useScanTracker.js` (on top of F05's `postStart`), `src/components/portal/ScanCostReview.tsx`, `src/components/portal/PortalShell.jsx`, `src/server/features/clientFeatures.ts`. *Do:* §6.6.2. *Verify:* `npm run build` → exit 0.
   - [x] **P3.T2.S2** *Files:* `src/components/portal/portalRegressions.test.mjs`. *Do:* in the three lifecycle tests at `:112-175`, call `lifecycle.output.confirmStart(24)` where they called `start()`, and assert the POST body includes `"maxUsd":24`; add tests: (a) `priceReview: true` → `start()` makes no fetch and sets `review.open`; (b) `priceReview: false` → `start()` POSTs without `maxUsd`; (c) 409 `price_changed` → `review.priceChanged.quote.totalUsd` equals the response's; (d) 402 `daily_cap` → `review.error` is the API message. The GettingStarted tests at `:549-619` stay unchanged (`onClick === scan.start` remains true). *Verify:* `node --test src/components/portal/portalRegressions.test.mjs src/components/portal/portalProgress.test.mjs` → pass (F09-AC-14 unit half, F09-AC-16).
 - [x] **P3.T3 Browser**
-  - [x] **P3.T3.S1** *Files:* `scripts/qa/check-f09-browser.mjs` (Playwright from `worker/node_modules/playwright`; the local app with route interception for `/api/customer/price/estimate`, `/api/customer/scan`, `/api/customer/features`). *Do:* from each of the seven entry points, the dialog opens; loading → ready copy; refreshing disables the button; blocked `panel_not_approved` shows "Review questions"; confirm sends `maxUsd` equal to the shown amount; 409 `price_changed` flow (F09-AC-15); Escape is ignored while starting; phone width 390 px; no request leaves `127.0.0.1`. *Verify:* `node scripts/qa/check-f09-browser.mjs http://127.0.0.1:3328` → all groups PASS (F09-AC-14, 15).
+  - [x] **P3.T3.S1** *Files:* `scripts/qa/check-f09-browser.mjs` (Playwright (root `playwright` package); the local app with route interception for `/api/customer/price/estimate`, `/api/customer/scan`, `/api/customer/features`). *Do:* from each of the seven entry points, the dialog opens; loading → ready copy; refreshing disables the button; blocked `panel_not_approved` shows "Review questions"; confirm sends `maxUsd` equal to the shown amount; 409 `price_changed` flow (F09-AC-15); Escape is ignored while starting; phone width 390 px; no request leaves `127.0.0.1`. *Verify:* `node scripts/qa/check-f09-browser.mjs http://127.0.0.1:3328` → all groups PASS (F09-AC-14, 15).
   - [x] **P3.T3.S2** *Files:* `.github/workflows/ci.yml`, `.env.example` (`# FEATURE_PRICE_REVIEW=off`). *Do:* add the script to the browser job. *Verify:* CI green; `npm run check:secrets` → pass.
 
 **Checkpoint:** all suites green; F09-AC-14..16; README status → Merged.

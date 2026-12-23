@@ -19,7 +19,7 @@ Later specs asked earlier ones for small changes. Shared names are already fixed
 | A5 | F01 | Accept one-line telemetry/email hooks in `reserveSpend`, `toErrorResponse`, `requireWorkspace` and the job runner (call `src/shared/telemetry/context.ts`). | F25, F26 |
 | A6 | F02 | Confirm `meter(fetcher, estimate, defaultFeature)` and `DataforseoCallContext` shapes; list the section files other specs port: `labs`, `google-ads`, `keyword-metrics`, `filters`, `researchScopeFilters`, `serp-locations`, `backlinks`, `backlinksTarget` (F13/F16), `business` (F17), Lighthouse (F18). | F13, F17, F18 |
 | A7 | F02, F04 | `src/shared/safe-url.ts` is the same file in both; note "second PR keeps it unchanged". | F04 |
-| A8 | F03 | Add Claude to `PERCEEV_ENGINE_PROVIDERS` and make the provider route-aware; DataForSEO rows use `cost_source: "gateway"`. | F02 |
+| A8 | F03 | Make the provider route-aware; DataForSEO rows use `cost_source: "gateway"`. The original fix also added Claude to `PERCEEV_ENGINE_PROVIDERS`; that part is void, because Claude is not an answer engine (owner decision, 25 October 2026). | F02 |
 | A9 | F03 | Sync inner-joins `scan_jobs`, so the explore mapping never fires; note that F11 writes explore ledger rows itself with the same `source_ref`. | F11 |
 | A10 | F03 | Confirm estimator input shapes: `{limit, includeClickstreamData}`, `{keywords, includeClickstreamData}`, `{dateFrom, dateTo}`, `{}` (F13); `business.*({limit|depth|includeOtherSources})`, `serp.localTaskPost({locationCoordinates})`, `labs.keywordOverview({keywords})` (F17). | F13, F17 |
 | A11 | F03 | Add `usage_page` to `CLIENT_FEATURES` and give the Usage nav item that `flag`. | F04 |
@@ -89,11 +89,11 @@ Each item states the default the specs already assume. **23 October 2026: the ow
 |---|---|---|
 | B27 | Audits limited to the workspace's own website and subdomains. | Yes, env switch to relax |
 | B28 | When to retire the old "Check owned website" quick check. | Keep for now |
-| B29 | **Action:** create a second Google OAuth client for Analytics and start Google's review of `analytics.readonly`. | Start early; review takes weeks |
+| B29 | **Action:** start Google's review of `analytics.readonly`. The second OAuth client already exists (`_ACCOUNT-SETUP.md`). | Review takes weeks |
 | B30 | **Action:** confirm Firecrawl's real price per page (assumed USD 0.005) and response fields via the live check before rendering is enabled. | Live check script in F18 |
 | B31 | 50,000 audit pages per workspace per month fits the Supabase plan. | **Does not fit Free (500 MB database cap, read-only above it).** Lower the default or upgrade before F18 ships; see B48 |
 
-| B48 | Supabase Free plan limits: 500 MB database (read-only when exceeded), shared Nano compute, 60 connections, no daily backups. Upgrade to Pro before Wave 2 (classic SEO data, audit pages, rank history), or stay on Free with tight row limits and retention. | Stay on Free through Waves 0–1; decide before Wave 2 |
+| B48 | Supabase Free plan limits: 500 MB database (read-only when exceeded), shared Nano compute, 60 connections, no daily backups. Upgrade to Pro before Wave 2 (classic SEO data, audit pages, rank history), or stay on Free with tight row limits and retention. | Overdue: the Wave 2 features are built, so decide now |
 
 ### UI
 
@@ -126,6 +126,6 @@ Each item states the default the specs already assume. **23 October 2026: the ow
 | B46 | Google sign-in shows the `<ref>.supabase.co` domain unless a Supabase custom domain is bought. | Keep `<ref>.supabase.co`; no custom domain for now (accepted) |
 | B47 | Team invites to throwaway-inbox addresses stay allowed. | Yes |
 
-### Accounts you will need before the related phases
+### Accounts the features use
 
-DataForSEO account (F02 bake-off) · Loops account (F25) · PostHog EU project (F26) · Cloudflare Turnstile site key (F24) · second Google OAuth client with Analytics scope (F20). Step-by-step setup for the last four: [`_ACCOUNT-SETUP.md`](./_ACCOUNT-SETUP.md).
+DataForSEO (F02) · Loops (F25) · PostHog EU project (F26) · Cloudflare Turnstile site key (F24) · second Google OAuth client with Analytics scope (F20). All exist; what is still unfinished on each is in [`_ACCOUNT-SETUP.md`](./_ACCOUNT-SETUP.md).

@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const NOTICES = path.join(REPO, "THIRD_PARTY_NOTICES.md");
 const HEADER_MARKER = "Portions ported from every-app/open-seo@c5f8db1";
-const ROOTS = ["src", "worker", "scripts", "supabase"];
+const ROOTS = ["src", "scripts", "supabase"];
 
 async function filesUnder(dir, acc = []) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {

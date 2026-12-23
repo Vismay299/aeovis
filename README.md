@@ -9,9 +9,10 @@ which rivals the engines name instead, which sources they cite, and where the
 gaps are. An agent-driven Content Studio turns those gaps into drafted content
 behind a mandatory human approval gate.
 
-> Design and product authority live in [`DESIGN.md`](DESIGN.md) (the shared
-> light visual system) and [`PRODUCT.md`](PRODUCT.md). Active
-> engineering plan: [`docs/plans/plan.md`](docs/plans/plan.md).
+> Design and product authority live in [`DESIGN.md`](DESIGN.md) and
+> [`PRODUCT.md`](PRODUCT.md). Feature specs and their build status:
+> [`features/README.md`](features/README.md). Hosting and deploys:
+> [`docs/runbooks/cloudflare.md`](docs/runbooks/cloudflare.md).
 
 ---
 
@@ -70,7 +71,7 @@ the UI can mark the point where a tracked set changed.
 - **Next.js 15.5** (App Router, JS) · **Tailwind** + a token-driven CSS design
   system in `src/app/globals.css` (shadcn HSL vars stay mapped)
 - **Supabase** (Postgres) — schema in `supabase/migrations/`
-- **Engines**: Google AI Overview via Bright Data SERP · ChatGPT via its configured direct/shared gateway adapter · grounded Gemini via OpenRouter · Perplexity via its configured adapter. API/gateway results are not automatically consumer UI measurements
+- **Engines**: Google AI Overview, ChatGPT and Gemini are measured only through DataForSEO · Perplexity through its vendor API, then OpenRouter · Bright Data is kept as the emergency AI Overview override (`ALLOWED_ANSWER_ROUTES` in `src/shared/engines/openRouterProbe.js`). API/gateway results are not automatically consumer UI measurements
 - **Utility LLM**: a free model on any OpenAI-compatible gateway (`LLM_BASE_URL`)
   for prompt generation, competitor extraction, and classification chores
 - **Content OS**: a paid model (`CONTENT_MODEL`) with a hard per-item cost cap
@@ -79,12 +80,13 @@ the UI can mark the point where a tracked set changed.
 
 ## Setup
 
-Use Node.js 22.22 or newer in the 22.x line (`nvm use` reads `.nvmrc`). CI,
-the web app and the fleet use Node 22. Install each package from its lockfile:
+Use Node.js 22.22 or newer in the 22.x line (`nvm use` reads `.nvmrc`). CI
+and the web app use Node 22. Install from the lockfile:
 
 ```bash
 npm ci
-npm --prefix worker ci
+# Only for the QA browser scripts in scripts/qa/:
+npx playwright install chromium
 ```
 
 Create `.env.local`:
@@ -100,11 +102,12 @@ SUPABASE_DB_PASSWORD=...
 # --- Engines (comma-separated; unconfigured engines are skipped) ---
 ENGINES=aio,chatgpt,gemini,perplexity
 NEXT_PUBLIC_ENGINES=aio,chatgpt,gemini,perplexity
-BRIGHTDATA_API_KEY=...        # Google AI Overview
-BRIGHTDATA_SERP_ZONE=...      # optional; auto-discovered when omitted
-OPENROUTER_OPENAI_MODEL=openai/gpt-6-luna
-OPENROUTER_PERPLEXITY_MODEL=perplexity/sonar
-OPENROUTER_GEMINI_MODEL=google/gemini-3.8-flash
+DATAFORSEO_API_KEY=...         # Google AI Overview, ChatGPT and Gemini
+FEATURE_DATAFORSEO_ENGINES=on  # required in production for the DataForSEO route
+PERPLEXITY_API_KEY=...         # Perplexity, first route
+OPENROUTER_PERPLEXITY_MODEL=perplexity/sonar   # Perplexity, fallback route
+BRIGHTDATA_API_KEY=...         # optional: emergency AI Overview override
+BRIGHTDATA_SERP_ZONE=...       # optional; auto-discovered when omitted
 
 # --- Utility LLM (prompt gen, competitor extraction, classification) ---
 # Provider-neutral: any OpenAI-compatible gateway. The model id must be valid
@@ -137,17 +140,16 @@ npm run dev
 ```
 
 > **`CRON_SECRET` matters.** `/api/scan/worker` resumes scans and, via the
-> scheduler tick, creates new ones — each costing real SERP and LLM spend. When
-> `CRON_SECRET` is set the route requires it (`Authorization: Bearer …`,
-> `x-cron-secret`, or `?secret=`). It is left open only when the variable is
-> unset, for local development.
+> scheduler tick, creates new ones — each costing real provider and LLM spend.
+> The worker routes accept only `CRON_SECRET`. Outside production a missing
+> secret is allowed with a warning, for local development; in production a
+> missing secret is refused (`src/server/cronAuth.js`).
 >
-> The `x-vercel-cron` header is no longer accepted as a credential (R0.1.8) —
-> any client can set it. That means the cron entries in `vercel.json`
-> authenticate **solely** by `CRON_SECRET`, which Vercel attaches as
-> `Authorization: Bearer <CRON_SECRET>` when the variable is set on the
-> project. **`CRON_SECRET` MUST be set in the deployment environment or every
-> scheduled scan and content batch will 401 and silently never run.**
+> The schedules are the cron triggers in `wrangler.jsonc`, routed by
+> `CRON_ROUTES` in `cloudflare/worker.ts`, which sends
+> `Authorization: Bearer <CRON_SECRET>`. **`CRON_SECRET` MUST be set as a
+> Worker secret or every scheduled scan and content batch will 401 and
+> silently never run.** See `docs/runbooks/cloudflare.md`.
 
 ---
 
@@ -166,7 +168,7 @@ Migrations are idempotent and applied in filename order by `npm run setup:db`.
 | `007_scan_seal` | unique partial index enforcing one running scan per brand (closes the duplicate-scan race) |
 | `008_system_heartbeats` | `system_heartbeats` — the "did the cron actually fire?" record behind `/api/health` |
 | `009_scan_rate_limit` | `scan_rate_limits` + the atomic `increment_scan_rate_limit()` behind the free-scan per-IP cap |
-| `010_probe_tasks` | `probe_tasks` — the probe fleet's queue — and `claim_probe_tasks()`, the `FOR UPDATE SKIP LOCKED` claim two workers cannot both win |
+| `010_probe_tasks` | `probe_tasks` — the queue of the probe fleet (removed 20 December 2026; nothing reads it now) — and `claim_probe_tasks()`, the `FOR UPDATE SKIP LOCKED` claim two workers cannot both win |
 | `011_scan_runs` | `scan_runs` — one row per execution, fleet or web worker — and `open_scan_run()` / `heartbeat_scan_run()` / `close_scan_run()`, so a measured-zero pass and a never-ran pass leave different evidence |
 | `012_scan_job_attempts` | `scan_jobs.attempts` and `claim_scan_job_attempt()` — a job resumed three times without finishing becomes terminal with `max_attempts:` in `error_message`, instead of being re-dispatched by the cron sweep forever |
 | `013_brand_metrics_sov_state` | `brand_metrics_daily.sov_state` / `.sov_state_reason` — a stored share of voice now says whether it is a measurement, so a self-only roster records "not assessed" instead of a durable, exportable 100% |
@@ -287,12 +289,13 @@ still depends on applying `023_customer_auth_and_tenant_rls` and configuring
 src/
   app/            App Router pages + /api routes
   components/     perceev/ (bespoke design system) · dashboard/ · studio/ · landing/
-  lib/
+  server/         Server-only code
     workers/      scanWorker.js — the checkpointed chunk worker
-    scoring/      engine pipeline, prompt gen, judging, aliases, citations
     db/           analytics.js (005 tables) · prompts.js · content.js
+  shared/         Code used by both server and browser
+    engines/      answer-engine adapters and route selection
+    scoring/      engine pipeline, prompt gen, judging, aliases, citations
     content/      Agent Content OS — steps, skills, agents, briefs
-  services/api.js Client data layer
 supabase/migrations/
 docs/plans/       Dated implementation plans
 ```
@@ -318,7 +321,7 @@ R20–R21 follow-up adds methodology/use-case pages, browser acceptance and
 commit-bound external evidence. Engineering checks passing does not mean the
 release is qualified. See [the P2 runbook](docs/runbooks/p2-release-qualification.md)
 for commands, the evidence schema, deployment checks and rollback, and
-[the current status](docs/audits/2026-10-20-p2-qualification.md) for outstanding cases.
+[the repair backlog](docs/audits/2026-10-16/REPAIR-BACKLOG.md) for outstanding cases.
 
 ```bash
 npm run qa:repair -- --repair R20 --suite offline --output

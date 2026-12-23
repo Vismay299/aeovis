@@ -16,13 +16,17 @@ the next dependent request; independent workers coordinate through SQL.
 
 | Surface | Adapter selection | Credential variables | Circuit scope |
 |---|---|---|---|
-| Google AIO | Bright Data SERP | `BRIGHTDATA_API_KEY`; optional selected zone | Bright Data credential identity |
-| ChatGPT | Native OpenAI when its key exists; otherwise OpenRouter | `OPENAI_API_KEY` or canonical `LLM_API_KEY` (legacy alias supported by registry) | Selected provider + effective credential identity |
+| Google AIO | DataForSEO (queued SERP). Bright Data SERP only as the emergency override | `DATAFORSEO_API_KEY`; `BRIGHTDATA_API_KEY` and optional zone for the override | Selected route + credential identity |
+| ChatGPT | DataForSEO (queued scraper) | `DATAFORSEO_API_KEY` | Selected route + credential identity |
 | Perplexity | Native answer/search legs when its key exists; otherwise OpenRouter Sonar | `PERPLEXITY_API_KEY` or `LLM_API_KEY` | Selected provider + effective credential identity |
-| Gemini | OpenRouter scan adapter | `LLM_API_KEY` | Shared gateway credential identity |
+| Gemini | DataForSEO (queued scraper) | `DATAFORSEO_API_KEY` | Selected route + credential identity |
+
+Routes are fixed by `ALLOWED_ANSWER_ROUTES` in `src/shared/engines/openRouterProbe.js`
+(owner decision, 19 December 2026); the DataForSEO route also needs
+`FEATURE_DATAFORSEO_ENGINES=on` in production.
 
 The standalone native Gemini utility is not the offered scan adapter. Model
-selection uses existing `OPENROUTER_*_MODEL`/native model settings. Fingerprints
+selection for Perplexity uses `OPENROUTER_PERPLEXITY_MODEL`/native model settings. Fingerprints
 and configuration versions contain hashes, never credential values. Rotating a
 key invalidates old readiness and gives the new account its own circuit.
 Deployment environment and actual model/location qualification need QA/live
@@ -84,8 +88,7 @@ credentials, provider funding, accounts or production configuration.
 
 ## Rollout and rollback
 
-1. Pause existing scan dispatchers, including old deployments and fleet
-   continuations. Apply 027 through the migration runner to an isolated QA DB.
+1. Pause existing scan dispatchers, including old deployments. Apply 027 through the migration runner to an isolated QA DB.
    Run `PGHOST=127.0.0.1 PGDATABASE=perceev_qa node scripts/qa/check-probe-dispatch.mjs`
    after the full migrations. The check refuses non-loopback or non-QA identities.
 2. Inspect legacy adoption: surviving valid rows stay terminal; failed rows are

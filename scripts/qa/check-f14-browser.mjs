@@ -26,11 +26,7 @@ import { openPortal, SUPABASE_URL } from "./portalFixtureHarness.mjs";
 import { slideToConfirm } from "./confirmGestures.mjs";
 
 let chromium;
-try {
-  ({ chromium } = await import("../../worker/node_modules/playwright/index.mjs"));
-} catch {
-  ({ chromium } = await import("playwright"));
-}
+({ chromium } = await import("playwright"));
 
 const args = process.argv.slice(2);
 let originArg = "http://127.0.0.1:3328";

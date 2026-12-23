@@ -40,24 +40,21 @@ test("GUARD TEETH — assertCorpusIntact rejects under-floor, duplicate, missing
 test("GUARD — every governed doc carries a status header", async () => {
   const docs = await governedDocs();
   assertCorpusIntact(docs, "governedDocs()", {
-    floor: 45,
+    // 33 after the legacy-doc cleanup of 20 December 2026 (47 stale docs deleted,
+    // including the rebuild roadmap, build journal and probe-fleet contracts).
+    floor: 33,
     required: [
       "DESIGN.md",
       "PRODUCT.md",
       "docs/OPERATOR_LEDGER.md",
-      "docs/BUILD_JOURNAL.md",
-      "docs/plans/2026-08-29-rebuild-roadmap.md",
+      "docs/runbooks/cloudflare.md",
+      "docs/audits/2026-10-16/REPAIR-BACKLOG.md",
     ],
     isTuple: false,
   });
   const missing = [];
   for (const rel of docs) {
     const src = await readFile(path.join(REPO, rel), "utf8");
-    // The generated tracker declares its status in its own generator template.
-    if (rel.endsWith("2026-08-29-rebuild-roadmap.md")) {
-      assert.match(src, /> Status: \*\*LIVE\*\*/, `${rel} lost its generated header`);
-      continue;
-    }
     if (!src.includes(MARK)) missing.push(rel);
   }
   assert.deepEqual(missing, [], `these docs have no status header:\n  ${missing.join("\n  ")}`);
@@ -88,8 +85,10 @@ test("GUARD — a SUPERSEDED-BY header names where authority went", async () => 
 });
 
 test("GUARD — exactly one design authority is LIVE", async () => {
-  // The four-way conflict this task exists to resolve.
-  const designDocs = ["DESIGN.md", "docs/design/DESIGN-SYSTEM.md", "docs/plans/2026-07-18-perceev-dark-redesign.md"];
+  // The four-way conflict this task exists to resolve. The superseded design
+  // docs were deleted on 20 December 2026; any governed doc named like a design
+  // system that comes back LIVE would reopen the conflict.
+  const designDocs = (await governedDocs()).filter((rel) => /design[-_ ]?system|(^|\/)DESIGN\.md$|redesign/i.test(rel));
   const live = [];
   for (const rel of designDocs) {
     const src = await readFile(path.join(REPO, rel), "utf8");
@@ -98,13 +97,17 @@ test("GUARD — exactly one design authority is LIVE", async () => {
   assert.deepEqual(live, ["DESIGN.md"], `exactly one design doc may be LIVE, found: ${live}`);
 });
 
-test("GUARD — the live design doc matches the shared light implementation", async () => {
+test("GUARD — the live design doc matches the shipped scheme", async () => {
   const design = await readFile(path.join(REPO, "DESIGN.md"), "utf8");
   assert.match(design, /\*\*Status: LIVE\.\*\*/);
-  assert.match(design, /public website[\s\S]*one light interface/i);
+  // Every route ships the dark Volt palette (layout.js sets data-palette on
+  // <html>), so the doc must say so and must not describe a light public site.
+  assert.match(design, /data-palette="volt"/);
+  assert.doesNotMatch(design, /one light interface/i);
   assert.match(design, /customer app[\s\S]*dark/i);
   const layout = await readFile(path.join(REPO, "src/app/layout.js"), "utf8");
   assert.match(layout, /data-theme="light"/);
+  assert.match(layout, /data-palette=\{BASE_PALETTE\}/);
   assert.match(layout, /buildThemeInitScript/);
   const css = await readFile(path.join(REPO, "src/app/globals.css"), "utf8");
   assert.match(css, /--paper:\s*#F7F7FA/i);
@@ -119,44 +122,6 @@ test("GUARD — the close rule is written down where plans are read", async () =
   assert.match(readme, /in the same commit/i);
   assert.match(readme, /file:line/);
   assert.match(readme, /blocked with the reason/i, "the rule must name the alternative to closing");
-});
-
-// ---------------------------------------------------------------------------
-// R0.2.3 (finding S19) — the ADR must describe the provider that actually ships.
-// ---------------------------------------------------------------------------
-
-test("GUARD — the SerpAPI ADR is superseded and points at the Bright Data one", async () => {
-  const old = await readFile(path.join(REPO, "docs/decisions/serp-provider.md"), "utf8");
-  assert.match(old, /\*\*Status: SUPERSEDED-BY\*\*/);
-  assert.match(old, /2026-08-29-serp-provider-bright-data\.md/);
-  const adr = await readFile(
-    path.join(REPO, "docs/decisions/2026-08-29-serp-provider-bright-data.md"),
-    "utf8"
-  );
-  assert.match(adr, /\*\*Status: LIVE\.\*\*/);
-  assert.match(adr, /\*\*Date:\*\* 2026-08-29/, "an ADR must be dated");
-  assert.match(adr, /Supersedes/);
-});
-
-test("GUARD — the live ADR names the provider the code actually calls", async () => {
-  const adr = await readFile(
-    path.join(REPO, "docs/decisions/2026-08-29-serp-provider-bright-data.md"),
-    "utf8"
-  );
-  assert.match(adr, /BRIGHTDATA_API_KEY/);
-  const engine = await readFile(path.join(REPO, "src/shared/engines/brightdata.js"), "utf8");
-  assert.match(engine, /api\.brightdata\.com/, "the ADR's claim must match the integration");
-});
-
-test("GUARD — the ADR does not assert cost or coverage it never measured", async () => {
-  // The superseded note was persuasive on numbers that describe nothing we run.
-  // Its replacement must be explicit about what was and was not verified.
-  const adr = await readFile(
-    path.join(REPO, "docs/decisions/2026-08-29-serp-provider-bright-data.md"),
-    "utf8"
-  );
-  assert.match(adr, /^## What is NOT verified$/m, "the ADR must carry an explicit not-verified section");
-  assert.match(adr, /Cost per query, coverage rate, and latency/);
 });
 
 test("GUARD — the README migration table lists every migration on disk", async () => {

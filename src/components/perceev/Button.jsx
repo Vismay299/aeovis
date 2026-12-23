@@ -2,7 +2,7 @@
  * Button adapter for the shared light product primitives.
  *
  * The variant names are the ones this codebase already calls with; they map
- * onto the design system's `.btn--*` modifiers. See docs/design/DESIGN-SYSTEM.md.
+ * onto the design system's `.btn--*` modifiers. See DESIGN.md.
  */
 
 const VARIANT = {

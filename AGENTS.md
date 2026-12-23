@@ -54,27 +54,11 @@ if a task brief contradicts these rules, stop and report the conflict.
 
 When the user's request matches an available skill, invoke it via the harness's
 native skill mechanism (the Skill tool in Claude Code). When in doubt, invoke
-the skill. The slash commands below are existing workflow names, not a requirement
-that every harness support slash commands. If the native mechanism is unavailable,
+the skill. If the native mechanism is unavailable,
 locate and read the corresponding repository skill and its required references,
 then follow its applicable workflow with the tools you have. If a skill or required
 capability is missing, report that limitation and use a safe equivalent; do not
 claim that a skill or a tool ran when it did not.
-
-Key routing rules:
-- Product ideas/brainstorming → invoke /office-hours
-- Strategy/scope → invoke /plan-ceo-review
-- Architecture → invoke /plan-eng-review
-- Design system/plan review → invoke /design-consultation or /plan-design-review
-- Full review pipeline → invoke /autoplan
-- Bugs/errors → invoke /investigate
-- QA/testing site behavior → invoke /qa or /qa-only
-- Code review/diff check → invoke /review
-- Visual polish → invoke /design-review
-- Ship/deploy/PR → invoke /ship or /land-and-deploy
-- Save progress → invoke /context-save
-- Resume context → invoke /context-restore
-- Author a backlog-ready spec/issue → invoke /spec
 
 ## Subagents, delegation and context management
 
@@ -82,7 +66,7 @@ Key routing rules:
   implementation, tests and review when they add value. Do not spawn agents for
   trivial tasks or pretend that an unavailable capability exists.
 - Use the harness's native subagent/task mechanism. In Claude Code, use Agent
-  and existing definitions under `.claude/agents/` when appropriate. For other
+  and any definitions under `.claude/agents/` when appropriate. For other
   harnesses use their supported equivalent. For a reusable agent definition,
   follow that harness's format; specify the role/name, purpose and invocation
   conditions, allowed tools, scope, inputs, expected output and acceptance checks.
@@ -114,16 +98,14 @@ Key routing rules:
   otherwise execute roles sequentially with distinct briefs and review passes.
   Disclose reduced independence. Do not weaken any task-specific mandatory
   gate or treat a skipped verification as a pass.
-- For the R0-R6 rebuild, follow the role definitions in `.claude/agents/` and
-  controller ledger workflow. For feature phases, follow
-  `features/_BUILD-PROMPT.md` and `features/00-CONVENTIONS.md`. For frontend
-  design work, consult `docs/design/FRONTEND_BUILD_PROMPT.md` when applicable.
+- For feature phases, follow `features/_BUILD-PROMPT.md` and
+  `features/00-CONVENTIONS.md`.
   Repository-wide rules above remain binding on every role.
 
 ## Secrets hygiene — binding on every session and every agent
 
 This applies to every session and every agent in this project: the main
-session, the `rebuild-*` agents, skills, and anything else spawned here. It
+session, subagents, skills, and anything else spawned here. It
 lives here once (R6.1.9); every session and delegated agent must receive it,
 including when the harness does not load repository instructions automatically.
 
@@ -164,6 +146,5 @@ first was reported, and nothing about that failure is specific to one agent.
   by name, never by value — so the operator can rotate it. A self-disclosed leak
   is a rotation ticket; a hidden one is a breach.
 
-`src/server/agentSecretsGuard.test.mjs` asserts this section is present here, and
-that every `.claude/agents/rebuild-*.md` points to it, and that `CLAUDE.md`
-remains an import rather than a second copy.
+`src/server/agentSecretsGuard.test.mjs` asserts this section is present here and
+that `CLAUDE.md` remains an import rather than a second copy.

@@ -22,7 +22,7 @@ export function gscCronStatus(report) {
 }
 
 /**
- * GET /api/gsc/worker — R4.1.1 weekly GSC ingest (vercel.json cron).
+ * GET /api/gsc/worker — R4.1.1 weekly GSC ingest (Cloudflare cron, wrangler.jsonc).
  * Same perimeter as the scan and content workers: the CRON_SECRET bearer is
  * the only credential (src/server/cronAuth.js), and this path is SELF_GATED in
  * src/server/operatorPerimeter.js so the middleware does not double-gate it.

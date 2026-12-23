@@ -30,10 +30,9 @@ const WINDOW_MS = 3600000;
 // ---------------------------------------------------------------------------
 // Environment, fixed BEFORE the route module is imported.
 //
-// VERCEL=1 because that is the deployment this repo ships to (vercel.json) and
-// it is the gate on trusting `x-vercel-forwarded-for`: Vercel strips inbound
-// `x-vercel-*` headers and writes that one itself, so off Vercel it would be as
-// forgeable as the rest and must NOT be trusted.
+// VERCEL=1 because it is the gate on trusting `x-vercel-forwarded-for`: Vercel
+// strips inbound `x-vercel-*` headers and writes that one itself, so off Vercel
+// it would be as forgeable as the rest and must NOT be trusted.
 //
 // Supabase is cleared for the same reason R6.5.1 clears it: the counter falls
 // back to `global.memoryRateLimits`, which is the seam this suite seeds, and no

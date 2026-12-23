@@ -7,7 +7,7 @@
  * contradicted each other on the same screen.
  *
  * THE ONE RULE. An errored row's `visible` flag stays honest
- * (brand_mentioned_in_text || brand_cited, enforced by probeResultContract).
+ * (brand_mentioned_in_text || brand_cited).
  * But consumers that aggregate visible counts for UI labels MUST exclude
  * errored rows, because the row's own VerdictChip renders "Error".
  *

@@ -17,11 +17,8 @@ vendors are `supabase`, `brightdata`, `llm`, `perplexity`, `firecrawl`,
 `openai`, `gemini`, `gsc` and `cron`, and `suggestqueries` appears in it
 nowhere — so no health surface will ever mention this call.
 
-It was previously described only as a footnote inside the SerpAPI omission in
-[`docs/vendors/README.md`](./README.md), which had grouped it with
-`fetchPeopleAlsoAsk`, a call to a *different* vendor that **is** gated. That
-directory's own rule at `docs/vendors/README.md:11` is one file per vendor we
-make a network call to. This is one.
+The directory's rule is one file per vendor we make a network call to
+([`docs/vendors/README.md`](./README.md)). This is one.
 
 ## The request
 
@@ -128,10 +125,9 @@ the realism top-up (`promptGen.js:246-263`).
 
 ## What this means for `R1.7.3`
 
-`R1.7.3` ("Demote API adapters to explicit fallback; delete dead paths") is
-scoped to the SerpAPI adapter. Deleting that adapter **does not** remove this
-call — `fetchAutocomplete` has no provider gate and shares nothing with
-`serpFetch` (`serp.js:63`) but the file it lives in. It needs its own decision.
+`R1.7.3` deleted the SerpAPI adapter. That **did not** remove this call:
+`fetchAutocomplete` has no provider gate and shared nothing with the deleted
+adapter but the file it lives in. It needs its own decision.
 The two candidates, neither taken yet:
 
 - **Keep it and make it loud** — return a discriminated result, or at minimum

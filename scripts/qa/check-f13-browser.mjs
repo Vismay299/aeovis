@@ -7,11 +7,7 @@ import { SUPABASE_URL } from "./portalFixtureHarness.mjs";
 import { holdToConfirm } from "./confirmGestures.mjs";
 
 let chromium;
-try {
-  ({ chromium } = await import("../../worker/node_modules/playwright/index.mjs"));
-} catch {
-  ({ chromium } = await import("playwright"));
-}
+({ chromium } = await import("playwright"));
 
 const originArg = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : "http://127.0.0.1:3328";
 const origin = new URL(originArg);

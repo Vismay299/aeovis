@@ -1,7 +1,7 @@
 # F15 — Rank tracking with AI Overview presence
 
 > <!-- doc-status -->
-> **Status: LIVE.** Implementation spec. Not built yet.
+> **Status: LIVE.** Implementation spec. Built: the code is in the repository. Any unticked box below is an owner-run live check, not unbuilt work.
 
 | Field | Value |
 |---|---|
@@ -38,7 +38,7 @@ Customers track where their domain ranks on Google for chosen keywords, per devi
 ## 3. What Perceev has today
 
 - No rank tracking, no classic SERP tracking, no keyword tables. No `/portal/rank-tracking` route; the sidebar has no "My Site" rank item.
-- Google AI Overview is measured only by the AI-visibility scan engine `aio` (`src/app/api/internal/_lib/probeResultContract.js:72`; Bright Data adapter `src/shared/engines/serp.js:124-160`), inside `claim_probe_dispatch` (`supabase/migrations/035_scoped_provider_rollout.sql:6-100`). Each observation records `answered` or `valid_no_aio` (`src/server/db/probeDispatch.js:57`) and an `aio_capture_mode` (`src/shared/engines/brightdata.js:839`). The 20 October handoff records that **none of 28 valid India standard SERPs carried an inline AI Overview**; only Bright Data's rendered mode catches asynchronously loaded ones (`docs/audits/2026-10-16/HANDOFF-2026-10-20-demo-and-consolidation.md:29`, `:41`).
+- Google AI Overview is measured only by the AI-visibility scan engine `aio` (the probe-result contract module, deleted with the fleet on 20 December 2026; Bright Data adapter `src/shared/engines/serp.js:124-160` when this was written; since 19 December 2026 the `aio` route is DataForSEO, with Bright Data only as the emergency override), inside `claim_probe_dispatch` (`supabase/migrations/035_scoped_provider_rollout.sql:6-100`). Each observation records `answered` or `valid_no_aio` (`src/server/db/probeDispatch.js:57`) and an `aio_capture_mode` (`src/shared/engines/brightdata.js:839`). The 20 October handoff records that **none of 28 valid India standard SERPs carried an inline AI Overview**; only Bright Data's rendered mode catches asynchronously loaded ones (from the 20 October 2026 demo handoff, since deleted).
 - Must not break: P0 controls (no call to an answer engine outside `claim_probe_dispatch`; never `set_probe_rollout`), R14 panels (F15 never approves a panel), the scan worker and its crons (F01 §6.3.8), existing portal pages.
 
 ## 4. Target behaviour and acceptance criteria

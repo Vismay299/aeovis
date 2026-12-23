@@ -9,7 +9,7 @@
 | Wave | 6 |
 | Comparison rows covered | None (Perceev-specific; OpenSEO is self-serve with billing, which the owner excluded) |
 | Depends on | F01, F03, F04, F24, F26, F27 (all merged) |
-| Blocks | Opening Perceev to real clients without hand-editing Vercel variables |
+| Blocks | Opening Perceev to real clients without hand-editing Cloudflare Worker variables |
 | Reserved migrations | 175–179 |
 | Feature flag | `FEATURE_OPERATOR_CONSOLE` (environment only; see §6.2.3) |
 | Spend features | none |
@@ -45,7 +45,7 @@ Nothing is ported. F28 is Perceev-specific and follows Perceev's conventions onl
 - For a feature whose `spend` list is non-empty (`src/server/features/names.ts`), it also requires each spend key's `paid_feature_controls` row to be `enabled` and to admit the brand (mode `all`, or `allowlist` with the brand in `brand_allowlist`).
 - Answers are cached for 30 s per process. `invalidateFeatureFlagCache()` clears the cache.
 - There are 55 call sites. `src/server/features/clientFeatures.ts` exposes `CLIENT_FEATURES` to the browser through `GET /api/customer/features`.
-- Changing access means editing Vercel variables and redeploying.
+- Changing access means editing Cloudflare Worker variables and redeploying.
 
 **Operator surfaces.**
 - `/ops/costs` (F03) shows costs by workspace and endpoint, estimate accuracy, open holds and the reconciliation queue. It edits `paid_feature_controls` (`/api/ops/spend/controls[/feature]`) and `workspace_spend_limits` (`/api/ops/spend/limits[/brandKey]`).
@@ -610,8 +610,8 @@ The minimum role is in brackets.
 3. **`/ops/workspaces/[brandKey]`, Workspace detail.** Tabs: Overview · Features · Limits · Members · Activity.
    - **Overview:** profile, created via, status, with Suspend / Reactivate actions. Suspend opens a confirm dialog with a required reason: "Members lose access immediately. Their data is kept."
    - **Features:** a table with one row per feature.
-     - Columns: name (with label), Paid badge, effective state (On/Off), "Why" in plain words (e.g. "Plan: Client", "Workspace override", "Turned off for everyone", "Emergency switch in Vercel", "Not managed: Vercel variable", "Spend control off: keywords.research"), and a three-way control (Inherit · On · Off).
-     - Environment-only features show a lock and "Set in Vercel".
+     - Columns: name (with label), Paid badge, effective state (On/Off), "Why" in plain words (e.g. "Plan: Client", "Workspace override", "Turned off for everyone", "Emergency switch in Cloudflare", "Not managed: Worker variable", "Spend control off: keywords.research"), and a three-way control (Inherit · On · Off).
+     - Environment-only features show a lock and "Set in Cloudflare".
      - Changing a paid feature to On while its spend control is disabled shows an inline warning: "Access is on, but spending for this feature is switched off platform-wide, so it will still be refused. Turn spending on in Features."
    - **Limits:**
      - shows daily and monthly caps with their source ("From plan Client" or "Custom");
@@ -754,7 +754,7 @@ No OpenSEO code is used, so `THIRD_PARTY_NOTICES.md` is unchanged.
     *Verify:* `node scripts/qa/check-f28-db.mjs --group access` → "access: all checks passed".
 - [ ] **P2.T3 Import from environment**
   - [ ] **P2.T3.S1** *Files:* `scripts/ops/import-env-flags.mjs`, `import-env-flags.test.mjs`. *Do:*
-    - read `FEATURE_*` names and values from `process.env` (the owner runs it with `node --env-file=<a file pulled from Vercel production>`);
+    - read `FEATURE_*` names and values from `process.env` (the owner runs it with `node --env-file=<a private file listing production's FEATURE_* values>`; Worker secrets cannot be read back from Cloudflare);
     - for each managed (non-env-only) feature, map env `on` to mode `on`, `off` to `off`, and `allowlist` to mode `plans` plus one `on` override per listed brand that exists in `customer_brands`;
     - skip unset features;
     - `--dry-run` is the default and prints `feature: mode, overrides=n, unknown_brands=n` only;
@@ -854,7 +854,7 @@ No OpenSEO code is used, so `THIRD_PARTY_NOTICES.md` is unchanged.
 
 **Goal:** the console works in a real browser, and the owner can run it once on production.
 
-- [ ] **P6.T1.S1** *Files:* `scripts/qa/check-f28-browser.mjs`, fixtures `tests/fixtures/f28/api/{summary.json,workspaces.json,workspaces-filtered-empty.json,workspace-detail.json,features.json,plans.json,plan-detail.json,settings.json,operators.json,audit.json,client-created.json,client-brand-exists.json,signup-mode-open.json,signup-mode-invite-only.json}`. *Do:* Playwright (`worker/node_modules/playwright`) against `npm run dev`, with `page.route("**/api/operator/**")` and `**/api/signup-mode` serving fixtures. Cases:
+- [ ] **P6.T1.S1** *Files:* `scripts/qa/check-f28-browser.mjs`, fixtures `tests/fixtures/f28/api/{summary.json,workspaces.json,workspaces-filtered-empty.json,workspace-detail.json,features.json,plans.json,plan-detail.json,settings.json,operators.json,audit.json,client-created.json,client-brand-exists.json,signup-mode-open.json,signup-mode-invite-only.json}`. *Do:* Playwright (root `playwright` package) against `npm run dev`, with `page.route("**/api/operator/**")` and `**/api/signup-mode` serving fixtures. Cases:
   - a non-operator fixture (404 from `/api/operator/summary`) → the 404 page;
   - Overview shows every card, plus the dispatch card read-only (no buttons inside it);
   - Workspaces search updates `?q=` and filtered-empty shows "Clear filters";
@@ -929,7 +929,7 @@ Fixtures use synthetic workspaces (`Acme Example`, `acme.example`), synthetic UU
 **Turning it off:**
 - `FEATURE_OPERATOR_CONSOLE=off` hides the console. Feature access keeps following the database rows.
 - To return a single feature to env control, set its mode to "Not managed" (deletes the row).
-- Emergency: `FEATURE_<NAME>=off` in Vercel still beats everything.
+- Emergency: `FEATURE_<NAME>=off` on the Worker still beats everything.
 - To return the whole platform to env-only flags, delete all `feature_access_settings` rows. This is documented in `docs/OPERATOR_LEDGER.md`.
 
 **Data cleanup:** none needed. The audit log is append-only by design.

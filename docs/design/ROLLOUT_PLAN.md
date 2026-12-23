@@ -2,8 +2,9 @@
 
 > <!-- doc-status -->
 > **Status: LIVE** — written 18 November 2026 by the PM role for the `dev`
-> rollout of the locked UI in `docs/design/UI_LAB_DECISIONS.md`. This plan owns
-> task order, ownership, acceptance and the data contracts. The visual spec is
+> rollout of the locked UI in `docs/design/UI_LAB_DECISIONS.md`. The rollout
+> finished on 19 November 2026 and its task ledger was removed; the scope rules
+> and the data contracts below are what remains in force. The visual spec is
 > `UI_LAB_DECISIONS.md`; this document never overrides it.
 
 ## Scope
@@ -16,84 +17,6 @@ no writes, no scoring, billing, spend-guard, auth or job-logic changes.
 Unknown stays `null` to the screen and renders as an em dash. "Not measured",
 "insufficient sample" and "measured zero" stay distinct. Simulated data stays
 labelled.
-
-## Owners
-
-| Role | Owns |
-| --- | --- |
-| PM | This plan, scope decisions, acceptance, final report |
-| FE lead | §3 branch/merge, shared layer, T1, T2, T11, review of every task |
-| FE-1 | T3, T4 |
-| FE-2 | T6, T7, T8, T10 |
-| BE-1 | Read-only data for T2, T5, T9 engines |
-| BE-2 | Read-only data for T8, T9 usage and daily counts |
-
-Two roles never edit one file at once. Commit messages start with the role.
-
-## Task ledger
-
-Acceptance for every task: `npm run typecheck` clean, relevant tests green, the
-affected route loads in the browser with no console or hydration errors, first
-screen sharp, reduced-motion leaves everything visible, and no rejected item
-(§5 of the brief) appears in changed code.
-
-| ID | Task | Owner | State | Done means |
-| --- | --- | --- | --- | --- |
-| §3 | Merge `test_UI` into `dev` | FE lead | Done | `dev` has both sides' behaviour; typecheck, tests, lint run |
-| T1 | Scroll reveal Rise → Focus | FE lead | Done | App-wide Rise rule gone; Focus is opt-in per list; first screen never blurred |
-| T2 | Stat tiles → Spark | FE lead | Done | `Stat` renders `StatTile variant="spark"`; KpiRow passes a real series and delta; no fabricated series |
-| T3 | Charts → Bklit Line / Bar | FE-1 | Done (19 Nov) | Every Recharts chart is a Bklit `LineChart` or `BarChart`; new numeric `YAxis` (incl. reversed rank scale) and `ReferenceArea`; null values break the line; Recharts removed |
-| T4 | Loading states | FE-1 | Done (19 Nov) | Remaining bare spinners / "Loading…" text replaced with content-shaped shimmer skeletons that step in; buttons keep their own busy spinner |
-| T5 | Running scan visual + StatusIsland | FE lead | Done | `DotGridPulse` + `TextShimmer` stage label, rolling percentage, determinate bar kept, StatusIsland shows only the tracked scan |
-| T6 | Hold / slide confirmations | FE-2 | Done | `ConfirmDialog` and both inline confirm paths hold for 1200 ms; `PricedActionButton` spends confirm by slider with the price in the label |
-| T7 | Dialog emblems, morphing dialogs | FE-2 | Done (19 Nov) | Emblems as before; morphing dialog opens long Local SEO reviews into the full review and reply (no card grid opens a detail elsewhere) |
-| T8 | Empty states, alerts, checklist | FE-2 | Done (19 Nov) | Empty states take the locked drawing and entrance with their own copy; honest `InlineAlert` (retry = real refetch) for load errors and crawler checks; setup checklist gets the progress strip and motion, actions unchanged |
-| T9 | Usage and engines data cards | BE-1/BE-2 + FE lead | Done (19 Nov) | `LiquidGauge` on Usage; `dailyMentions` and `engines` read fields on the overview route feed "Answers naming you" and "Answer engines" on Overview, with no-scan days as gaps |
-| T10 | Public site | FE-2 | Done | Evidence card tilts, headline uses `TextEffect`, reduced motion swaps Tilt for a plain card, landing components import no `.tsx` |
-| T11 | Sweep | FE lead | Done | No `framer-motion`, no hardcoded colours or `bg-white`/`text-black` in changed files, no rejected items |
-
-## Decisions taken by the PM
-
-> **Update 19 November 2026:** decisions 1–4 below were reversed. The
-> constraints they describe were solved instead of skipped: a numeric Y axis
-> was added beside the vendored Bklit charts (T3); the Kokonut empty state,
-> inline alert and checklist were adapted so they carry real data and real
-> actions (T8); the morphing dialog found a real card-to-detail use (T7); and
-> the two read fields for T9 were added. Also rolled out: scroll progress and
-> back-to-top in the app shell, the header section pill (Context page),
-> continuous tabs, labelled progress for scan stages and audit phases. Not
-> used: the notification stack (no real multi-notification source exists;
-> toasts already stack) and the scramble / sliding-number text effects (live
-> numbers already use the locked rolling number).
-
-1. **T3 skipped.** The chosen Bklit `LineChart` has no numeric Y axis at
-   all — `XAxis` and `Grid` are the only axis primitives exported, and
-   `BarYAxis` is a category axis for horizontal bars. `RankTrendChart` needs a
-   reversed Google-position scale (1 = best, 1…`serpDepth`). Migrating it as
-   drawn would either delete that axis or require editing the vendored chart
-   internals, which rule 6 forbids; the concentration chart is a stacked area,
-   and the chosen system has no area trend. The remaining files also mix in
-   non-date x values (`yearWeek` like `2026-W32`, month labels), which the
-   time-series shell would parse as dates. Shipping the migration would lose
-   axis meaning, so the task is Skipped rather than half-done.
-2. **T8 skipped.** The vendored Kokonut `EmptyState` is a project-creation
-   playground with built-in sample projects and its own form; it cannot render
-   the existing title/description/action without a rewrite that rule 6 forbids.
-   `InlineAlert`'s "retry" is a local animation that flips failed checks to
-   passed on a timer — wiring it to a real re-check would print a pass that was
-   never observed. `OnboardingChecklist` is presentational only (completed
-   flags, no actions, no skip/restore), so replacing the setup checklist would
-   remove the buttons that run a scan, connect a tool or defer a step. All three
-   are data-semantics violations, not style choices.
-3. **T7 partial.** Emblems shipped. The row-to-detail morph needs the detail to
-   live in the same component tree as the row; scan and question rows are table
-   rows under `DataTable`, so a morph would mean restructuring those tables —
-   outside "presentation only".
-4. **T9 partial.** `brand_metrics_daily.prompts_mentioned` and
-   `sov_state` are stored, but exposing them needs a new read field and a test
-   (BE work), which was not added in this pass. The budget gauge needed no
-   backend change because `GET /api/customer/usage` already returns
-   `position.monthUsd` and `monthlyCapUsd`.
 
 ## Data contracts
 

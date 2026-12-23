@@ -18,11 +18,7 @@ const { assistantDecideRequestSchema, assistantRewindRequestSchema, assistantSto
 );
 
 let chromium;
-try {
-  ({ chromium } = await import("../../worker/node_modules/playwright/index.mjs"));
-} catch {
-  ({ chromium } = await import("playwright"));
-}
+({ chromium } = await import("playwright"));
 
 const SESSION_ID = "6c8f0000-0000-4000-8000-000000000001";
 const APPROVAL_LABEL = "Research keywords for “oversized t shirt”";

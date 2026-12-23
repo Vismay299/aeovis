@@ -6,7 +6,7 @@
  * was exhausted. Callers cannot tell that apart from "the model answered with
  * nothing", so a total LLM outage was laundered into a clean-looking result —
  * no rivals extracted, a roster of `[self]` alone, and a Share of Voice donut
- * that read a confident 100%. See docs/BUILD_JOURNAL.md (finding B6/A8).
+ * that read a confident 100% (rebuild findings B6/A8).
  *
  * Standing rule 1: a code path that can silently do nothing must say so.
  * A caller may still choose to degrade — but it must choose, explicitly,

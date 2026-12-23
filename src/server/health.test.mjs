@@ -107,9 +107,7 @@ test("vendorFlags - one OpenRouter key configures OpenAI and Perplexity model en
 // ---------------------------------------------------------------------------
 // R0.1.9 — a stale SERPAPI_KEY must not make the SERP provider look configured.
 //
-// Bright Data is the SERP provider
-// (docs/decisions/2026-08-29-serp-provider-bright-data.md); SERPAPI_KEY is
-// superseded. These assert through buildHealthPayload — the object /api/health
+// SerpAPI was removed (R1.7.3); SERPAPI_KEY is superseded. These assert through buildHealthPayload — the object /api/health
 // actually returns — rather than through vendorFlags one layer below it,
 // because the failure being guarded is a deployment reading HEALTHY at boot and
 // only discovering the missing SERP credential at probe time. The matching

@@ -12,7 +12,7 @@
 
 | Trigger | Chain |
 |---|---|
-| Cron `/api/gsc/worker`, Mondays 02:00 UTC (`vercel.json`) | `src/app/api/gsc/worker/route.js` → `runGscIngest` → `fetchDailyQueryRows` → `upsertGscDaily` |
+| Cron `/api/gsc/worker`, Mondays 02:00 UTC (`CRON_ROUTES` in `cloudflare/worker.ts`) | `src/app/api/gsc/worker/route.js` → `runGscIngest` → `fetchDailyQueryRows` → `upsertGscDaily` |
 | HTTP `GET`/`POST /api/brands/[brand]/gsc` (operator-gated) | `src/app/api/brands/[brand]/gsc/route.js` |
 | Manual smoke test | `npm run test:gsc [-- example.com]` (`scripts/test-gsc.mjs`) |
 

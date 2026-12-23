@@ -26,11 +26,7 @@ import { spawn } from "node:child_process";
 import { openPortal, SUPABASE_URL } from "./portalFixtureHarness.mjs";
 
 let chromium;
-try {
-  ({ chromium } = await import("../../worker/node_modules/playwright/index.mjs"));
-} catch {
-  ({ chromium } = await import("playwright"));
-}
+({ chromium } = await import("playwright"));
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES_DIR = path.resolve(HERE, "../../tests/fixtures/f20/api");

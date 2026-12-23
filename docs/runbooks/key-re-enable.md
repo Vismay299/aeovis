@@ -7,7 +7,7 @@
 **Date:** 2026-09-15 · **Lane:** docs · **Gateway:** OpenRouter (`LLM_BASE_URL`)
 
 Run the whole checklist again whenever `LLM_API_KEY`, `LLM_MODEL`,
-`CONTENT_MODEL` or `LLM_BASE_URL` changes, locally or on Vercel.
+`CONTENT_MODEL` or `LLM_BASE_URL` changes, locally or on the Worker.
 
 ## Gate 1 — `check:secrets` passes
 
@@ -15,7 +15,7 @@ Run the whole checklist again whenever `LLM_API_KEY`, `LLM_MODEL`,
 npm run check:secrets
 ```
 
-**Pass:** every `required` vendor (`supabase`, `llm`, `brightdata`, `cron`) is
+**Pass:** every `required` vendor (`supabase`, `llm`, `cron`, `dataforseo`) is
 `PASS`, and the `llm` line names the model and gateway you expect.
 A `FAIL` or `UNCONFIGURED` on a required vendor stops here.
 

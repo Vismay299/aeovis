@@ -1,15 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import path from "node:path";
-import { pathToFileURL, fileURLToPath } from "node:url";
 
 import { armedLiveDbGate, notRunBanner } from "./liveDbGate.js";
 
 /**
  * R1.2.3 — the scan_runs ledger against a REAL Postgres.
  *
- * The acceptance criterion is "the migration applies; the fleet writes a
- * heartbeat row per batch", and neither half can be proven by a mock. A fake
+ * The acceptance criterion is "the migration applies", and that cannot be
+ * proven by a mock. A fake
  * client has no catalog, so it cannot say whether `scan_runs` and its three
  * functions exist; and it has no CHECK constraints, so it would accept a
  * half-closed row, a second close and an unexplained skip exactly as happily as
@@ -22,28 +20,25 @@ import { armedLiveDbGate, notRunBanner } from "./liveDbGate.js";
  * below is reported as skipped with its reason attached. Standing rule 1: a
  * skip is not a success. `src/server/scanRuns.test.mjs` covers what CAN be
  * hermetic — the not-measured/zero distinction, the refusals, the error
- * envelope, what the loop writes — and says out loud that it does not cover the
+ * envelope — and says out loud that it does not cover the
  * migration.
  *
  * WHAT IT WRITES. Only `scan_runs`, a table migration 011 created and which has
  * never held anything but ledger rows. Every row it writes carries either
  * runner `test-r123-ledger` or a worker id beginning `test-r123`, and both are
  * deleted afterwards. It reads nothing else, and writes nothing else — in
- * particular it never enqueues a probe task, never starts a scan and never
- * spends vendor budget: the claim, the probe and the report are stubbed, and it
- * is the LEDGER calls that are real.
+ * particular it never starts a scan and never spends vendor budget.
  */
 
 /**
- * R3.2.4 — "only scan_runs" enforced, not merely promised, and armed BEFORE the
- * worker modules below are even loaded.
+ * R3.2.4 — "only scan_runs" enforced, not merely promised, and armed before any
+ * connection is opened.
  *
  * `armedLiveDbGate` installs the default-deny write guard and only then reports
  * whether the gate is open, so there is no order in which this file can be
  * pointed at a real database and not be guarded. Every write in this process,
- * whether it goes over a pg socket or through a Supabase client (including the
- * one built by hand for the fleet cases below — the patch is on the client
- * prototype, so it covers clients this file creates for itself), is checked
+ * whether it goes over a pg socket or through a Supabase client (the patch is on
+ * the client prototype, so it covers clients this file creates for itself), is checked
  * against `scan_runs` and refused otherwise. A refused write is recorded and
  * fails the run even if the caller catches it.
  */
@@ -53,9 +48,6 @@ const GATE = await armedLiveDbGate({
 });
 const WRITE_GUARD = GATE.guard;
 
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const workerIndex = await import(pathToFileURL(path.join(REPO, "worker/src/index.js")).href);
-const runLedger = await import(pathToFileURL(path.join(REPO, "worker/src/lib/runLedger.js")).href);
 
 const TEST_RUNNER = "test-r123-ledger";
 const TEST_WORKER_PREFIX = "test-r123";
@@ -67,7 +59,7 @@ if (!GATE.enabled) {
     notRunBanner(
       "R1.2.3 LIVE-POSTGRES scan_runs LEDGER",
       GATE.reason,
-      "Migration 011 is therefore UNVERIFIED in this run, and so is the fleet's ledger write."
+      "Migration 011 is therefore UNVERIFIED in this run."
     )
   );
 }
@@ -329,161 +321,6 @@ test("an anonymous run is refused: a ledger row about nobody is not evidence", o
   } finally {
     await cleanup(c);
     await c.end();
-  }
-});
-
-// ---------------------------------------------------------------------------
-// The accept: the FLEET writes the row, through its own code path
-// ---------------------------------------------------------------------------
-
-/**
- * The fleet reaches the ledger over PostgREST with a Supabase key, not over a
- * pg socket, so this needs a key as well as the gate. Named separately because
- * "the SQL works but the fleet's client cannot call it" is a real failure mode
- * and must not hide behind the pg tests above.
- */
-const SUPA_URL = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || null;
-const SUPA_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || null;
-const fleetOpts = !GATE.enabled
-  ? { skip: GATE.reason }
-  : SUPA_URL && SUPA_KEY
-    ? {}
-    : { skip: "no SUPABASE_URL/key in this environment, so the fleet's own client path is unproven" };
-
-if (GATE.enabled && !(SUPA_URL && SUPA_KEY)) {
-  console.error(
-    notRunBanner(
-      "R1.2.3 FLEET LEDGER WRITE",
-      "no SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY (or anon key)",
-      "The SQL is verified, but that the FLEET can write a run through its own client is not."
-    )
-  );
-}
-
-test("one-shot fleet passes write one scan_runs row — a real batch and a real idle poll", fleetOpts, async () => {
-  const { createClient } = await import("@supabase/supabase-js");
-  const supa = createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: false } });
-  const pgc = await connect();
-
-  // The real ledger functions, against the real database. Only the queue and
-  // the probe are stubbed: this test must not claim a live task or drive a
-  // browser, and probeBatch is still a refusal until R1.3 anyway.
-  const ledgerDeps = {
-    openRun: (fields, config) => runLedger.openRun(fields, config, { client: supa }),
-    heartbeatRun: (runId, config) => runLedger.heartbeatRun(runId, config, { client: supa }),
-    closeRun: (runId, fields, config) => runLedger.closeRun(runId, fields, config, { client: supa }),
-  };
-  const config = {
-    workerId: `${TEST_WORKER_PREFIX}-fleet-${Date.now()}`,
-    engines: ["test-r123"],
-    batchSize: 2,
-    leaseMs: 180000,
-    heartbeatMs: 20000,
-  };
-  const tasks = [
-    { id: "aaaaaaaa-0000-0000-0000-000000000001", batch_id: "bbbbbbbb-0000-0000-0000-000000000001", scan_job_id: null },
-    { id: "aaaaaaaa-0000-0000-0000-000000000002", batch_id: "bbbbbbbb-0000-0000-0000-000000000001", scan_job_id: null },
-  ];
-  const claimed = {
-    owner: config.workerId,
-    tasks,
-    claimedCount: 2,
-    outstanding: 2,
-    leasedElsewhere: 0,
-    reason: "claimed",
-    leaseExpiresAt: null,
-    observedAt: null,
-  };
-  const empty = { ...claimed, tasks: [], claimedCount: 0, outstanding: 0, reason: "queue_empty" };
-
-  const origLog = console.log;
-  console.log = () => {};
-  let timers = [];
-  try {
-    // Pass 1: a claimed batch. One probe answers, one is blocked.
-    await workerIndex.runOnce(config, {
-      claimBatch: async () => claimed,
-      probeBatch: async (batch) => [
-        { id: batch[0].id, outcome: "answered", detail: { fixture: true } },
-        { id: batch[1].id, outcome: "blocked", detail: { fixture: true } },
-      ],
-      reportBatch: async () => ({ asked: 2, applied: 2, rejected: [] }),
-      setIntervalFn: (fn, ms) => {
-        timers.push({ fn, ms });
-        return { id: timers.length };
-      },
-      clearIntervalFn: () => {},
-      ...ledgerDeps,
-    });
-    // The heartbeat, against the real function, while the run was open. It is
-    // fired by hand rather than waited for: a 20s sleep in a test is a test
-    // nobody runs.
-    // Pass 2: an idle poll.
-    await workerIndex.runOnce(config, { claimBatch: async () => empty, ...ledgerDeps });
-  } finally {
-    console.log = origLog;
-  }
-
-  try {
-    const { rows } = await pgc.query(
-      `SELECT phase, outcome, reason, probes_attempted, probes_succeeded, errors_recovered,
-              batch_id, ended_at IS NOT NULL AS closed, heartbeat_at >= started_at AS beat_ok, detail
-         FROM scan_runs WHERE worker_id = $1 ORDER BY phase`,
-      [config.workerId]
-    );
-    assert.equal(rows.length, 2, "each one-shot caller owns and closes its row");
-
-    const batchRow = rows.find((r) => r.phase === "probe_batch");
-    assert.ok(batchRow, "the claimed pass must have written a row");
-    assert.equal(batchRow.closed, true);
-    assert.equal(batchRow.outcome, "succeeded");
-    assert.equal(batchRow.probes_attempted, 2);
-    assert.equal(batchRow.probes_succeeded, 1, "the blocked probe is not a success");
-    assert.equal(batchRow.errors_recovered, 1);
-    assert.equal(batchRow.batch_id, "bbbbbbbb-0000-0000-0000-000000000001");
-    assert.equal(batchRow.detail.applied, 2);
-
-    const idleRow = rows.find((r) => r.phase === "idle");
-    assert.ok(idleRow, "the idle pass must have written a row too, or a dead fleet looks like a quiet one");
-    assert.equal(idleRow.outcome, "noop");
-    assert.equal(idleRow.reason, "queue_empty");
-    assert.equal(idleRow.probes_attempted, 0, "measured zero, not NULL");
-  } finally {
-    await cleanup(pgc);
-    await pgc.end();
-  }
-});
-
-test("the fleet's heartbeat really moves heartbeat_at on the live row", fleetOpts, async () => {
-  const { createClient } = await import("@supabase/supabase-js");
-  const supa = createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: false } });
-  const pgc = await connect();
-  const config = { workerId: `${TEST_WORKER_PREFIX}-beat-${Date.now()}` };
-  try {
-    const run = await runLedger.openRun(
-      { runner: TEST_RUNNER, phase: "probe_batch", workerId: config.workerId },
-      config,
-      { client: supa }
-    );
-    const before = await pgc.query(`SELECT heartbeat_at FROM scan_runs WHERE id = $1`, [run.id]);
-    await new Promise((r) => setTimeout(r, 25));
-    await runLedger.heartbeatRun(run.id, config, { client: supa });
-    const after = await pgc.query(`SELECT heartbeat_at FROM scan_runs WHERE id = $1`, [run.id]);
-    assert.ok(
-      after.rows[0].heartbeat_at > before.rows[0].heartbeat_at,
-      "a heartbeat that does not move the timestamp cannot keep a long batch from being reaped"
-    );
-
-    // And once the run is closed, a late beat is an error rather than a no-op.
-    await runLedger.closeRun(run.id, { outcome: "reaped", reason: "test" }, config, { client: supa });
-    await assert.rejects(
-      () => runLedger.heartbeatRun(run.id, config, { client: supa }),
-      /already closed/,
-      "being heartbeated after something else closed you is how a worker learns it was reaped"
-    );
-  } finally {
-    await cleanup(pgc);
-    await pgc.end();
   }
 });
 

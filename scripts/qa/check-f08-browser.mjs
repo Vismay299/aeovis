@@ -19,7 +19,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { chromium } from "../../worker/node_modules/playwright/index.mjs";
+import { chromium } from "playwright";
 import { openPortal, SUPABASE_URL } from "./portalFixtureHarness.mjs";
 
 const origin = new URL(process.argv[2] || "http://127.0.0.1:3328");

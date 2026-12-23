@@ -10,7 +10,7 @@ const warnedNoSecret = { value: false };
 
 /**
  * GET /api/evidence/retention — R1.5.1 daily 90-day retention for the
- * `probe-evidence` bucket (vercel.json cron). Same perimeter as the workers:
+ * `probe-evidence` bucket (Cloudflare cron, wrangler.jsonc). Same perimeter as the workers:
  * the CRON_SECRET bearer is the only credential, and the path is SELF_GATED in
  * src/server/operatorPerimeter.js. A pass that could not list or remove answers
  * 500 so platform cron alerting sees it.

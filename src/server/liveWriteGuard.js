@@ -94,7 +94,7 @@
  *     unknown function reached through `.rpc()` is refused, but one buried in
  *     hand-written SQL is not detectable from the statement text.
  *   - A raw `fetch()` to the PostgREST endpoint, or any other client library.
- *   - Writes from OUTSIDE this process: the fleet in `worker/`, a Next server
+ *   - Writes from OUTSIDE this process: another worker process, a Next server
  *     running alongside, a psql session.
  *
  * A REFUSAL CANNOT BE SWALLOWED. Several writers in db.js catch their own

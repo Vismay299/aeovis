@@ -1,6 +1,5 @@
 /**
  * Prompt quality — is this prompt capable of measuring brand visibility at all?
- * (plan: docs/plans/2026-07-29-visibility-score-fix.md)
  *
  * THE BUG THIS EXISTS TO FIX
  * promptGen was instructed to reconstruct "the REAL Google Search Console query

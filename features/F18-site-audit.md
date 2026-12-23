@@ -1,7 +1,7 @@
 # F18 — Site audit crawler (plus Perceev's AEO checks)
 
 > <!-- doc-status -->
-> **Status: LIVE.** Implementation spec. Not built yet.
+> **Status: LIVE.** Implementation spec. Built: the code is in the repository. Any unticked box below is an owner-run live check, not unbuilt work.
 
 | Field | Value |
 |---|---|
@@ -52,7 +52,7 @@ Customers crawl their own website (10 to 10,000 pages) and get every technical S
 - **AI crawler access** (operator only): 41 AI bots with operator, platform and purpose `training`/`search`/`agent` (`src/server/crawlers/bots.js:29-133`); an RFC 9309 parser with longest-match precedence and prefix agent matching (`src/server/crawlers/robots.js:54-374`); `GET /api/brands/[brand]/crawlability` with llms.txt HEAD check, SSRF screening and history (`src/app/api/brands/[brand]/crawlability/route.js:103-496`); one failure taxonomy shared by UI surfaces (`src/shared/crawlabilityOutcome.js:91-143`).
 - **SSRF:** `src/server/ssrfGuard.js` (`assertPublicUrl`, `safeFetch` following redirects by hand); F01 adds pinned `src/shared/http/safeFetch.ts`.
 - **Firecrawl:** `scrapeSite` (`src/server/firecrawl.js:144`) requests markdown only; F08 adds `firecrawlScrapeUsd()`.
-- **Playwright fleet** (`worker/`): runs on a container host, not on Vercel; it currently probes nothing (`worker/README.md:3-7`) and must not import app code (`:18-25`). It is not a renderer we can call today.
+- **Playwright fleet**: the old container fleet in `worker/` never probed anything and was removed on 20 December 2026. There is no renderer to call.
 - Missing: any site crawler, page/issue tables, Lighthouse, rendering, `/portal/audit`, `src/components/portal/audit/`.
 - **Must not break:** R15's route, module, tests and evidence format; the measurement page markup the portal tests assert on (`src/components/portal/portalRegressions.test.mjs`); the operator crawlability route and its tests (`src/server/crawlabilitySsrf.route.test.mjs`, `src/shared/crawlabilityTaxonomy.test.mjs`, `src/server/crawlers/robots.test.mjs`); P0 controls (this feature never calls an answer engine).
 
@@ -633,7 +633,7 @@ All server code is TypeScript under `src/server/**` and `src/shared/**` with rel
 | `aiAccess.ts` | new (uses `../crawlers/bots.js`, `../crawlers/robots.js`) | `aiAccessRows(parsed, path)` → `AI_BOTS` × `evaluateBot` rows; `blockedAiBots(parsed, path)` → `{ search: string[]; agent: string[]; training: string[] }`. |
 | `llmsTxt.ts` | new | `checkLlmsTxt(origin, deps)` → `{ status: "present" \| "missing" \| "invalid" \| "unreachable"; httpStatus; contentType; firstLine }` (GET `/llms.txt`, `maxRedirects: 3`, `maxBytes: 65_536`, `truncate: true`, 8 s). |
 | `discovery.ts` | PORT `discovery.ts` | `discoverUrls(origin, maxPages, deps)` → `{ urls: string[]; robots: { status, httpStatus, text }; sitemapDocs: number; truncated: boolean }`. Constants as theirs plus `DISCOVERY_BUDGET_MS = 150_000` (no new sitemap fetch starts after it; `truncated = true`). Sitemap reads `safeFetch(url, { maxRedirects: 5, maxBytes: 10 * 1024 * 1024, timeoutMs: 15_000 })`; `response_too_large` → skipped whole. |
-| `crawlWindow.ts` | PORT `crawl-window.ts` | `CRAWL_WINDOW = { initial: 2, min: 1, max: 4, budgetBytes: 32 MiB }`, `RETRY_CRAWL_WINDOW = { initial: 1, min: 1, max: 1, budgetBytes: 8 MiB }` (deviation: Vercel functions have 1–3 GB, not 128 MB), `clampCrawlWindow`, `adjustCrawlWindow` (logic unchanged). |
+| `crawlWindow.ts` | PORT `crawl-window.ts` | `CRAWL_WINDOW = { initial: 2, min: 1, max: 2, budgetBytes: 8 MiB }`, `RETRY_CRAWL_WINDOW = { initial: 1, min: 1, max: 1, budgetBytes: 4 MiB }` (as shipped in `src/server/audit/crawlWindow.ts`; the first design used max 4 and 32 MiB for Vercel's larger functions), `clampCrawlWindow`, `adjustCrawlWindow` (logic unchanged). |
 | `crawlThrottle.ts` | COPY `crawl-throttle.ts` | `createCrawlThrottle(deadlineAt, previous?, persist?, opts?: { initialIntervalMs?: number })` (opts added for tests; production 1,000 ms), `CrawlThrottleState`, `CrawlThrottle`. |
 | `fetchPage.ts` | PORT `site-audit-workflow-helpers.ts` | `crawlPage(url, depth, inSitemap, throttle, opts: { access?; render?; renderThrottled?; deps: FetchDeps })` → `CrawledPageResult \| null` (§6.2.4). `FetchDeps = { safeFetch: typeof safeFetch; lookup: (h: string) => Promise<string[]>; now(): number }`; `createCachedLookup(ttlMs = 60_000)` memoises Node DNS answers per hostname so a chunk resolves its host once a minute (SSRF vetting still runs on every request). |
 | `issues/pageReporters.ts` | PORT `page-reporters.ts` | `runPageReporters(page, ctx?: { robots: ParsedRobots \| null; robotsUsable: boolean })` → `DetectedIssue[]` (§6.2.5). |
@@ -1186,7 +1186,7 @@ Progress uses `role="progressbar"` with `aria-valuenow`; the phase label sits in
 | `openseo:src/server/features/audit/services/audit-capacity.ts`, `src/shared/audit-limits.ts` | `src/shared/audit-limits.ts` | PORT | Free/paid tiers replaced by env limits. |
 | `openseo:src/server/features/audit/services/auditReconciler.ts` | `src/server/audit/reconcile.ts` | PORT | Workflow instance status → F01 `getJobStatus`; also settles render holds. |
 | `openseo:src/server/lib/audit/audit-errors.ts` | `src/server/audit/errors.ts` | PORT | Cloudflare codes → F01 step codes. |
-| `openseo:src/server/lib/audit/crawl-window.ts` (+ test) | `src/server/audit/crawlWindow.ts` (+ test) | PORT | Max 4, 32 MiB budget (Vercel memory). |
+| `openseo:src/server/lib/audit/crawl-window.ts` (+ test) | `src/server/audit/crawlWindow.ts` (+ test) | PORT | Max 2, 8 MiB budget as shipped (first designed as max 4, 32 MiB for Vercel memory). |
 | `openseo:src/server/lib/audit/crawl-throttle.ts` (+ test) | `src/server/audit/crawlThrottle.ts` (+ test) | COPY | `initialIntervalMs` option for tests and `SITE_AUDIT_REQUEST_INTERVAL_MS`. |
 | `openseo:src/server/lib/audit/discovery.ts` (+ tests) | `src/server/audit/discovery.ts` (+ test) | PORT | `fetch` → `safeFetch`; `robots-parser` → `src/server/crawlers/robots.js`; 150 s budget. |
 | `openseo:src/server/lib/audit/url-policy.ts` (+ test) | F01 `src/shared/http/{safeFetch,hostPolicy}.ts`, `src/server/audit/urlPolicy.ts` | PORT | DoH lookups → F01 pinned DNS; `isShopifyHost` via injected lookup. |
@@ -1206,7 +1206,7 @@ Progress uses `role="progressbar"` with `aria-valuenow`; the phase label sits in
 | `openseo:src/server/lib/audit/rendered-page.ts` (+ test), `rendering-policy.ts`, `src/shared/audit-rendering.ts` | `src/server/audit/renderedPage.ts` (+ test), `src/shared/pricing/actions/siteAudit.ts` | PORT | Browser Run/Context.dev → Firecrawl `rawHtml`; credits → one F01 hold. |
 | `openseo:src/server/lib/audit/rendering-billing.ts` | `src/server/audit/job.ts` (`settle-render`), `reconcile.ts` | PATTERN | Autumn lock → `reserveSpend`/`settleSpendBatch`. |
 | `openseo:src/shared/crawler-access.ts` (+ test), `src/server/features/audit/services/{CrawlerCredentialService,shopifySignature}.ts` (+ tests), `repositories/CrawlerCredentialRepository.ts` | `src/server/audit/{crawlerAccess,crawlerAccessCrypto,shopifySignature}.ts` (+ tests) | PORT | Better Auth crypto → AES-256-GCM with `CRAWLER_ACCESS_ENCRYPTION_KEY`; per workspace instead of per organisation. |
-| `openseo:src/audit-worker.ts`, `wrangler.audit.jsonc` | — | PATTERN | Lesson only: memory isolation; on Vercel the tick function is shared, so we bound in-flight bytes and keep the Lighthouse parse lock. |
+| `openseo:src/audit-worker.ts`, `wrangler.audit.jsonc` | — | PATTERN | Lesson only: memory isolation; the tick function is shared, so we bound in-flight bytes and keep the Lighthouse parse lock. |
 | `openseo:src/server/mcp/tools/{site-audit-tools,site-audit-cleanup-tools}.ts` | `src/server/audit/tools.ts` | PATTERN | Tool names and descriptions rewritten for F22. |
 | `openseo:src/client/features/audit/AuditDetail.tsx`, `shared.tsx` | `src/components/portal/audit/{AuditDetail,ProgressCard,CrawlFeed,AuditBanners,shared}.tsx` | PORT | Cancel added; Next routing; F05 server-paced polling; desktop-crawler links dropped. |
 | `openseo:src/client/features/audit/launch/*` | `src/components/portal/audit/launch/*` | PORT | Plans/upgrade → allowance line; F09 cost dialog; Lighthouse copy corrected (10 pages × 2). |
@@ -1291,7 +1291,7 @@ Branches `feat/f18-site-audit-p<N>`. Every new COPY/PORT file gets the licence h
 - [ ] **P4.T4 Results**
   - [x] **P4.T4.S1** *Files:* `src/components/portal/audit/results/{ResultsView,StatsStrip,IssuesView,IssueDetails,PagesTable,PagesFilters,PerformanceTable,AiAccessView,export}.ts(x)`, `hooks/{useAuditSummary,useAuditIssues,useAuditPages,useAuditPerformance}.ts`. *Do:* §6.6.3 results card; `export.ts` PORT of `results/export.ts` with Perceev headers. *Verify:* `npm run build` → exit 0.
 - [ ] **P4.T5 Browser checks**
-  - [x] **P4.T5.S1** *Files:* `scripts/qa/check-f18-browser.mjs`, `tests/fixtures/site-audit/api/*.json` (route responses recorded from the fixture-site run). *Do:* Playwright from `worker/node_modules/playwright` against `npm run dev` with fixture APIs: **B01** launch form defaults and validation ("Please enter a URL."); **B02** > 500 pages confirm dialog copy; **B03** Lighthouse on → cost dialog shows "Up to $0.10" and posts `maxUsd`; **B04** running audit shows phase badge, "23 / 50 pages", feed rows appear within 2 s, Cancel → "Cancelling…" → cancelled banner; **B05** failed with pages → "This audit stopped early after 12 pages."; **B06** issues grouped Critical/Warning/Info, sorted by pages, expand shows "How to fix:"; **B07** pages filters → filtered empty state → Clear filters; **B08** AI access tab shows "Blocked" for OAI-SearchBot on the `closed` site fixture; **B09** an injected `AUDIT_TABS`/`AUDIT_PAGE_ACTIONS` test entry renders as a tab and in the bulk bar, hidden when its flag is off; **B10** 375 px viewport: no horizontal page scroll on launch, detail and results. *Verify:* `node scripts/qa/check-f18-browser.mjs` → "F18 browser: 10/10 passed" (F18-AC-27, -28).
+  - [x] **P4.T5.S1** *Files:* `scripts/qa/check-f18-browser.mjs`, `tests/fixtures/site-audit/api/*.json` (route responses recorded from the fixture-site run). *Do:* Playwright (root `playwright` package) against `npm run dev` with fixture APIs: **B01** launch form defaults and validation ("Please enter a URL."); **B02** > 500 pages confirm dialog copy; **B03** Lighthouse on → cost dialog shows "Up to $0.10" and posts `maxUsd`; **B04** running audit shows phase badge, "23 / 50 pages", feed rows appear within 2 s, Cancel → "Cancelling…" → cancelled banner; **B05** failed with pages → "This audit stopped early after 12 pages."; **B06** issues grouped Critical/Warning/Info, sorted by pages, expand shows "How to fix:"; **B07** pages filters → filtered empty state → Clear filters; **B08** AI access tab shows "Blocked" for OAI-SearchBot on the `closed` site fixture; **B09** an injected `AUDIT_TABS`/`AUDIT_PAGE_ACTIONS` test entry renders as a tab and in the bulk bar, hidden when its flag is off; **B10** 375 px viewport: no horizontal page scroll on launch, detail and results. *Verify:* `node scripts/qa/check-f18-browser.mjs` → "F18 browser: 10/10 passed" (F18-AC-27, -28).
 
 **Checkpoint:** `npm run build` → exit 0; `node scripts/qa/check-f18-browser.mjs` → 10/10; `node --test src/components/portal/` → pass (existing portal tests unchanged). ACs: 26 (client), 27, 28.
 
@@ -1406,7 +1406,7 @@ Fixtures are synthetic and written by hand in the providers' documented shapes; 
 
 ## Deviations from conventions
 
-1. **Crawl window** max 4 and 32 MiB (OpenSEO 2 and 8 MiB): Vercel functions have far more memory than a 128 MB isolate.
+1. **Crawl window**: first designed as max 4 and 32 MiB because Vercel functions had far more memory than a 128 MB isolate. Production now runs on Cloudflare Workers, and the shipped values match OpenSEO's (max 2, 8 MiB; `src/server/audit/crawlWindow.ts`), so this is no longer a deviation.
 2. **Response time** includes the body download (F01 `safeFetch` buffers); issue copy adjusted.
 3. **Owned-host restriction** (OpenSEO audits any URL).
 4. **Rendering** is held as one F01 reservation and settled once (F09 §6.2.5 row for F18), not wrapped per call in `metered()`; a crawl chunk that renders is billed (`retries: 0`) and a failed one abandons its unpersisted pages instead of re-rendering them.

@@ -2,9 +2,6 @@
 
 # dependencies
 /node_modules
-# The fleet is a separate npm workspace with its own dependency set, so the
-# rooted pattern above does not reach it.
-/worker/node_modules
 /.pnp
 .pnp.js
 .yarn/install-state.gz
@@ -45,13 +42,6 @@ next-env.d.ts
 
 # Command Code agent state
 .commandcode/
-
-# design prototype build output — regenerate with `node scripts/build-prototype.mjs`
-/docs/design/options/perceev-prototype.html
-# design review screenshots (6MB+); the prototype itself is the record
-/docs/design/options/previews/
-.claude/orchestration/tasks.json.lock
-.claude/orchestration/*.tmp
 
 # Generated acceptance packets and screenshots (CI uploads these as artifacts).
 /test_reports/public-browser/

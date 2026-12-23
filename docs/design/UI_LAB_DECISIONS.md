@@ -2,7 +2,7 @@
 
 > <!-- doc-status -->
 > **Status: LIVE.** Locked 17 November 2026. The owner reviewed every card in the
-> UI lab (`/ui-lab`, branch `test_UI`) and chose what the real application
+> UI lab (`/ui-lab`) and chose what the real application
 > frontend uses. Build the frontend from this list. Anything marked **Rejected**
 > is not to be used; anything marked **Open** is still being decided.
 
@@ -21,9 +21,9 @@ The review dock at the bottom switches scheme variants and component shape.
 
 | Item | Decision |
 | --- | --- |
-| Base: Onyx / White (`data-palette="onyx"`) | Keep — this is the scheme |
+| Base: Onyx / White with the Volt accent (`data-palette="volt"`, `BASE_PALETTE` in `src/shared/theme/palette.ts`) | Keep — this is the shipped scheme |
 | Shades (Carbon, Pitch, Ember, Frost, Slate) | **Open** — keep all available, not decided |
-| Accents (Volt, Arcade, Electric, Ultra, Aqua, Pulse) | **Open** — keep all available, not decided |
+| Accents (Arcade, Electric, Ultra, Aqua, Pulse) | **Open** — kept available in the review dock; Volt is the shipped accent |
 | Component shape (Soft base; Edge, Pill) | Keep Soft as base; Edge and Pill **Open** |
 
 ## Entrances

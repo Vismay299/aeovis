@@ -10,7 +10,7 @@ const warnedNoSecret = { value: false };
 
 /**
  * GET /api/scan-runs/retention — R1.2.23(a) daily 30-day retention for the
- * fleet's idle `noop` rows in `scan_runs` (vercel.json cron, 03:30 UTC, half an
+ * fleet's idle `noop` rows in `scan_runs` (Cloudflare cron, 03:30 UTC, half an
  * hour after the evidence sweep so the two never share a window).
  *
  * Same perimeter as the workers and /api/evidence/retention: the CRON_SECRET

@@ -3,7 +3,7 @@
  * `src/server/liveWriteGuardAdoption.test.mjs`.
  *
  * WHY THEY LIVE IN THEIR OWN FILE. The walker scans every `*.test.mjs` under
- * `src/` and `worker/src/` for source text that says "this file can reach a
+ * `src/` for source text that says "this file can reach a
  * real database". A fixture is that text, so holding these strings inside the
  * test file made the test file trip its own detector — pg-driver,
  * supabase-create-client and shared-supabase-client all fired on the fixtures —
@@ -29,8 +29,8 @@
 export const BYPASS_CALL_SITES = Object.freeze([
   [
     "hand-rolled pg client",
-    // src/server/probeTasksRace.test.mjs:89-92 builds a pg.Client exactly like
-    // this. That file DOES arm the guard; this copy is what it looks like when
+    // The probe-queue race test (removed with the fleet) built a pg.Client exactly
+    // like this, and it armed the guard; this copy is what it looks like when
     // the next author leaves the gate out — and nothing but this walker would
     // notice, because the file imports neither the gate nor db.js.
     'import pg from "pg";\nconst c = new pg.Client({ connectionString: process.env.DATABASE_URL });',

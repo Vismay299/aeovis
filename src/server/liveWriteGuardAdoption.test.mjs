@@ -17,6 +17,7 @@ import { BYPASS_CALL_SITES, CRLF_AND_NUL_PROBE, NEUTRAL_CALL_SITES } from "./liv
  * ledger: "a live test that never calls installLiveWriteGuard is unprotected,
  * and nothing makes a new file call it… the repo has no naming convention to
  * key on — probeTasksRace.test.mjs is a live file with no `Live` in its name."
+ * (That file was removed with the probe fleet on 20 December 2026.)
  *
  * The one adoption rule that did exist — "META — every file that imports the
  * live gate arms the write guard" in liveWriteGuard.test.mjs — keys on
@@ -80,12 +81,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 
 /**
  * Where test files live. `src` is what `npm test` / `npm run test:scoring`
- * glob. `worker/src` is scanned too and currently holds no test file at all:
- * the fleet's own `npm --prefix worker run test` script carries NO
- * `--import ./src/server/liveWriteGuardAuto.mjs`, so the first live worker test
- * would be unguarded by the preload, and this walker is where that shows up.
+ * glob.
  */
-const SCAN_ROOTS = ["src", "worker/src"];
+const SCAN_ROOTS = ["src"];
 
 /* ===========================================================================
  * THE CORPUS GUARD, because a walker over an empty file list passes vacuously.
@@ -280,7 +278,6 @@ const EXEMPTIONS = Object.freeze([
  * a FOURTH live file is a deliberate edit here rather than a silent arrival.
  */
 const LIVE_DB_TEST_FILES = Object.freeze([
-  "src/server/probeTasksRace.test.mjs",
   "src/server/scanRunsLive.test.mjs",
   // R3.3.5 — declares only scan_runs.
   "src/server/workers/reaperCloseLive.test.mjs",
@@ -295,7 +292,7 @@ async function collectTestFiles() {
     try {
       entries = await readdir(base, { withFileTypes: true });
     } catch {
-      continue; // worker/src may not exist in a checkout; src missing fails the floor below
+      continue; // src missing fails the floor below
     }
     const stack = entries.map((e) => ({ dir: base, entry: e }));
     while (stack.length > 0) {
@@ -446,8 +443,8 @@ test("META — every test file that can reach a real database opens it through a
     rows.map((r) => r.rel),
     "TEST_FILE_CORPUS",
     {
-      // 163 test files under src/ at the time of writing (this one included);
-      // worker/src holds none. A floor of 155 leaves room for churn and still
+      // 163 test files under src/ at the time of writing (this one included).
+      // A floor of 155 leaves room for churn and still
       // fails if the walk breaks and scans a handful of files or none.
       floor: 155,
       isTuple: false,

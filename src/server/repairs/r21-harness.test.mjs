@@ -593,7 +593,7 @@ test("R21-17 — clean supported runtime checkout has declared dependencies and 
   const pkgRaw = await readFile(path.join(REPO, "package.json"), "utf8");
   const pkg = JSON.parse(pkgRaw);
 
-  const requiredScripts = ["test", "build", "check:secrets", "fleet:check"];
+  const requiredScripts = ["test", "build", "check:secrets", "typecheck"];
   for (const script of requiredScripts) {
     assert.ok(pkg.scripts && pkg.scripts[script], `package.json must declare "${script}" script`);
   }

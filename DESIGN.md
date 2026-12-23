@@ -1,15 +1,15 @@
 # Design
 
 > <!-- doc-status -->
-> **Status: LIVE.** Visual authority, updated 21 October 2026 for the owner's decision to match OpenSEO's customer app (features/F04). Supersedes the 13 October "one light interface" rule for the customer app only.
+> **Status: LIVE.** Visual authority. Every page ships one dark scheme, Onyx, White and Volt Lime (see "Colour scheme"). The customer app's component system is the shadcn base-nova port from features/F04.
 
 ## Two surfaces
 
-The public website (marketing pages, free scan, dashboard, methodology) keeps one light interface with its own styles in `src/app/globals.css` and `src/components/design-system/primitives.css`. The customer app (`/portal`, sign-in, onboarding, `/ops`) uses the shadcn base-nova system ported from OpenSEO, with light, dark and system themes chosen per browser; `/ops` stays light.
+The public website (marketing pages, free scan, dashboard, methodology) has its own styles in `src/app/globals.css` and `src/components/design-system/primitives.css`. The customer app (`/portal`, sign-in, onboarding, `/ops`) uses the shadcn base-nova system ported from OpenSEO. Both surfaces render the same dark Volt scheme described under "Colour scheme"; a visitor's light, dark or system preference does not change it.
 
 ## Tokens
 
-Tokens live in `src/styles/app-theme.css`, imported by `src/app/globals.css`. Perceev uses primary `#3730CE` and destructive `#B02F2F`. Every text/background pair achieves WCAG contrast ≥ 4.5:1 in both light and dark themes. Chart rules: owned-brand series use `--chart-you`, rivals use `--chart-rival-*`, categorical series use `--chart-1…5`, and green, amber, red status colors are reserved only for real operational and collection status.
+Tokens live in `src/styles/app-theme.css`, imported by `src/app/globals.css`. The shipped Volt palette in `src/styles/palettes.css` overrides its colours on every page: near-black surfaces with primary `#c8f53a`. Every text/background pair achieves WCAG contrast ≥ 4.5:1 in both light and dark themes. Chart rules: owned-brand series use `--chart-you`, rivals use `--chart-rival-*`, categorical series use `--chart-1…5`, and green, amber, red status colors are reserved only for real operational and collection status.
 
 ## Components
 
@@ -23,7 +23,7 @@ are visibly labelled and never mixed into customer history.
 
 Keep content generation, the agent builder and human review in one recognisable
 workspace. Canvas diagrams can use nodes and connectors because they represent a
-workflow, but must share the same light surfaces and controls. No active run means
+workflow, but must share the same surfaces and controls. No active run means
 no invented running state. Approval does not imply automatic publishing.
 
 Use visible focus rings, semantic form labels, keyboard-accessible controls and
@@ -38,7 +38,7 @@ The owner's keep / reject list from the UI lab review is in `docs/design/UI_LAB_
 
 Timing tokens and motion utilities live in `src/styles/motion.css`. State changes are CSS transitions so they can be interrupted and reversed mid-way; keyframes are kept for loaders and one-shot entrances. Popups and dialogs animate from Base UI's `data-starting-style` / `data-ending-style`. A press scales a control to 0.97 in 110ms. Numbers roll digit by digit (`RollingNumber`), a busy button eases a spinner in and a finished one draws a tick, tabs share one sliding indicator, and a thin bar tracks route changes (`NavigationProgress`). A press also spreads an ink ripple from the pointer, a tick or radio fills from its centre and bursts a ring, the sidebar highlight is one pill that slides between rows (`SidebarActivePill`), and cards rise in as they scroll into view. Everything shortens or stops under `prefers-reduced-motion`.
 
-## Colour scheme review (branch `test_UI`)
+## Colour scheme
 
 The base scheme is Onyx, White and Volt Lime (`data-palette="volt"`, set on `<html>` for every visitor): a dark scheme with a lime accent that renders the same in every theme preference. `src/styles/palettes.css` also holds the variants under review, five further shades and six accents, and `src/styles/shapes.css` holds three component shapes (Soft is the base; Edge and Pill are under review). Variants switch with `data-palette` and `data-shape` on `<html>`. No attribute means the shipped palette above. The floating dock (`PaletteSwitcher`) and the `/ui-lab` page are review tools: they render in development, and in a build only with `NEXT_PUBLIC_PALETTE_REVIEW=1`. Once a scheme is chosen, move its values into `app-theme.css` and `globals.css` and delete the dock, the lab and `palettes.css`.
 

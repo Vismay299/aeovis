@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
-import { chromium } from "../../worker/node_modules/playwright/index.mjs";
+import { chromium } from "playwright";
 import {qualifyVisibilityPoint,computeQualifiedVisibilitySummary} from "../../src/shared/analytics/visibilitySeries.js";
 const origin = process.argv[2] || "http://127.0.0.1:3340";
 if (!["127.0.0.1", "localhost"].includes(new URL(origin).hostname))

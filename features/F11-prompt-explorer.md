@@ -3,7 +3,7 @@
 > <!-- doc-status -->
 > **Owner decision, 25 October 2026:** Claude is not offered. Explore models are ChatGPT, Gemini and Perplexity (max 3). OpenSEO observations below that mention Claude describe their product, not ours.
 >
-> **Status: LIVE.** Implementation spec. Not built yet.
+> **Status: LIVE.** Implementation spec. Built: the code is in the repository. Any unticked box below is an owner-run live check, not unbuilt work.
 
 | Field | Value |
 |---|---|
@@ -671,7 +671,7 @@ Route `src/app/portal/explore/page.tsx` (client component inside the F04 shell).
 | State | What renders |
 |---|---|
 | Feature disabled | `EmptyState` title "Prompt Explorer is not enabled for this workspace", body "Ask your Perceev contact to turn it on." No form. |
-| Idle, no run | Form; `RecentQuestions` card "Recent questions": rows with question (one line, ellipsis), model labels, local date-time, status badge; click → `?run=`. Empty: `EmptyState` icon `MessageSquare`, title "Ask a question to compare model answers", three bullets: "Four models side by side — Ask ChatGPT, Claude, Gemini and Perplexity at once and compare their answers." · "See what the models cite — Every answer lists the sources it used." · "Check your brand — See whether each answer names your brand." |
+| Idle, no run | Form; `RecentQuestions` card "Recent questions": rows with question (one line, ellipsis), model labels, local date-time, status badge; click → `?run=`. Empty: `EmptyState` icon `MessageSquare`, title "Ask a question to compare model answers", three bullets: "Models side by side — Ask ChatGPT, Gemini and Perplexity at once and compare their answers." · "See what the models cite — Every answer lists the sources it used." · "Check your brand — See whether each answer names your brand." |
 | Recent list loading | `Skeleton` × 3 rows |
 | Recent list error | `Alert` destructive "Could not load recent questions." + "Retry" |
 | Starting | Dialog in F09 "Starting" state |
@@ -772,7 +772,7 @@ Body: country line ("Country hint sent: {Country}. This is not a verified search
 - [x] **P3.T2 UI**
   - [x] **P3.T2.S1** *Files:* `src/components/app/markdown/MarkdownAnswer.tsx`, `src/components/app/ExpandableList.tsx` (if F04 lacks it). *Verify:* `npm run build` → exit 0.
   - [x] **P3.T2.S2** *Files:* `src/components/portal/explore/*` (§6.6), `src/app/portal/explore/page.tsx`, `src/shared/query/keys.ts`, `src/components/app/navigation/items.ts`, `src/app/api/customer/overview/route.js` (`features.prompt_explorer`). *Verify:* `npm run build` → exit 0.
-  - [x] **P3.T2.S3** *Files:* `scripts/qa/check-f11-browser.mjs` (Playwright from `worker/node_modules/playwright`; local app with fixture API responses for estimate, start, run polling, list, track). Scenarios: disabled state; empty state copy; validation messages; price dialog before any POST to `/api/customer/explore` (network log asserts order); running skeletons named per model; completed cards with tokens, web search, brand badges, "+N more" citations, fan-out, unreported fan-out note, skipped Gemini card copy, error card charge copy; partial banner; 429 countdown; track → "Tracked" + "View history" link; loading `?run=` makes no POST; phone viewport 390 px has no horizontal scroll. *Verify:* `node scripts/qa/check-f11-browser.mjs` → "14 passed" (F11-AC-17, 19 UI half).
+  - [x] **P3.T2.S3** *Files:* `scripts/qa/check-f11-browser.mjs` (Playwright (root `playwright` package); local app with fixture API responses for estimate, start, run polling, list, track). Scenarios: disabled state; empty state copy; validation messages; price dialog before any POST to `/api/customer/explore` (network log asserts order); running skeletons named per model; completed cards with tokens, web search, brand badges, "+N more" citations, fan-out, unreported fan-out note, skipped Gemini card copy, error card charge copy; partial banner; 429 countdown; track → "Tracked" + "View history" link; loading `?run=` makes no POST; phone viewport 390 px has no horizontal scroll. *Verify:* `node scripts/qa/check-f11-browser.mjs` → "14 passed" (F11-AC-17, 19 UI half).
 
 **Checkpoint:** full suite, build, browser check. Completes F11-AC-16, 17, 19.
 

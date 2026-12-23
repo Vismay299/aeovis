@@ -3,8 +3,7 @@
  *
  * The `probe-evidence` bucket (R1.5.1, migration 019) is PRIVATE: nothing in it
  * is reachable without a signature. `prompt_results.evidence_*_id` (R1.5.2,
- * migration 021) holds the object keys — §3.7 of docs/contracts/probe-result.md
- * says those ids ARE the keys, so nothing here parses, joins or assembles a
+ * migration 021) holds the object keys — those ids ARE the keys, so nothing here parses, joins or assembles a
  * path. The only key this module will ever sign is one it read out of a
  * `prompt_results` row that the caller reached by (job_id, result id).
  *

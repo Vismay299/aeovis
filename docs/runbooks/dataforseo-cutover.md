@@ -60,9 +60,9 @@ The hosting commands below predate the move to Cloudflare Workers: use
 
 ## Cutover (production)
 
-1. Add the credential to Vercel by piping it from the private file (never
-   printing it):
-   `vercel env add DATAFORSEO_API_KEY production < <private-file>`
+1. Add the credential to the production Worker by piping it from the private
+   file (never printing it):
+   `npx wrangler secret put DATAFORSEO_API_KEY < <private-file>`
 2. Run the bounded live canary on the loopback ledger (defaults: at most
    USD 0.10 and 10 requests across the approved engines). The env file used
    here must itself set `FEATURE_DATAFORSEO_ENGINES=on` — the script refuses

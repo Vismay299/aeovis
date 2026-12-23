@@ -18,16 +18,8 @@ const {
 } = await import("../../src/server/reports/reports.contract.ts");
 
 let chromium;
-let playwrightSource = "";
-try {
-  ({ chromium } = await import("../../worker/node_modules/playwright/index.mjs"));
-  playwrightSource = "worker/node_modules/playwright";
-} catch {
-  // worker/ ships no node_modules in this checkout (owner override names the
-  // worker path, but only the root install exists); same fallback as F22.
-  ({ chromium } = await import("playwright"));
-  playwrightSource = "root node_modules/playwright (fallback; worker/node_modules/playwright missing)";
-}
+const playwrightSource = "root node_modules/playwright";
+({ chromium } = await import("playwright"));
 
 // The iframe element can be visible while its frame is still on about:blank,
 // before the /r/ document commits; wait for the navigation instead of reading
