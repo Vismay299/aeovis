@@ -1,7 +1,7 @@
 # F24 — Sign-in hardening: Google sign-in, captcha, disposable-email blocking
 
 > <!-- doc-status -->
-> **Status: LIVE.** Implementation spec. Not built yet.
+> **Status: LIVE.** Implementation spec. Built: the code is in the repository. Any unticked box below is an owner-run live check, not unbuilt work.
 
 | Field | Value |
 |---|---|
@@ -461,7 +461,7 @@ Branches `feat/f24-sign-in-hardening-p1` … `-p3`. Shorthand: `NT` = `node --im
   - [x] **P2.T4.S2** *Files:* `src/server/auth/callback.route.test.mjs`, `src/server/auth/callback.route.hooks.mjs`. *Do:* hook pattern of `src/server/customerRoutes.test.hooks.mjs`: substitute `@/shared/supabase/customer` with a fixture client exposing `auth.exchangeCodeForSession`, `auth.verifyOtp`, `auth.getUser`, `rpc`. Cases: `?error=access_denied` → 303 `/auth/error?error=access_denied`, no exchange call; description "Please sign up with a non-disposable email address." → `disposable_email`; `?code=x&next=%2Fonboarding%3Fdomain%3Dacme.com` → exchange called once, RPC `accept_customer_team_invites` called once, `Location` ends `/onboarding?domain=acme.com`; exchange error → `/login?error=link_expired` (existing); a user with `created_at === last_sign_in_at` 1 minute ago → tracker called once with `{ method: "google", from_free_scan: false, from_domain: true }` when `app_metadata.provider === "google"`; older user → not called. *Verify:* pass (F24-AC-09).
 - [x] **P2.T5 Browser checks**
   - [x] **P2.T5.S1** *Files:* `scripts/qa/portalFixtureHarness.mjs`. *Do (reason: the email form now sits behind the chooser when Google is on):* before filling "Work email", click the button named "Continue with email" if it is visible. *Verify:* `node scripts/qa/check-f04-browser.mjs http://127.0.0.1:3328` → all cases pass (F24-AC-07 harness half).
-  - [x] **P2.T5.S2** *Files:* `scripts/qa/check-f24-browser.mjs`. *Do:* Playwright from `worker/node_modules/playwright`; app started with `NEXT_PUBLIC_SUPABASE_URL=https://placeholder.supabase.co`; route-intercept `https://placeholder.supabase.co/auth/v1/**` and record requests; abort every request leaving `127.0.0.1` other than the intercepted host. Scenarios (two server starts: one without site key and with `FEATURE_GOOGLE_SIGN_IN=off`, one with `NEXT_PUBLIC_TURNSTILE_SITE_KEY=qa-site-key` and `FEATURE_GOOGLE_SIGN_IN=on`; Turnstile script route-fulfilled with a stub defining `window.turnstile = { render(el, o) { el.dataset.qa = "turnstile"; setTimeout(() => o.callback("qa-token"), 10); return "w1"; }, reset() {}, remove() {} }`):
+  - [x] **P2.T5.S2** *Files:* `scripts/qa/check-f24-browser.mjs`. *Do:* Playwright (root `playwright` package); app started with `NEXT_PUBLIC_SUPABASE_URL=https://placeholder.supabase.co`; route-intercept `https://placeholder.supabase.co/auth/v1/**` and record requests; abort every request leaving `127.0.0.1` other than the intercepted host. Scenarios (two server starts: one without site key and with `FEATURE_GOOGLE_SIGN_IN=off`, one with `NEXT_PUBLIC_TURNSTILE_SITE_KEY=qa-site-key` and `FEATURE_GOOGLE_SIGN_IN=on`; Turnstile script route-fulfilled with a stub defining `window.turnstile = { render(el, o) { el.dataset.qa = "turnstile"; setTimeout(() => o.callback("qa-token"), 10); return "w1"; }, reset() {}, remove() {} }`):
     B1 no key/Google off: `/login` shows the email form directly, no `[data-qa=turnstile]`, sign-in POST `/auth/v1/token?grant_type=password` body has no `gotrue_meta_security.captcha_token`;
     B2 `/signup` with `qa@mailinator.com` → inline error, zero `/auth/v1/signup` requests (AC-05);
     B3 with key: widget on `/login` form, `/signup` form, `/auth/forgot`, `/auth/verify?email=qa@example.test`; button disabled before token; signup body `gotrue_meta_security.captcha_token === "qa-token"`; a 400 `{ "msg": "captcha protection: request disallowed" }` response shows "The security check didn't pass. Try again." and disables the button again (AC-06);
@@ -528,10 +528,10 @@ Fixtures use `example.test` addresses, listed disposable domains and the literal
 1. Apply migration 155 (`docs/PROD_MIGRATIONS.md`). Nothing changes yet.
 2. Supabase dashboard → Authentication → Hooks → "Before User Created" → Postgres → schema `public`, function `hook_before_user_created` → enable. Disposable sign-ups are now refused on every path.
 3. Cloudflare dashboard → Turnstile → add a widget for the production hostname (managed mode); keep the secret in the clipboard only.
-4. Vercel → set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (Production) → redeploy. The widget appears; Supabase does not yet require tokens, so nothing breaks.
+4. Set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` on the production Worker and in its build shell (`docs/runbooks/cloudflare.md`) → redeploy. The widget appears; Supabase does not yet require tokens, so nothing breaks.
 5. Supabase → Authentication → Attack Protection → Enable captcha protection → provider Turnstile → paste the secret → save. Tokens are now required.
 6. Google Cloud console (same project as the Search Console client) → Credentials → new OAuth client "Perceev sign-in" (Web), authorised redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`, scopes `openid email profile` on the consent screen. Supabase → Authentication → Providers → Google → client id and secret → enable. Supabase → URL Configuration → Redirect URLs include `https://<app-domain>/auth/callback` and `http://localhost:3000/auth/callback`.
-7. Vercel → `FEATURE_GOOGLE_SIGN_IN=on` → redeploy.
+7. Production Worker → `FEATURE_GOOGLE_SIGN_IN=on` (`wrangler secret put`) → redeploy.
 
 **Live checklist (`scripts/qa/check-f24-live.md`, owner-run):**
 - L1 Sign up with a new `@mailinator.com` address → "Please sign up with a non-disposable email address."; no user appears in Supabase Auth.

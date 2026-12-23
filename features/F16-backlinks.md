@@ -1,7 +1,7 @@
 # F16 — Backlinks
 
 > <!-- doc-status -->
-> **Status: LIVE.** Implementation spec. Not built yet.
+> **Status: LIVE.** Implementation spec. Built: the code is in the repository. Any unticked box below is an owner-run live check, not unbuilt work.
 
 | Field | Value |
 |---|---|

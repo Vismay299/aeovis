@@ -48,15 +48,11 @@ provenance and no more.
    you need a placeholder, write `EXAMPLE-NOT-A-REAL-KEY`. This is not decoration:
    two agents leaked real credentials into transcripts on 2026-09-03 by running
    unscoped recursive searches, and one of those leaks is [item 1](#1-rotate-the-gsc-service-account-key--r0115) below.
-2. **The ledger of record is `.claude/orchestration/tasks.json`, not this file.**
-   Task statuses change hourly while agents work. This file names *which* tasks
-   need a human and *what the human must do*; it deliberately states no totals,
-   because a total is stale the moment it is written. Re-derive the live list:
-
-   ```
-   node .claude/orchestration/orchestrate.mjs status
-   node .claude/orchestration/orchestrate.mjs show <id>
-   ```
+2. **Task ids are labels from the retired R0–R6 rebuild ledger.** That ledger
+   (`.claude/orchestration/tasks.json`) and its CLI were deleted on 20 December
+   2026. This file names *which* tasks still need a human and *what the human
+   must do*; work an agent can do is tracked in
+   [`docs/audits/2026-10-16/REPAIR-BACKLOG.md`](audits/2026-10-16/REPAIR-BACKLOG.md).
 
    The five human-gate tags are `needs-secrets`, `needs-vercel`, `needs-decision`,
    `needs-llm` and `needs-soak`. Everything in this document carries one of them,
@@ -92,12 +88,11 @@ Do this:
    Service Accounts → Keys. Revoke, do not merely replace — the old key stays
    valid until it is deleted.
 2. Issue a new JSON key, base64-encode it (the one-line form `.env.example`
-   documents), and set `GSC_SERVICE_ACCOUNT_KEY` in `.env.local` **and** in the
-   Vercel project.
+   documents), and set `GSC_SERVICE_ACCOUNT_KEY` in `.env.local` **and** as a
+   secret on the production Worker (`wrangler secret put`).
 3. `npm run check:secrets` and confirm the `gsc` row authenticates with the new
    credential. That is the acceptance criterion on R0.1.15.
-4. `node .claude/orchestration/orchestrate.mjs unblock R0.1.15 --note "..."` once
-   the catalogue shows the old key gone.
+4. Mark this item done here once the catalogue shows the old key gone.
 
 **Mitigating, not excusing.** The account's granted scope is read-only —
 `webmasters.readonly`, `src/shared/engines/gsc.js:17` — and R0.1.6 established live
@@ -110,9 +105,9 @@ authenticated human in the Cloud console. Nothing in this repo holds credentials
 that could do it, and giving an agent a credential-minting credential to automate
 credential rotation is a worse trade than the manual step.
 
-### 2. Confirm `CRON_SECRET` and `OPERATOR_TOKEN` are live on Vercel — R0.1.12
+### 2. Confirm `CRON_SECRET` and `OPERATOR_TOKEN` are live on the deployment — R0.1.12
 
-**2026-09-18 partial:** `vercel env ls production` lists both `CRON_SECRET` and `OPERATOR_TOKEN` (names only were read), so *set* is confirmed. *Works* is half-confirmed: the production alias answers `401` to an unauthenticated `GET /api/scan/worker`. Still owed: the bearer call returning `200` and the `POST /api/content` no-token `401` — the agent's attempts were refused by its own permission policy on production reads, which is the right refusal. Run them yourself; the commands are below. **Later the same day:** `CRON_SECRET` rotated on `aeo-vis` production and redeployed; the Zeabur CronJob's bearer call answers `200` (R3.1.12). Still owed: rotate `OPERATOR_TOKEN`, then the `POST /api/content` no-token `401` and the two `200`s.
+**Re-check owed after the move to Cloudflare (13 December 2026).** The 2026-09-18 observations were made against the old Vercel deployment and no longer count. Both values must exist as secrets on the production Worker, and the acceptance requests below must be run against the Cloudflare origin.
 
 **Status in the ledger:** `blocked`, tag `needs-vercel`. **Both values were also
 pasted into a session transcript and are due for rotation, so the confirmation
@@ -123,21 +118,12 @@ production-mode server (R0.1.1, R0.1.3). What is unproven is the *deployment*.
 Standing rule 3 applies: **set** and **works** are different claims, and
 `check:secrets` reports the `cron` row unconfigured in this environment.
 
-There is an ordering constraint here that will take a dashboard down if it is
-missed. `src/middleware.js` — the operator perimeter — **does not exist on
-`main`**; it exists only on the rebuild branch, well over a hundred commits
-ahead. (Confirm both facts rather than trusting a number that rots:
-`git cat-file -e main:src/middleware.js` fails, and `git rev-list --count
-main..HEAD` gives today's distance.) It reads `process.env.OPERATOR_TOKEN`
-(`src/middleware.js:36`) and, in production with the variable unset, **refuses
-every operator route** with `401` and logs
-`[perimeter] REFUSING ... OPERATOR_TOKEN is not set in production.`
-(`src/middleware.js:66`). So:
-
-> **Set `OPERATOR_TOKEN` in Vercel BEFORE PR #1 merges, not after.** It fails
-> closed by design. The anonymous free-scan flow, `/api/industries` and
-> `/api/health` stay open, so a smoke test of the landing page will look fine
-> while every operator **API** 401s.
+`src/middleware.js`, the operator perimeter, reads `OPERATOR_TOKEN` and, in
+production with the variable unset, **refuses every operator route** with `401`
+and logs `[perimeter] REFUSING ... OPERATOR_TOKEN is not set in production.`
+It fails closed by design. The anonymous free-scan flow, `/api/industries` and
+`/api/health` stay open, so a smoke test of the landing page will look fine
+while every operator **API** 401s.
 
 Read that last word exactly. The matcher is `matcher: ["/api/:path*"]`
 (`src/middleware.js:83`) — API routes only. Page routes never reach the
@@ -157,27 +143,19 @@ Acceptance, against the **deployed** instance and with **freshly rotated** value
 | `GET /api/industries` | `200` |
 | `GET /api/health` | `200` |
 
-**Why not automated:** no Vercel credentials exist on the build machine and the
-Vercel MCP server is unauthorised in these sessions. A test can prove the gate
-function rejects a bad secret; only a real request to the real origin can prove
-the deployment has the value.
+**Why not automated:** agents are barred from production (`AGENTS.md`). A test
+can prove the gate function rejects a bad secret; only a real request to the
+real origin can prove the deployment has the value.
 
 ### 3. Provide one OpenRouter API key — R5.1.3
 
 **Status in the ledger:** `blocked`, tag `needs-llm`. **Everything except the key
 is done.**
 
-The long-standing bug is closed: the gateway was Xiaomi MiMo while every variable
-was named `OPENROUTER_*`, so a week of "OpenRouter billing failure" was actually
-MiMo reporting an empty MiMo balance, and both proposed fixes would have changed
-nothing. The configuration has been switched to the canonical provider-neutral
-names, the deprecated `OPENROUTER_*` aliases are retired, and the model id was
-verified against OpenRouter's live catalogue rather than assumed.
-
 What remains is one credential:
 
 - Set `LLM_API_KEY` to a real OpenRouter key (`sk-or-v1-` shape) in `.env.local`
-  and in Vercel. `LLM_BASE_URL` and `LLM_MODEL` are already set.
+  and as a secret on the production Worker. `LLM_BASE_URL` and `LLM_MODEL` are already set.
 - `npm run check:secrets` must report the `llm` row **PASS naming openrouter as
   the gateway it called** — not merely "configured". Today it correctly reports
   `UNCONFIGURED missing LLM_API_KEY`, which is the honest distinction between an
@@ -240,7 +218,8 @@ disagree about what "configured" means. The credential table is
 | `gsc` | `GSC_SERVICE_ACCOUNT_KEY` | no |
 | `cron` | `CRON_SECRET` | yes |
 
-Set in `.env.local` for local work and in the Vercel project for the deployment.
+Set in `.env.local` for local work and as Worker secrets for the deployment
+(`docs/runbooks/cloudflare.md`).
 `.env.example` documents every one with its shape and its consequences; read it
 first, and read it instead of `.env.local`.
 
@@ -277,6 +256,8 @@ Also environment-shaped and easy to get silently wrong:
   It must name the one header your proxy *overwrites*, not appends. Known-forgeable
   names are refused outright. On Vercel, `x-vercel-forwarded-for` is read as the
   platform header but remains untrusted-pending-proof (`RESTORE-TRUST-R0.1.20`).
+  Production runs on Cloudflare, where `wrangler.jsonc` sets this to
+  `cf-connecting-ip`.
 - **`SCAN_RATE_LIMIT_UNVERIFIED_CEILING` is the only lever over the
   deployment-wide ceiling, and it has no off switch.** Where no address source
   exists that the caller cannot set — the knob above unset and not on Vercel — the
@@ -401,7 +382,7 @@ shipping the new worker. See [the P0 runbook](runbooks/p0-provider-dispatch.md)
 for the dispatch pause, rollout and rollback sequence.
 
 
-`supabase/migrations/` holds twenty-three files (count last checked 2026-10-07; the guard checks names, not this number). They are named individually rather
+`supabase/migrations/` holds eighty-one files (count last checked 2026-12-20; the guard checks names, not this number). They are named individually rather
 than as a range, and `src/server/docStatus.test.mjs` fails this document if a file
 on disk is missing from the list — the previous revision wrote "`001` … `012`"
 in the same commit that added `013`, and nothing caught it. It happened again
@@ -542,12 +523,6 @@ select column_name, data_type
    and column_name  = 'checkpoint';
 ```
 
-Zero rows means `014` has not been applied. `docs/PROD_MIGRATIONS.md` has no
-`014` section and no `014` rows in its one-query block as of 2026-09-13
-(`git grep -c '014_content_job_checkpoints' docs/PROD_MIGRATIONS.md`); adding
-them is out of R3.5.4's scope and is filed as follow-up work, so until then this
-bullet is the only place the `014` check is written down.
-
 **The per-migration verification queries now exist.** `docs/PROD_MIGRATIONS.md`
 landed under R6.1.2 in commit `156c21b` — it did not exist when this section was
 first written, and the earlier revision of this file said so. Go there for the
@@ -620,8 +595,8 @@ Owner setup for F26 (product analytics and error tracking) and the live checks T
 **Owner steps:**
 1. Apply migration 165 — see the `165_f26_privacy_and_telemetry_ids` entry above; skip if already applied.
 2. Create or choose a PostHog project in the EU cloud. Project settings → turn on "Discard client IP data"; disable session replay, surveys, heatmaps and autocapture.
-3. Vercel environment, **Preview and Production**: set `NEXT_PUBLIC_POSTHOG_KEY`, `POSTHOG_PROJECT_KEY` and `POSTHOG_HOST`; for source maps set `POSTHOG_SOURCEMAPS`, `POSTHOG_CLI_TOKEN`, `POSTHOG_CLI_ENV_ID` and `POSTHOG_CLI_HOST`. Names and default values: `.env.example`; dashboard steps: `features/_ACCOUNT-SETUP.md` §4.
-4. `FEATURE_PRODUCT_ANALYTICS=on` on a preview first; run T1–T5; then production.
+3. Production Worker: set `NEXT_PUBLIC_POSTHOG_KEY`, `POSTHOG_PROJECT_KEY` and `POSTHOG_HOST` as secrets, and `NEXT_PUBLIC_POSTHOG_KEY` in the build shell too; for source maps set `POSTHOG_SOURCEMAPS`, `POSTHOG_CLI_TOKEN`, `POSTHOG_CLI_ENV_ID` and `POSTHOG_CLI_HOST` in the build shell. The dev Worker carries no analytics credentials. Names and default values: `.env.example`; dashboard steps: `features/_ACCOUNT-SETUP.md` §4.
+4. `FEATURE_PRODUCT_ANALYTICS=on` in production; run T1–T5.
 5. **Erasure (manual for now):** §6.7's automatic PostHog person-delete is not implemented — the repo has no account-deletion flow and nothing logs `[telemetry] person delete failed`. For every account deletion or erasure request, delete the person by hand: PostHog → Persons → search the user id → Delete.
 
 **Rollback:** `FEATURE_PRODUCT_ANALYTICS=off` (server events stop; the Privacy tab and banner hide); `NEXT_PUBLIC_TELEMETRY_DISABLED=1` + redeploy (browser stops loading PostHog). Error reports are not gated by the flag, so stopping those needs `TELEMETRY_DISABLED=1` on the server or the keys removed; removing both keys stops everything.
@@ -640,10 +615,10 @@ The live checklist is `scripts/qa/check-f26-live.md` T1–T5; results are record
 1. Apply migration 155 (`docs/PROD_MIGRATIONS.md`). Nothing changes yet.
 2. Supabase dashboard → Authentication → Hooks → "Before User Created" → Postgres → schema `public`, function `hook_before_user_created` → enable. Disposable sign-ups are now refused on every path.
 3. Cloudflare dashboard → Turnstile → add a widget for the production hostname (managed mode); keep the secret in the clipboard only.
-4. Vercel → set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (Production) → redeploy. The widget appears; Supabase does not yet require tokens, so nothing breaks.
+4. Set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` on the production Worker and in its build shell → redeploy. The widget appears; Supabase does not yet require tokens, so nothing breaks.
 5. Supabase → Authentication → Attack Protection → Enable captcha protection → provider Turnstile → paste the secret → save. Tokens are now required.
 6. Google Cloud console (same project as the Search Console client) → Credentials → new OAuth client "Perceev sign-in" (Web), authorised redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`, scopes `openid email profile` on the consent screen. Supabase → Authentication → Providers → Google → client id and secret → enable. Supabase → URL Configuration → Redirect URLs include `https://<app-domain>/auth/callback` and `http://localhost:3000/auth/callback`.
-7. Vercel → `FEATURE_GOOGLE_SIGN_IN=on` → redeploy.
+7. Production Worker → `FEATURE_GOOGLE_SIGN_IN=on` (`wrangler secret put`) → redeploy.
 
 ### `085_f10_customer_schedules` (F10 phase 2)
 - Status: implemented in repo; **not yet applied to production**.
@@ -663,14 +638,14 @@ The live checklist is `scripts/qa/check-f26-live.md` T1–T5; results are record
 Copied verbatim from `features/F25-lifecycle-email.md` §10 (enabling steps, defaults, rollback)
 and §6.4 (the template tables), so the runbook cannot drift from the spec.
 
-**Env names:** `FEATURE_LIFECYCLE_EMAIL`, `LOOPS_API_KEY`, `LOOPS_PRODUCT_UPDATES_LIST_ID`, `LOOPS_TX_SCAN_FINISHED_ID`, `LOOPS_TX_SCHEDULE_SKIPPED_ID`, `LOOPS_TX_SPEND_CAP_ID`, `EMAIL_LINK_SECRET`. Values go into Vercel by piping from the owner's local file (CLAUDE.md), never printed.
+**Env names:** `FEATURE_LIFECYCLE_EMAIL`, `LOOPS_API_KEY`, `LOOPS_PRODUCT_UPDATES_LIST_ID`, `LOOPS_TX_SCAN_FINISHED_ID`, `LOOPS_TX_SCHEDULE_SKIPPED_ID`, `LOOPS_TX_SPEND_CAP_ID`, `EMAIL_LINK_SECRET`. Values go onto the production Worker as secrets (`wrangler secret put`, piped from the owner's local file), never printed.
 
 **Defaults:** flag off in production; periodics enqueue nothing while off; existing users have no preferences row (defaults apply); no backfill emails (sweeps look back 30 minutes only; milestone sweeps update contact properties for existing members but never send a drip, which starts only from `signed_up`).
 
 **Owner steps:**
 1. Apply migrations 160 and 161.
 2. In Loops: verify the sending domain; create the mailing list "Product updates" (id → `LOOPS_PRODUCT_UPDATES_LIST_ID`); create the three transactional templates from §6.4 with exactly those variable names (ids → `LOOPS_TX_*`); create contact properties `workspaceCreated`, `firstScanCompleted`, `scheduleSet`, `gscConnected`, `auditRun`, `draftApproved`, `assistantUsed` (boolean) and `workspaceCount` (number); create the Loop "Perceev onboarding" triggered by event `signed_up` with D1–D7 (leave D5/D7 paused until F18/F22 are enabled for most workspaces); create an API key.
-3. Set the env vars in Vercel (Production), generate `EMAIL_LINK_SECRET` with `openssl rand -base64 48 | tr -d '\n' | vercel env add EMAIL_LINK_SECRET production` (the value is never shown).
+3. Set the env vars as secrets on the production Worker, and generate `EMAIL_LINK_SECRET` with `openssl rand -base64 48 | tr -d '\n' | npx wrangler secret put EMAIL_LINK_SECRET` (the value is never shown).
 4. `FEATURE_LIFECYCLE_EMAIL=on` → redeploy.
 5. Run E1–E6.
 
@@ -845,10 +820,6 @@ fabricated host with its lift fields null plus `fabricated_url: true` and
 computed against a page that never existed. No migration deletes those rows —
 if you want them gone, that is an operator decision, and the same care § C
 demands of a reconcile applies.
-Still open: R5.2.2 adds the explicit publish step where the operator pastes the
-**real** live URL and the system verifies the page resolves and matches before
-the stage flips to `PUBLISHED`, and R5.2.3 makes the lift copy read "since
-approval" with the correlation caveat until then.
 
 **2. The approve → publish → lift loop has never run end to end.**
 This is stated plainly because softening it is the failure mode this whole
@@ -872,60 +843,36 @@ automatable and is exactly what R5.2.2 builds; the *decision to publish* is not.
 ## E. Standing gates by task id
 
 Everything below needs a human and is not in § A. Grouped by what the human
-supplies. Re-check status with `orchestrate.mjs show <id>` — these move, and two
-of them moved while this file was being corrected.
+supplies.
 
 **Two entries here are CLOSED in the ledger and are kept deliberately**, each
 labelled as closed where it appears: R0.1.20, because closing it withdrew a false
 claim and left the operator's deploy-time check entirely undone, and R0.1.21,
 because what shipped changed how a developer's machine behaves. Nothing else in
-this section is closed. If you are counting open work, count from
-`orchestrate.mjs status`, not from this table.
+this section is closed.
 
-**Completeness is enforced, not promised (R6.2.4).** The previous revision of
-this section was missing `R3.3.5`, which was filed twelve seconds before that
-revision was submitted — nothing here was false, but a gated task was invisible
-in the operator's own list of gated tasks, and the next hand-maintained list
-would have rotted the same way within the hour. So it is no longer maintained by
-hand alone: `src/server/operatorLedgerGates.test.mjs` reads
-`.claude/orchestration/tasks.json`, takes every task that is **not done** and
-carries one of the five gate tags, and fails if its id appears nowhere in this
-document. It also fails when a table row here is about a task the ledger records
-as `done` and the row does not say `CLOSED`. Find it with
-`git grep -n 'every OPEN gated task' src/server src/shared`. What the guard cannot check is
-whether the sentence beside an id is *true*; that is still on the author.
+**Completeness is now on the author.** A test used to check this section
+against the rebuild ledger; both were deleted on 20 December 2026. When you add
+or close a human-gated item, edit this section in the same change.
 
 ### Needs a credential or a vendor account (`needs-secrets`)
 
 | Task | What the operator must supply |
 | --- | --- |
-| R1.1.2 | Browser-infrastructure spike: a Bright Data Scraping Browser / Browserless / residential-proxy account to measure block rate and cost per probe against. Also `needs-decision` — the ADR must record measured numbers, not preferences. **Now sited (2026-09-16): the spike runs on the Zeabur box R1.1.3 ratified.** That removes "where does it run", not "what does it cost" — a funded Scraping Browser zone is still the operator's to open, and it is a different product from the SERP zone `BRIGHTDATA_SERP_ZONE` already names. **CORRECTED the same day:** this row briefly said the spike required the 8 GB tier because 2 GB cannot host five Chromium contexts. Resolving the config rather than reading the documented defaults shows `batchSize` self-adjusts to 2 (five does not fit one lease) and `maxConcurrency` is **1 per surface** — a politeness ceiling from R1.1.5, not a resource one. Concurrent browsers therefore equal enabled surfaces: one by default, two with ChatGPT on. **Start the spike on the current 2 GB tier.** Upgrade if a measured footprint demands it; an OOM at 2 GB means raise the tier and re-measure, never that self-hosted browsing lost. |
-| R1.3.1, R1.4.1 | Spike credentials + IN egress to capture Perplexity and logged-out ChatGPT fixtures, including block and login-wall pages. |
-| R1.2.19 | **SUPERSEDED by R1.2.20 on the day it was filed — no operator action; it is held `blocked` only because its accept is immutable and cannot be reworded.** It required the first pass to run against a *non-production* Supabase. That imported the ADR §3.1 rule, which governs a **laptop dev fleet** and never governed the deployed one, and the operator has since named the live project as the target. |
-| R1.2.20 | Deploy access to the ratified Zeabur server (`server-6a527fe7e33921bfb5d0fa29`), and the live project's `SUPABASE_SERVICE_ROLE_KEY` set as a K3s secret or in Zeabur's environment UI — **never pasted into a transcript**; it bypasses row-level security. **Stage 1 needs no credential at all**: the image plus `--selftest` settles every Zeabur capability the ADR left unverified, so run it first and keep a platform failure distinguishable from a credential failure. **Stage 2 requires `FLEET_ALLOW_PRODUCTION_DB=true`** — R1.2.12 refuses the live database without it, and R1.2.17 strips the credentials from an unarmed process rather than letting it hold live keys. Expect a first pass that claims nothing, writes a closed `scan_runs` row and refuses at the probe: `probeBatch` throws until R1.3. |
-| R1.2.21 | **CLOSED in the ledger (verified pass, 2026-09-19) — nothing further owed.** After the Node 22 image deployed, the pod log showed completed passes with no WebSocket error and production `scan_runs` held 126 closed `probe-fleet` rows, including a run id that appears in the log. Honest limit: every one of those passes was IDLE — this proves the client constructs and rows open and close, not that a pass can claim and probe (`probeBatch` still throws until R1.3). Two findings came out of it and are filed separately: every pod calls itself `worker-7` (R1.2.22) and idle rows are never pruned (R1.2.23). The record of what happened, kept: **the fleet you deployed on 2026-09-17 never completed a pass.** The pod was `1/1 Running` with no restarts, but every pass died constructing the Supabase client: the image was `node:20` and the client needs the native WebSocket that exists only from Node 22. Production `scan_runs` held zero `probe-fleet` rows while the scan sweep had 82 — that is how it was found. Fixed in the image (`node:22`), in `engines`, and in CI, which now constructs the real client **inside the built image**; the old CI ran only a self-test that never builds one. What you owe: after the push, confirm Zeabur rebuilt the service (redeploy it by hand if it did not), then read the pod log — pass lines, no WebSocket error — and let me read `scan_runs` for `probe-fleet` rows. Lesson for both of us: "it is running" is not evidence; a log line or a ledger row is. |
-| R3.1.12 | **CLOSED in the ledger (verified pass, 2026-09-18) — two things still owed, and the close does not claim them: (1) ~~decide whether to pause or delete the duplicate Vercel project `aeovis`~~ — **deleted by the operator 2026-09-18 ~19:30 UTC; `aeo-vis` is now the only project linked to the repo**; (2) the "stale job rescued within 10 minutes" clause was never observed live, because no stale job existed — seed one and read the next Job log if you want it seen.** Applied by the operator 2026-09-18 ~18:58 UTC, from the pasted log: `scan-worker sweep: HTTP 200` with the sweep JSON; `kubectl get cronjob` shows `*/10 * * * *`. Manifest `worker/k8s/scan-cron.yaml`; Secret `perceev-cron` on the Zeabur host (`CRON_SECRET`, `SCAN_WORKER_URL`). Lesson recorded: the first two runs answered `401` because the rotated `CRON_SECRET` had been saved on the **wrong Vercel project** — two projects (`aeovis`, older, and `aeo-vis`, the live one serving `aeo-vis.vercel.app`) are linked to the same GitHub repo and both build every push. Decision owed: pause or delete `aeovis` so a secret cannot be set on the wrong one again and Hobby build minutes stop being spent twice. Check the box once a week: `sudo k3s kubectl get jobs -l app=perceev-scan-cron`. |
-| R1.5.4 | The evidence viewer (R1.5.3) signs bucket objects through the ANON client. Nobody has proven that can sign a private-bucket object; if it cannot, the first real screenshot answers `502 sign_failed`. To settle it you owe one hand-uploaded object in `probe-evidence` under a known key and, if the anon path fails, `SUPABASE_SERVICE_ROLE_KEY` on the Vercel project as a **server-only** variable (never `NEXT_PUBLIC_`). Nothing to do until an R1.3 adapter exists to produce evidence, but it must be settled before one goes live. |
-| R1.5.1 | **CLOSED in the ledger (verified pass, 2026-09-18) — nothing further owed.** The bucket exists on the live project (migration `019`, private, 5 MiB cap, png/gzip/html only) and retention runs from the `/api/evidence/retention` cron because Supabase's `protect_objects_delete` trigger refuses SQL deletes. Kept so the row's history is legible: the ask was *create the Supabase Storage bucket `probe-evidence` with a 90-day retention policy*. |
+| R1.5.4 | The evidence viewer (R1.5.3) signs bucket objects through the ANON client. Nobody has proven that can sign a private-bucket object; if it cannot, the first real screenshot answers `502 sign_failed`. To settle it you owe one hand-uploaded object in `probe-evidence` under a known key and, if the anon path fails, `SUPABASE_SERVICE_ROLE_KEY` on the Worker as a **server-only** secret (never `NEXT_PUBLIC_`). Nothing to do until an R1.3 adapter exists to produce evidence, but it must be settled before one goes live. |
 | R1.6.1 | Verify Indian egress per engine — rupee pricing, Indian brands, `.in` citations. Needs the actual egress path, not a claim about it. |
-| R1.7.1 | Production data access to dual-run the reference corpus through the API and UI paths for `docs/PARITY.md`. |
 | R2.5.1 | Production `prompt_results` access, and the R0.4.2 labels, to point the calibration harness at the live judge. |
-| R3.5.5 | **CLOSED in the ledger (verified pass, 2026-09-18) — nothing further owed.** Pre-check 2026-09-18: `select count(*) from content_items where job_id is null` → `0`. Migration `020_content_items_key_nulls_not_distinct.sql` applied by the operator the same day ~19:10 UTC; applied-check returned `UNIQUE NULLS NOT DISTINCT (job_id, cycle)`. Recorded in `docs/PROD_MIGRATIONS.md`. Original ask, kept: migration 016 made `(job_id, cycle)` unique on `content_items`, but `job_id` is nullable (002: `ON DELETE SET NULL`) and Postgres treats NULLs as distinct, so a row with no job was never deduplicated; both fixes fail mid-transaction on a table already holding NULL-job duplicates, which is why the count came first and was yours. |
-| R3.3.5 | **CLOSED in the ledger (verified pass, 2026-09-18) — nothing further owed.** `src/server/workers/reaperCloseLive.test.mjs` ran 4/4 against the live project under `npm run test:live` on 2026-09-15 and skips loudly, countably, without a database. The original ask, kept for the record: a reachable Postgres (the Supabase service-role credentials plus migration `011`) so the reaper's idempotence is exercised against the real `close_scan_run`, not against a JS fake that re-implements what the migration is *believed* to do. Today `classifyReapCloseFailure` sorts a close failure by text-matching the plpgsql `RAISE` strings and that SQL has never been executed here. The test must skip **loudly and countably** with no database, never silently. |
 | R4.1.1 | A Search Console property with the (rotated) service-account email added as a Restricted user. Today the account is on zero properties, which is why the GSC client is orphaned. |
 | R4.4.1 | GA4 read access or permission to place a first-party snippet, for AI-referral attribution. |
-| R3.1.6 | **CLOSED in the ledger (verified pass, 2026-09-18) — the operator check below is still worth doing once, on the next real scan.** Both defects were fixed and observed in production on 2026-09-16 (self-continue now carries `x-vercel-protection-bypass`; a finalize claim held by a dead instance expires). What closing did not change: the on-Vercel warning when the bypass secret is absent is a log line, not a refusal, so confirm Protection Bypass for Automation is enabled on the Vercel project, so `VERCEL_AUTOMATION_BYPASS_SECRET` reaches the deployment and a scan chunk can call the next one. This project runs `ssoProtection` with `deploymentType: all_except_custom_domains`, so without that secret every self-continue fetch is answered by an SSO redirect and scans advance only on a browser poll or the daily cron. Verify by watching a production scan move between chunks with no client polling. |
 
-### Needs a Vercel action (`needs-vercel`)
+### Needs a deployment action (`needs-vercel`)
 
 | Task | What the operator must do |
 | --- | --- |
 | R0.1.12 | See § A item 2. |
-| R0.1.20 | **CLOSED in the ledger (verified pass, 2026-09-08) — the operator action is unchanged and still not done.** Curl the **deployed** `POST /api/scan` with a forged `x-vercel-forwarded-for` and assert the rate-limit bucket does not move. What closing the task changed is the *claim*, not the check: see below the table. |
-| R3.1.1 | **Superseded by R3.1.12 (2026-09-18).** Operator decision 2026-09-15: not upgrading from Hobby, and Hobby runs a cron once a day, so the 10-minute schedule this task's acceptance names (`vercel.json`) cannot ship. The same sweep now comes from a K3s CronJob on the Zeabur box — see R3.1.12 under `needs-secrets`. Nothing further owed here. |
-| R3.1.2 | `vercel.json` has no `?batch=1` entry, so the one automated scan-to-content chain is unreachable. Also `needs-llm`. |
-| R3.1.10 | **CLOSED in the ledger (verified pass, 2026-09-18) — one production observation is still owed, and the close does not claim it.** A content job now self-continues (`src/server/selfContinue.js`, fired from `handOff` in `src/shared/content/contentWorker.js`) the same way a scan chunk does: through `keepAlive`, carrying `x-cron-secret` and `x-vercel-protection-bypass`. Proven by reading and by tests, not in production. What you owe: after the next deploy, watch one `daily_batch` job in the Vercel function logs and confirm it reaches a `content_items` row the **same day**, with no cron tick in between. If it still takes a day, the bypass secret is not reaching the deployment — see R3.1.6. **Found 2026-09-18 while checking this:** the project has **no** Protection Bypass secret (the panel is empty), `NEXT_PUBLIC_APP_URL` is not set in production, and Vercel Authentication is on for every deployment URL. So the self-continue resolved to `VERCEL_URL` and hit the SSO wall — every self-continue on production, scan and content alike, has been dying there. Fixed in code by R3.1.13 (the production alias `VERCEL_PROJECT_PRODUCTION_URL` now wins on production deployments; the alias is not behind SSO). The observation above is owed **after that deploy**, not before. |
-| R3.1.5 | **CLOSED in the ledger (verified pass, 2026-09-18). The decision is made and the code shipped (`53995fa`); what is left for you is one observation.** ~~Decide where the post-response scan work lives, and record it. `git grep -n waitUntil -- src package.json` returns nothing and `@vercel/functions` is not a dependency, so the fire-and-forget `runScanChunk(job.id).catch(...)` after the response in `src/app/api/scan/route.js` has **no platform mechanism keeping the function alive**~~ — **corrected 2026-09-18:** `@vercel/functions` **is** a dependency (`package.json:52`, `^3.9.7`) and `waitUntil` is used through one helper, `src/server/keepAlive.js:36`, at nine post-response sites; the answer chosen was the platform mechanism, recorded in [`docs/decisions/2026-09-18-post-response-keepalive.md`](decisions/2026-09-18-post-response-keepalive.md). The three compensations (`HEARTBEAT_STALE_MS` staleness, the poll-driven rescue in `GET /api/scan/[job_id]/status`, the daily crons) **remain on purpose** as the backstop. **Your action:** deploy, `POST /api/scan`, close the tab immediately, and confirm from the Vercel function logs that the chunk continued past the response — 3×. **Nothing in this repository can prove the platform defers the freeze; only that observation can, and it has not been done.** |
+| R0.1.20 | **CLOSED in the ledger (verified pass, 2026-09-08).** The check it left owed forged `x-vercel-forwarded-for` against the Vercel deployment. Production moved to Cloudflare on 2026-12-13, where that header path does not run (`wrangler.jsonc` declares `cf-connecting-ip` instead), so the Vercel check is no longer owed. The Cloudflare equivalent is to send a forged `cf-connecting-ip` to the deployed origin and confirm the rate-limit bucket does not move. The history is below the table. |
+| R3.1.1 | **Superseded by R3.1.12 (2026-09-18), and since met by the move to Cloudflare.** The 10-minute sweep this task asked for is the `*/10 * * * *` cron trigger in `wrangler.jsonc`, routed by `CRON_ROUTES` in `cloudflare/worker.ts`. Nothing further owed here. |
+| R3.1.2 | The `?batch=1` schedule now exists: `0 1 * * *` runs `/api/content/worker?batch=1` (`CRON_ROUTES` in `cloudflare/worker.ts`). Still owed: one observed production run of the scan-to-content chain. Also `needs-llm`. |
 
 #### R0.1.20 — the label was withdrawn; the check that would earn it back is not run
 
@@ -966,9 +913,7 @@ back; writing the script without running it is a partial result.
 | Task | The judgement call |
 | --- | --- |
 | R0.1.21 | **CLOSED in the ledger (verified pass, 2026-09-05) — read the note below the table for the consequence, not for an ask.** The judgement call it used to describe no longer reproduces; what it shipped changed how a machine with no Supabase behaves. |
-| R1.1.3 | **CLOSED in the ledger (verified pass, 2026-09-18) — nothing further owed. RATIFIED 2026-09-16.** The sentence supplied: *"the fleet runs on Zeabur"* — `server-6a527fe7e33921bfb5d0fa29`, Tencent Cloud Tokyo, ZeaburOS + K3s, 2 vCPU / 2 GB / 39.3 GB, US$3/mo paid through 2026-10-11, upgradeable to 8 GB at US$6/mo. Recorded in `docs/decisions/2026-09-05-worker-host.md` §5, which supersedes its own provisional Railway recommendation. Two consequences the operator should hold on to: (1) at the 2 GB tier roughly 850 MB is free, which hosts a Node process driving a **remote** browser but not five local Chromium contexts — so R1.1.2's spike must be run on the 8 GB tier if self-hosted Playwright is to be measured rather than ruled out by the box; (2) egress is Tencent Tokyo **datacenter** IPs against an India-target market, which is a block-rate measurement R1.1.2 must take, not an assumption. Nothing verifies Zeabur's Dockerfile support, secret injection, K3s grace periods or log retention — the first deploy settles those. |
 | R4.5.1 | Decide-or-delete, per item, on the schema-only subsystems: `topics`, `content_feedback` reads, the phantom `analyzing` status. Wire with a test, or delete with the schema. |
-| R6.1.9 | **CLOSED in the ledger (verified pass, 2026-09-18) — nothing further owed.** Option A was approved on 2026-09-15 and shipped: the secrets rule lives once in `CLAUDE.md`, the six `rebuild-*` definitions point at it, and `src/server/agentSecretsGuard.test.mjs` fails if either side drifts. The original ask, kept for the record — one sentence of approval was the whole of it. Where the secrets-hygiene rule lives for agents outside the `rebuild-*` family: the guard covers six agent definitions, roughly forty other tracked instruction files under `.claude/` carry nothing, and both credential leaks came from agents running unscoped searches — nothing about that failure mode is specific to `rebuild-*`. The controller re-examined this on 2026-09-08 and **deliberately left it blocked**: copying the rule into forty files multiplies the thing that drifts, and the correct answer — move it to `CLAUDE.md`, which every session loads by construction, and reduce the six copies to a pointer — means editing the operator's own project-instruction file, which no agent has standing to do on another agent's say-so. Approve option A and the change is about ten minutes' work. |
 | R1.5.5 | Scans finalized before 2026-09-18 have `raw_results` rows with no `result_id`, so "View evidence" can never render for them. Decide: back-fill from `prompt_results` (script, idempotent, dry-run default) or accept that evidence links begin with scans after that deploy. Either answer is fine; it has to be written down. |
 
 #### R0.1.21 — the unpersisted-scan 201 no longer reproduces
@@ -1022,7 +967,7 @@ modes against the real handler and found no path that still yields a 201.
 3. **There is a second live caller of `createScanJob`, and it is not behind that
    guard:** `runSchedulerTick` (`src/server/workers/scanWorker.js`, `const createJob
    = deps.createScanJob || createScanJob`), reached from `GET /api/scan/worker`
-   — the cron route in `vercel.json`. It is cron-authenticated, so it is not the
+   — a cron route (`CRON_ROUTES` in `cloudflare/worker.ts`). It is cron-authenticated, so it is not the
    anonymous spend path R0.1.21 closed; the closing verifier independently
    enumerated the callers and reached the same two, which settles the *census*.
    On an unconfigured instance it also appears unreachable, because
@@ -1045,10 +990,7 @@ behaviour over days.
 
 | Task | The wait |
 | --- | --- |
-| R1.3.5 | Perplexity soak, 3+ days at ~30 prompts/day, to characterise real answer and block rates before the adapter is trusted. |
-| R1.4.3 | The same for ChatGPT: adapter, canary, soak, all eight outcomes reachable. |
-| R1.7.2 | Per-engine cutover behind the `ENGINES` flag — only after 7+ days of soak at ≥90% answered with a quiet canary. Reversible, and the trend chart gets an "engine surface changed" marker. |
-| R3.5.3 | Promote `enforceTransitions` from warn-only to throwing, but only after a **quiet telemetry week**, recorded in the build journal before the flip. |
+| R3.5.3 | Promote `enforceTransitions` from warn-only to throwing, but only after a **quiet telemetry week**, recorded in this ledger before the flip. |
 
 **Why the soaks are not automated:** they are. The waiting is the point. What a
 human must do is refuse to promote early — the failure mode is an operator who
@@ -1061,41 +1003,23 @@ sees three clean days and flips the flag on day four.
 - The approve → publish → lift chain has **never run end to end** (§ D, R5.4.3).
 - No calibration label exists, so the judge's precision and recall are **unmeasured**
   (§ A item 4, R2.5.1).
-- Whether Vercel strips an inbound `x-vercel-forwarded-for` is **assumed, not
-  proven**. Nothing in the repository can settle it and the deploy-time forge
-  check that would has **not been run** (§ E, R0.1.20). What the code says about
-  it is no longer an overclaim: since R0.1.20 that source is reported
-  `trusted: false` with `trustBasis: "platform-unproven"` and a warn line, so the
-  unproven thing is the platform behaviour, not the label.
-  *This bullet asserted the opposite until 2026-09-08* — it told operators the
-  limiter reports `trusted: true` — and it is corrected in place rather than
-  silently, because a known-open section that has drifted into describing a fixed
-  state is the exact failure this section exists to catch.
+- Production declares `cf-connecting-ip` as the rate-limit address header
+  (`SCAN_RATE_LIMIT_IP_HEADER` in `wrangler.jsonc`). Nobody has sent a forged
+  copy to the deployed origin to confirm Cloudflare overwrites it. The
+  `x-vercel-forwarded-for` path in `src/server/rateLimit.js` runs only on a
+  Vercel runtime and remains untrusted-pending-proof (`RESTORE-TRUST-R0.1.20`).
 - Whether `CRON_SECRET` and `OPERATOR_TOKEN` are set on the deployment is
   **unconfirmed** (R0.1.12).
-- ~~The scan work that runs **after** the HTTP response has **no platform
-  keepalive** — `git grep -n waitUntil -- src package.json` returns nothing and
-  `@vercel/functions` is not a dependency — so a scan can be frozen mid-run and
-  three compensations are all that stand between that and silent abandonment
-  (§ E, R3.1.5).~~
-  *This bullet asserted the opposite of the code from 2026-09-18* — R3.1.5
-  shipped `waitUntil` through `src/server/keepAlive.js` at nine post-response sites
-  in `53995fa`, and it is corrected in place rather than deleted for the same
-  reason as the bullet above it.
-  **What is still open is narrower, and it is still open.** The three
-  compensations are no longer the *only* thing standing between a scan and
-  silent abandonment — but whether Vercel **actually** holds the instance longer
-  is **unproven**. No test here can settle it; the deploy-time observation that
-  would (§ E, R3.1.5) has **not been run**. Do not read "scans complete" as
-  evidence either way: the compensations are still in place and are still enough
-  to make it look fine. The decision itself is recorded in
+- Work that runs **after** the HTTP response goes through `keepAlive`
+  (`src/server/keepAlive.js`), which registers Cloudflare's `ctx.waitUntil`.
+  Cloudflare bounds that to about 30 seconds, so anything longer goes through
+  the `perceev-background` queue (`src/server/background.js`). The heartbeat,
+  poll-driven rescue and 10-minute cron sweep remain as the backstop. The
+  original decision is recorded in
   [`docs/decisions/2026-09-18-post-response-keepalive.md`](decisions/2026-09-18-post-response-keepalive.md).
 - Migrations `012` **and `013`** have an **unverified** applied state in
   production (§ C). `013` is the one to check first: without it every scan
   finalize hard-fails with PostgREST `PGRST204`.
-- The rebuild branch is many commits ahead of `main` and PR #1 is unmerged —
-  `git rev-list --count main..HEAD` for the number, which changes hourly and is
-  therefore not written down here. (It was 120 at `1a5ed81` and 123 at `04e80db`,
-  in one working session; that rate is the reason.) Which commit the Vercel
-  deployment actually serves is **not established by anything in this
-  repository**; check the Vercel dashboard rather than inferring it.
+- Which commit each Cloudflare Worker serves is **not established by anything
+  in this repository**: merging does not deploy (`docs/runbooks/cloudflare.md`).
+  Check the Worker's deployments rather than inferring it.

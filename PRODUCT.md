@@ -18,7 +18,7 @@ executives. [inferred from repo strategy docs; not user-confirmed]
 
 ## Product Purpose
 
-Perceev is answer-engine intelligence. It probes Google's AI Overview, ChatGPT, and
+Perceev is answer-engine intelligence. It probes Google's AI Overview, ChatGPT, Gemini and
 Perplexity with 30 unbranded buyer prompts per scan and returns a share-of-AI score:
 how often the engines mention you, cite you, and which rivals they name instead. A
 free 60-second scan with no signup is the hook; the dashboard, rival benchmarking,
@@ -45,15 +45,15 @@ on the homepage with existing case history.
   (`scan_schedules.prompt_target`, 10–100) that only ever grows additively so
   score history stays comparable.
 - Engines are configured per deployment (`ENGINES`). Supported: Google AI
-  Overview, ChatGPT, Perplexity. Currently enabled in this deployment:
-  AI Overview + Perplexity (ChatGPT needs `OPENAI_API_KEY`). Every engine-facing
+  Overview, ChatGPT, Gemini, Perplexity. AI Overview, ChatGPT and Gemini are
+  collected through DataForSEO; Perplexity through its own API. Every engine-facing
   surface renders whatever engines actually reported — never a hardcoded count.
 - Free scan, no signup. A scan now runs as resumable checkpointed chunks rather
   than one long request, so wall-clock varies with engine count and is no longer
   a fixed ~60 seconds; progress is reported live and a killed run self-resumes.
 - Recurring scans: per-brand cadence (72h default / daily / weekly) drives trend
   history; analytics are stored normalized (per prompt, per citation, per day).
-- Next.js 14 app; token-driven CSS design system in `src/app/globals.css` consumed by
+- Next.js 15 app; token-driven CSS design system in `src/app/globals.css` consumed by
   landing, dashboard, scan flow, and Studio; shadcn/ui HSL variable compatibility
   must be maintained.
 - Playwright tests rely on data-testids: `home-dashboard`, `home-brand-card`,
@@ -62,8 +62,9 @@ on the homepage with existing case history.
 ## Brand Commitments
 
 - Name: Perceev; lowercase wordmark "perceev".
-- USER-PINNED (binding, 13 October 2026): the website, scans, reports, Studio,
-  customer portal and demos share one light design system. No dark/system toggle.
+- The website, scans, reports, Studio, customer portal and demos share one
+  design system. The shipped scheme is the dark Onyx, White and Volt Lime palette
+  in `DESIGN.md`, which replaced the light-only rule of 13 October 2026.
 - Taste reference volunteered by user: impeccable.style (premium dark, restrained
   metallic accent, thin large display type). Reference, not a clone target.
 
@@ -93,38 +94,6 @@ on the homepage with existing case history.
     comment-stripping. It is a name check, and a rename evades it.
   `src/shared/landingHonesty.test.mjs` ties the figures that do remain to the sample
   report rather than letting the page type its own.
-  - **Correction, 2026-09-09 (R6.3.5).** From `e70d21e` (2026-07-23) until this
-    edit, this bullet read *"Probe counter on the landing page is simulated.
-    [flagged: replace with real telemetry]"*. **It was born stale**, in the same
-    commit. `e70d21e` wrote the flag into this file and rewrote `src/app/page.js` in
-    one change, and that rewrite deleted the `lp-stats` strip the counter lived in:
-    `git show e70d21e^:src/app/page.js` holds the section, the `<ProbeCounter />`
-    element and the `Probes run` label at lines 116–121, and `git show
-    e70d21e:src/app/page.js` contains no `ProbeCounter`, no `lp-stat` and no
-    `Probes run` at all. "On the landing page" was false on the day it was written.
-  - The simulation itself was real, and outlived its render site as orphaned
-    source. `src/components/landing/ProbeCounter.jsx` (19 lines) seeded a typed
-    37,720 and added a random 1–3 to itself every 2.2 seconds. After `e70d21e` its
-    only caller was `DossierLeftPanel.jsx`, which nothing imported — `git grep -l
-    DossierLeftPanel 5111219^` returns that file's own definition and two plan docs,
-    and nothing else under `src/`. `5111219` (2026-08-16, the design-system port)
-    deleted both, 162 lines that no route rendered; the wrapper held a bare
-    `<ProbeCounter />` in a `div`, with no strip and no label. `5111219` did not
-    delete a stats strip. That had been gone three and a half weeks.
-  - So the flag outlived the rendered counter by seven weeks and the dead source by
-    three, and for its entire life it pointed readers at repair work that was either
-    already done by deletion or never needed. Recorded rather than removed, because
-    a flag that rotted silently is the thing this section exists to catch.
-  - **The source comments upstream of this correction carry the same error** and are
-    out of scope to edit here: the R2.10.2 note in `src/app/page.js` (`git grep -n
-    "THE PROBE COUNTER, AND WHY THERE ISN'T ONE" src/app/page.js`) says "that module
-    and the strip around it were deleted on 2026-08-16 in `5111219`", and the header
-    of `src/server/landingProbeCounter.test.mjs` says the module went "along with the
-    whole stats strip". Only the module did. A first draft of this correction
-    repeated that claim because it was copied forward from those comments on trust
-    instead of re-derived from `git show` — which is precisely the failure this
-    bullet is here to stop. A follow-up should correct both comments; until then,
-    trust the two `git show` commands above over either.
   - No real counter is planned; there is no aggregate figure in this deployment
     worth quoting. The standing condition on one ever returning is written at the
     surface it governs — `git grep -n "THE PROBE COUNTER, AND WHY THERE ISN'T ONE"

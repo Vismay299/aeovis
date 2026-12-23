@@ -8,14 +8,14 @@ Four outside accounts the specs depend on. For each: what it is, why Perceev nee
 ## Progress (23 October 2026)
 
 - Turnstile, PostHog, the Google Analytics client and Loops are set up, except:
-- **Loops sending domain not verified yet** (MX and SPF/DMARC missing, DKIM partial in Loops' check). The three transactional templates cannot be published until it is, so `LOOPS_TX_*` are not in Vercel. The onboarding Loop stays a draft. Not blocking: F25 is the last wave.
+- **Loops sending domain not verified yet** (MX and SPF/DMARC missing, DKIM partial in Loops' check). The three transactional templates cannot be published until it is, so `LOOPS_TX_*` are not set on the Worker. The onboarding Loop stays a draft. Not blocking: F25 is the last wave.
 - **Google verification of `analytics.readonly`** waits for F20's connection screen (needed for the demo video). Keep the client in Testing with test users until then.
 
 ## Ground rules for every value you collect
 
 - **Never paste a secret into a chat, a doc, a ticket or a commit.** That includes API keys, client secrets and the Turnstile secret key.
-- Put values straight into Vercel (Project → Settings → Environment Variables) or into the Supabase dashboard, where the steps say so. From a terminal, pipe them so they are never shown: `pbpaste | vercel env add LOOPS_API_KEY production`, then clear the clipboard.
-- Values marked **public** (the Turnstile site key, the PostHog project key, the Google client ID) are visible in the browser by design. They are still easiest to keep in Vercel only.
+- Put values straight into Cloudflare as Worker secrets (`npx wrangler secret put NAME`; see `docs/runbooks/cloudflare.md`) or into the Supabase dashboard, where the steps say so. The command prompts for the value without showing it. To pipe from the clipboard instead: `pbpaste | npx wrangler secret put LOOPS_API_KEY`, then clear the clipboard.
+- Values marked **public** (the Turnstile site key, the PostHog project key, the Google client ID) are visible in the browser by design. `NEXT_PUBLIC_*` values are baked into the browser bundle, so set them in the shell that runs the build as well as on the Worker.
 - Variable names below match `.env.example` and the specs exactly. If a name looks wrong, fix the spec, not the variable.
 
 ## At a glance
@@ -44,12 +44,12 @@ Recommended order: **start the Google Analytics client now** (its review is the 
 1. Sign in at dash.cloudflare.com (create a free account if needed; your domain does not have to be on Cloudflare).
 2. Left menu → **Turnstile** → **Add widget**.
 3. Widget name: `Perceev sign-in`.
-4. Hostnames: add your production domain (for example `perceev.xyz`) and `localhost` for local testing. Add your Vercel preview domain too if you want the widget on previews.
+4. Hostnames: add your production domain (for example `perceev.xyz`) and `localhost` for local testing. Add `dev.perceev.xyz` too if you want the widget on the dev Worker.
 5. Widget mode: **Managed**.
 6. Pre-clearance: **No**.
 7. Create. Cloudflare shows two values:
-   - **Site key** (public) → Vercel variable `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (Production, plus Preview if you added that hostname).
-   - **Secret key** (secret) → goes only into Supabase, in step 9. Do not put it in Vercel.
+   - **Site key** (public) → `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, on the production Worker and in its build shell (plus the dev Worker if you added that hostname).
+   - **Secret key** (secret) → goes only into Supabase, in step 9. Do not put it on the Worker.
 8. Redeploy. The widget now shows on the sign-in pages, but nothing is enforced yet, so nobody can be locked out.
 9. Supabase dashboard → **Authentication → Attack Protection** (some dashboards call it "Bot and Abuse Protection") → **Enable captcha protection** → provider **Turnstile** → paste the secret key → Save. From now on Supabase refuses sign-ups, sign-ins and resets without a valid token.
 
@@ -91,7 +91,7 @@ Recommended order: **start the Google Analytics client now** (its review is the 
    - **Client ID** (public) → `GA4_GOOGLE_CLIENT_ID`
    - **Client secret** (secret) → `GA4_GOOGLE_CLIENT_SECRET`. Google shows it only once in newer consoles; download the JSON if offered and keep it out of the repo and out of Google Drive sync folders.
    - The redirect URI from step 6 → `GA4_OAUTH_REDIRECT_URI`
-   All three go into Vercel (Production). F20 reuses the existing `GSC_TOKEN_ENCRYPTION_KEY`, so there is no new encryption key.
+   All three are Worker secrets on the production Worker. F20 reuses the existing `GSC_TOKEN_ENCRYPTION_KEY`, so there is no new encryption key.
 8. **Submit for verification** (Audience → Publish app, then Verification Center). You will need:
    - A short **demo video** (unlisted YouTube link, English) showing: signing in to Perceev, Settings → Integrations → "Connect Google Analytics", the full Google consent screen with the app name and the Analytics permission visible, choosing a property, and the Analytics data shown in Perceev.
    - A **justification** for the scope, for example: "Perceev shows customers their own Google Analytics organic traffic and engaged sessions next to their AI visibility results. Access is read-only; we never change Analytics settings."
@@ -122,8 +122,8 @@ Recommended order: **start the Google Analytics client now** (its review is the 
    Publish each template, otherwise its ID cannot send.
 6. **Loops → Create Loop** named **Perceev onboarding**, trigger: event `signed_up`. Add the seven emails D1–D7 from F25 §6.4 with their delays and "send only if" filters on the contact properties above. Leave D5 (site audit) and D7 (assistant) **paused** until those features are switched on for most workspaces.
 7. **Settings → API → Generate key** → `LOOPS_API_KEY` (secret).
-8. Generate the link-signing secret without ever seeing it: `openssl rand -base64 48 | tr -d '\n' | vercel env add EMAIL_LINK_SECRET production`.
-9. Put `LOOPS_API_KEY`, `LOOPS_PRODUCT_UPDATES_LIST_ID` and the three `LOOPS_TX_*` IDs into Vercel (Production). Leave `FEATURE_LIFECYCLE_EMAIL` off until F25 is merged and migrations 160–161 are applied.
+8. Generate the link-signing secret without ever seeing it: `openssl rand -base64 48 | tr -d '\n' | npx wrangler secret put EMAIL_LINK_SECRET`.
+9. Put `LOOPS_API_KEY`, `LOOPS_PRODUCT_UPDATES_LIST_ID` and the three `LOOPS_TX_*` IDs onto the production Worker as secrets. Leave `FEATURE_LIFECYCLE_EMAIL` off until F25 is merged and migrations 160–161 are applied.
 
 **Check it works.** F25 live checks E1–E6 (§10): send each test email to yourself, sign up a new account and see the contact and `signed_up` event in Loops, toggle Product updates, click an unsubscribe link.
 
@@ -150,7 +150,7 @@ Recommended order: **start the Google Analytics client now** (its review is the 
    - **Personal settings → Personal API keys → Create**, scope limited to source-map / error-tracking write → `POSTHOG_CLI_TOKEN` (secret).
    - The project's environment ID (shown in Project settings) → `POSTHOG_CLI_ENV_ID`.
    - `POSTHOG_CLI_HOST=https://eu.posthog.com` and `POSTHOG_SOURCEMAPS=true`.
-7. Put all of these in Vercel. Use the **preview** project's key for the Preview environment and the production key for Production. Leave `FEATURE_PRODUCT_ANALYTICS` off until F26 is merged and migration 165 is applied.
+7. Set all of these for the production Worker only: runtime values as Worker secrets, and the `NEXT_PUBLIC_*` and `POSTHOG_CLI_*` / `POSTHOG_SOURCEMAPS` values in the shell that runs the build. The dev Worker carries no analytics credentials (`AGENTS.md`). Leave `FEATURE_PRODUCT_ANALYTICS` off until F26 is merged and migration 165 is applied.
 
 **Check it works.** F26 live checks T1–T5 (§10), first on a preview: no events before consent; after "Share analytics", a `$pageview` with a UUID workspace group and no `brand_key`; no email or name on persons; a test error with a readable stack and empty message.
 
@@ -160,18 +160,18 @@ Recommended order: **start the Google Analytics client now** (its review is the 
 
 | Value | Where | Secret? |
 |---|---|---|
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Vercel | No |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Worker secret and build shell | No |
 | Turnstile secret key | Supabase → Attack Protection only | **Yes** |
-| `GA4_GOOGLE_CLIENT_ID` | Vercel | No |
-| `GA4_GOOGLE_CLIENT_SECRET` | Vercel | **Yes** |
-| `GA4_OAUTH_REDIRECT_URI` | Vercel | No |
+| `GA4_GOOGLE_CLIENT_ID` | Worker secret | No |
+| `GA4_GOOGLE_CLIENT_SECRET` | Worker secret | **Yes** |
+| `GA4_OAUTH_REDIRECT_URI` | Worker secret | No |
 | Google sign-in client ID and secret (F24) | Supabase → Providers → Google only | Secret: **yes** |
-| `LOOPS_API_KEY` | Vercel | **Yes** |
-| `LOOPS_PRODUCT_UPDATES_LIST_ID`, `LOOPS_TX_SCAN_FINISHED_ID`, `LOOPS_TX_SCHEDULE_SKIPPED_ID`, `LOOPS_TX_SPEND_CAP_ID` | Vercel | No |
-| `EMAIL_LINK_SECRET` | Vercel (generated by the piped command) | **Yes** |
-| `NEXT_PUBLIC_POSTHOG_KEY`, `POSTHOG_PROJECT_KEY`, `POSTHOG_HOST` | Vercel | No |
-| `POSTHOG_CLI_TOKEN` | Vercel | **Yes** |
-| `POSTHOG_CLI_ENV_ID`, `POSTHOG_CLI_HOST`, `POSTHOG_SOURCEMAPS` | Vercel | No |
+| `LOOPS_API_KEY` | Worker secret | **Yes** |
+| `LOOPS_PRODUCT_UPDATES_LIST_ID`, `LOOPS_TX_SCAN_FINISHED_ID`, `LOOPS_TX_SCHEDULE_SKIPPED_ID`, `LOOPS_TX_SPEND_CAP_ID` | Worker secret | No |
+| `EMAIL_LINK_SECRET` | Worker secret (generated by the piped command) | **Yes** |
+| `NEXT_PUBLIC_POSTHOG_KEY`, `POSTHOG_PROJECT_KEY`, `POSTHOG_HOST` | Worker secret; `NEXT_PUBLIC_POSTHOG_KEY` also in the build shell | No |
+| `POSTHOG_CLI_TOKEN` | Build shell | **Yes** |
+| `POSTHOG_CLI_ENV_ID`, `POSTHOG_CLI_HOST`, `POSTHOG_SOURCEMAPS` | Build shell | No |
 
 Feature switches (`FEATURE_GOOGLE_SIGN_IN`, `FEATURE_GA4`, `FEATURE_LIFECYCLE_EMAIL`, `FEATURE_PRODUCT_ANALYTICS`) stay off until the matching feature is merged and its migrations are applied. Creating the accounts early is safe: with the switches off, nothing is sent anywhere.
 

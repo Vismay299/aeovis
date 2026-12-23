@@ -3,7 +3,7 @@
 > <!-- doc-status -->
 > **Status: LIVE.** How this folder works. Read the status header on any plan before acting on it.
 
-This folder contains implementation plans, design decisions, and feature specifications for the AEO (AnswerRank) project.
+This folder is empty apart from this README: every older plan was deleted on 20 December 2026. New work is specified in `features/` (see `features/README.md`), not here.
 
 ## Status headers — mandatory
 
@@ -26,12 +26,8 @@ shipped:
 
 This exists because four documents claimed design authority at once with no
 supersession markers between them, so "what does the design say" had four
-answers and no way to choose. `DESIGN.md` is the live one; the others now say so
-themselves.
-
-`2026-08-29-rebuild-roadmap.md` is **generated** by
-`node .claude/orchestration/orchestrate.mjs render` and carries its header
-automatically. Never hand-edit it — edits belong in the ledger.
+answers and no way to choose. `DESIGN.md` is the live one; the others have
+since been deleted.
 
 ## Closing an item
 
@@ -42,10 +38,7 @@ A checkbox is not evidence. An item is closed when, **in the same commit**:
 3. the acceptance criterion was exercised — not read, not reasoned about, run.
 
 If the criterion could not be exercised in the environment at hand, the item is
-**blocked with the reason**, not closed. A skip is not a success. This is the
-rule the whole R0–R6 rebuild exists to install, and the orchestration CLI
-enforces it mechanically: `orchestrate.mjs` refuses to close a task without a
-passing verification and at least one citation that resolves to a real file.
+**blocked with the reason**, not closed. A skip is not a success.
 
 ## Purpose
 
@@ -59,8 +52,8 @@ passing verification and at least one citation that resolves to a real file.
 ```
 docs/plans/
 ├── README.md
-├── 2026-07-05-mvp-implementation-plan.md          ← large efforts
-└── 2026-07-10-add-competitor-input.md             ← smaller features
+├── YYYY-MM-DD-large-effort.md                     ← large efforts
+└── YYYY-MM-DD-small-feature.md                    ← smaller features
 ```
 
 ### Recommended Conventions
@@ -75,11 +68,8 @@ docs/plans/
 
 ## Current Plans
 
-| Plan | Description |
-|------|-------------|
-| [2026-07-05-mvp-implementation-plan.md](./2026-07-05-mvp-implementation-plan.md) | Full review of the MVP Implementation Document against the existing Next.js prototype. Includes grilling questions, gaps analysis, and a detailed spec for refining the document. |
-| [2026-07-06-visibility-score-accuracy-roadmap.md](./2026-07-06-visibility-score-accuracy-roadmap.md) | Roadmap for multi-signal visibility score accuracy (pre–AIO-only pivot). |
-| [2026-07-10-aio-only-branch-fix-plan.md](./2026-07-10-aio-only-branch-fix-plan.md) | Step-by-step fix plan for AIO-only logic on `updated-logic-july10` (gates, coverage, normalize, denominators, branded reuse, tests) — brand-agnostic. |
+None. Open work is tracked in `features/` and in
+[`docs/audits/2026-10-16/REPAIR-BACKLOG.md`](../audits/2026-10-16/REPAIR-BACKLOG.md).
 
 ## How to Create a New Plan
 
@@ -96,7 +86,7 @@ docs/plans/
 
 ## Related Documentation
 
-- Main MVP Implementation Document: `../aeo-visibility-tracker-mvp-implementation-document-v1.md`
+- Feature specs and their build status: `../../features/README.md`
 - See also the root `README.md` for getting started.
 
 ---

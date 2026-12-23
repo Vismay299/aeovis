@@ -1,7 +1,7 @@
 # F26 — Product analytics and error tracking (PostHog)
 
 > <!-- doc-status -->
-> **Status: LIVE.** Implementation spec. Not built yet.
+> **Status: LIVE.** Implementation spec. Built: the code is in the repository. Any unticked box below is an owner-run live check, not unbuilt work.
 
 | Field | Value |
 |---|---|
@@ -33,7 +33,7 @@ Perceev learns which features customers use and where they fail, without ever co
 10. **Tool instrumentation.** Every MCP tool handler is wrapped: an event `mcp:tool_call { tool, success, error_code, client_id, source, turn_id, duration_ms, project_id, row_count, quota_remaining }`; exceptions reported when their code is reportable; output-schema mismatches re-validated and reported with issue paths only, because the SDK would otherwise hide them (`openseo:src/server/mcp/instrumentation.ts:30-204`; test `instrumentation.test.ts`). Expected codes (unauthenticated, rate limited, validation, not found, credits, upstream outages) are not reported (`openseo:src/shared/error-codes.ts:31-61`).
 11. **Event naming** is `area:action` with snake_case (`auth:sign_in_submit`, `onboarding:step_viewed`, `site_audit:start`, `report:public_view`); sign-up completion is a server event because Google sign-ups end in a full-page redirect (`openseo:src/server/auth/sign-up-analytics.ts:9-46`).
 
-## 3. What Perceev has today
+## 3. What Perceev had before F26 (baseline when this spec was written)
 
 - **No product analytics or error tracking.** `src/shared/analytics/` holds AI-visibility metrics, not product telemetry (conventions §12). There is no `src/instrumentation.ts`; `next.config.mjs` has headers, a redirect and file tracing only, no rewrites and no CSP (`next.config.mjs:4-29`).
 - **Privacy policy** (`src/app/privacy/page.jsx:52-65`) mentions hosting, authentication and database providers and AI model providers; nothing about analytics, cookies for analytics or error reporting.
@@ -81,7 +81,7 @@ Perceev learns which features customers use and where they fail, without ever co
 - Event registry with typed properties for F01–F27 and existing Perceev surfaces; validation guard.
 - Server capture (`posthog-node`), browser capture (`posthog-js`), sanitiser, consent model (cookie + account), banner, Settings → Privacy, `AnalyticsConsentSwitch` for F27.
 - Error capture: `onRequestError`, `toErrorResponse` and job-runner reporters, portal error boundary, client exceptions after consent, stale-build suppression.
-- Source-map upload for browser chunks on Vercel builds.
+- Source-map upload for browser chunks on production builds.
 - Tool-registry instrumentation (`tool:call`, error and output-mismatch reports).
 - Wiring every feature's no-op sink; emitting the events of F03, F07–F12 and existing pages that have no sink.
 - `/ingest` rewrite, migration 165, privacy policy section, env names, owner runbook.
@@ -664,14 +664,14 @@ Fixtures contain fictional values (`acme.test`, `owner@example.test`, `phc_qa_pl
 
 ## 10. Rollout and rollback
 
-**Env names:** §6.2.10. `NEXT_PUBLIC_POSTHOG_KEY` and `POSTHOG_PROJECT_KEY` are PostHog's public project key; `POSTHOG_CLI_TOKEN` is a personal API key with source-map write scope (secret; Vercel only, piped, never printed).
+**Env names:** §6.2.10. `NEXT_PUBLIC_POSTHOG_KEY` and `POSTHOG_PROJECT_KEY` are PostHog's public project key; `POSTHOG_CLI_TOKEN` is a personal API key with source-map write scope (secret; build shell only, piped, never printed).
 
 **Defaults:** flag off in production; no key → nothing loads; every user undecided → nothing identified is sent.
 
 **Owner steps:**
 1. Apply migration 165.
 2. Create a PostHog project in the **EU cloud**; Project settings → turn on "Discard client IP data"; disable session replay, surveys, heatmaps and autocapture in project settings (belt and braces; the client also disables them).
-3. Vercel Production env: `NEXT_PUBLIC_POSTHOG_KEY`, `POSTHOG_PROJECT_KEY`, `POSTHOG_HOST=https://eu.i.posthog.com`; for source maps `POSTHOG_SOURCEMAPS=true`, `POSTHOG_CLI_TOKEN`, `POSTHOG_CLI_ENV_ID`, `POSTHOG_CLI_HOST=https://eu.posthog.com`.
+3. Production Worker (runtime values as secrets; `NEXT_PUBLIC_*`, `POSTHOG_CLI_*` and `POSTHOG_SOURCEMAPS` in the build shell): `NEXT_PUBLIC_POSTHOG_KEY`, `POSTHOG_PROJECT_KEY`, `POSTHOG_HOST=https://eu.i.posthog.com`; for source maps `POSTHOG_SOURCEMAPS=true`, `POSTHOG_CLI_TOKEN`, `POSTHOG_CLI_ENV_ID`, `POSTHOG_CLI_HOST=https://eu.posthog.com`.
 4. `FEATURE_PRODUCT_ANALYTICS=on` on a **preview** first; run T1–T5; then production.
 5. On an account deletion whose automatic person-delete logged `[telemetry] person delete failed` (§6.7): PostHog → Persons → search the user id → Delete.
 
@@ -686,7 +686,7 @@ Fixtures contain fictional values (`acme.test`, `owner@example.test`, `phc_qa_pl
 3. **`posthog-js` option names** (`defaults`, `disable_surveys`, `person_profiles`) depend on the installed version. *Default:* pin OpenSEO's `^1.395.0`, which supports all listed options; the init-options test fails loudly if an option is renamed.
 4. **Server stack traces are minified** (no server source maps). *Default:* accept; route templates and job kinds locate most errors.
 5. **`@posthog/cli` command and env names** (`sourcemap inject/upload`, `POSTHOG_CLI_TOKEN`, `POSTHOG_CLI_ENV_ID`, `POSTHOG_CLI_HOST`) are taken from OpenSEO's script and PostHog's CLI conventions. *Default:* the script fails soft (exit 0, maps deleted), so a mismatch never breaks deploys; T4 detects it.
-6. **Build time** grows by the inject/upload step when enabled. *Default:* only on Vercel production builds with `POSTHOG_SOURCEMAPS=true`.
+6. **Build time** grows by the inject/upload step when enabled. *Default:* only on production builds with `POSTHOG_SOURCEMAPS=true`.
 7. **F11/F12 event names** change from underscores to the colon form. *Default:* registry uses `prompt_explorer:*` and `question_history:*`; those features emit nothing before F26, so no history is lost.
 8. **`skipTrailingSlashRedirect: true` is global**, not `/ingest`-scoped: it changes trailing-slash handling for the marketing site too, and `productionBrowserSourceMaps` leaves `//# sourceMappingURL` comments pointing at maps the upload script deletes. *Default:* accept both (PostHog's ingest paths need the first; the second is a devtools-only 404); P2.T3.S1 re-runs the public-site redirect and sitemap tests.
 9. **Onboarding events before the Preferences step** sit in the client buffer and are lost if the wizard does a full page load before consent is given. *Default:* accept; the anonymous `auth:sign_up_completed` and `onboarding:completed` counters carry the funnel heads, so per-step numbers are read as a lower bound.

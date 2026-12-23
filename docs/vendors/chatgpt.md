@@ -1,10 +1,10 @@
 # Vendor notes — ChatGPT / OpenAI
 
 > <!-- doc-status -->
-> **Status: LIVE** for the API path
-> ([`src/shared/engines/openai.js`](../../src/shared/engines/openai.js)), but
-> **NOT DEPLOYED**: `OPENAI_API_KEY` is unconfigured, so the engine is skipped.
-> The **UI** path is the R1.4 target and does not exist yet.
+> **Status: LIVE** as notes on the direct OpenAI adapter
+> ([`src/shared/engines/openai.js`](../../src/shared/engines/openai.js)). It is
+> **not a measured-answer route**: since 19 December 2026 ChatGPT answers are
+> collected only through DataForSEO ([`dataforseo.md`](./dataforseo.md)).
 
 **Date:** 2026-09-02 · **Task:** R6.3.1
 

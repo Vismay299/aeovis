@@ -1,7 +1,7 @@
 # F10 — Customer scheduling
 
 > <!-- doc-status -->
-> **Status: LIVE.** Implementation spec. Not built yet.
+> **Status: LIVE.** Implementation spec. Built: the code is in the repository. Any unticked box below is an owner-run live check, not unbuilt work.
 
 | Field | Value |
 |---|---|
@@ -36,11 +36,11 @@ Workspace owners choose daily, weekly or monthly scans (optionally at a time and
 - **`scan_schedules`** (`supabase/migrations/005_analytics_platform.sql:84-96`): `brand` (primary key = workspace key), `display_name`, `cadence` (`72h | daily | weekly | off`, no CHECK), `enabled` (column default true; product default false), `engines`, `geo`, `prompt_target`, `last_run_at`, `next_run_at`; due index `scan_schedules_next_run_idx` (`:117`). Customers can read their row (`supabase/migrations/023_customer_auth_and_tenant_rls.sql:138-162`). The scan worker registers a disabled row after a brand's first scan ("scheduling is opt-in", `src/server/workers/scanWorker.js:1367-1415`).
 - **Operator route** `GET/PUT /api/brands/[brand]/schedule` (`src/app/api/brands/[brand]/schedule/route.js:1-139`) with `validateScheduleBody`, `applyInsertDefaults`, `applyNextRunAt` (`src/shared/brandAnalyticsApi.js`); operator-gated.
 - **Durable windows** (`supabase/migrations/032_durable_schedule_windows.sql:4-59`): `measurement_windows` (`started | missed | overlap | blocked | finalized`, reason, job id, panel and context snapshot); `enqueue_measurement_window(brand, now)` locks the schedule, records elapsed windows as `missed` with one catch-up, records `overlap` for an active scan and `blocked reviewed_panel_required` without an approved panel, otherwise creates the scan job with the frozen panel and advances `next_run_at` in the same transaction; a trigger finalizes the window when the job ends. Steps: daily 1 day, weekly 7 days, anything else 72 hours.
-- **Tick:** `runSchedulerTick` (`src/server/workers/scanWorker.js:3308-3352`) calls `enqueue_measurement_window` for each due schedule from `listDueSchedules` (`src/server/db/analytics.js:838`) and kicks the first chunk. It runs from `/api/scan/worker`, whose Vercel cron fires once a day at 00:00 UTC (`vercel.json`). That cannot honour weekly-at-09:00 or monthly anchors.
+- **Tick:** `runSchedulerTick` (`src/server/workers/scanWorker.js:3308-3352`) calls `enqueue_measurement_window` for each due schedule from `listDueSchedules` (`src/server/db/analytics.js:838`) and kicks the first chunk. It runs from `/api/scan/worker`, whose cron fired once a day at 00:00 UTC when this was written (it is a 10-minute Cloudflare cron trigger now). A once-a-day cron could not honour weekly-at-09:00 or monthly anchors.
 - **R11 policy helpers** (`src/server/continuousMeasurement.js:1-379`): bounded catch-up, overlap policy, spend-cap blocking, soak evaluation (≥ 95 % per surface, no day below 90 %), operational health.
 - **History UI:** the measurement page lists `measurement_windows` ("Scheduled opportunities", fix branch card) from `GET /api/customer/measurement` (`src/app/api/customer/measurement/route.js:20-33`).
 - **P0 controls:** `claim_probe_dispatch` refuses every observation while dispatch is paused unless the job's workspace is in the one-brand allowlist (`supabase/migrations/035_scoped_provider_rollout.sql:27-32`). A scheduled scan started while paused would create a job whose every observation is blocked.
-- **R11 status** (`docs/audits/2026-10-16/REPAIR-BACKLOG.md:695-745`): durable claims and bounded catch-up done; "R11.1b Keep customer scheduling opt-in; show enabled/off/paused and next due/last successful measurement separately" open; the seven-day soak (840 observations, R11-15..18) not started.
+- **R11 status** (`docs/audits/2026-10-16/REPAIR-BACKLOG.md:695-745`): durable claims and bounded catch-up done; "R11.1b Keep customer scheduling opt-in; show enabled/off/paused and next due/last successful measurement separately" ticked on 20 December 2026 (this feature built it); the seven-day soak (840 observations, R11-15..18) not started.
 - **Must not break:** operator schedules and the daily cron path; `enqueue_measurement_window` semantics for operator rows; `measurement_windows` history and its finalize trigger; `scan_jobs_one_running_per_workspace`.
 
 ## 4. Target behaviour and acceptance criteria

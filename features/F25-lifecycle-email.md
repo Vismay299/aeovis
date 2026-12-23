@@ -1,7 +1,7 @@
 # F25 — Lifecycle email (Loops): milestones, onboarding drip, notifications, preferences
 
 > <!-- doc-status -->
-> **Status: LIVE.** Implementation spec. Not built yet.
+> **Status: LIVE.** Implementation spec. Built: the code is in the repository. Any unticked box below is an owner-run live check, not unbuilt work.
 
 | Field | Value |
 |---|---|
@@ -597,14 +597,14 @@ Fixtures are recorded by hand from Loops' public API documentation shapes, with 
 
 ## 10. Rollout and rollback
 
-**Env names:** `FEATURE_LIFECYCLE_EMAIL`, `LOOPS_API_KEY`, `LOOPS_PRODUCT_UPDATES_LIST_ID`, `LOOPS_TX_SCAN_FINISHED_ID`, `LOOPS_TX_SCHEDULE_SKIPPED_ID`, `LOOPS_TX_SPEND_CAP_ID`, `EMAIL_LINK_SECRET`. Values go into Vercel by piping from the owner's local file (CLAUDE.md), never printed.
+**Env names:** `FEATURE_LIFECYCLE_EMAIL`, `LOOPS_API_KEY`, `LOOPS_PRODUCT_UPDATES_LIST_ID`, `LOOPS_TX_SCAN_FINISHED_ID`, `LOOPS_TX_SCHEDULE_SKIPPED_ID`, `LOOPS_TX_SPEND_CAP_ID`, `EMAIL_LINK_SECRET`. Values go onto the production Worker as secrets (`wrangler secret put`, piped from the owner's local file), never printed.
 
 **Defaults:** flag off in production; periodics enqueue nothing while off; existing users have no preferences row (defaults apply); no backfill emails (sweeps look back 30 minutes only; milestone sweeps update contact properties for existing members but never send a drip, which starts only from `signed_up`).
 
 **Owner steps:**
 1. Apply migrations 160 and 161.
 2. In Loops: verify the sending domain; create the mailing list "Product updates" (id → `LOOPS_PRODUCT_UPDATES_LIST_ID`); create the three transactional templates from §6.4 with exactly those variable names (ids → `LOOPS_TX_*`); create contact properties `workspaceCreated`, `firstScanCompleted`, `scheduleSet`, `gscConnected`, `auditRun`, `draftApproved`, `assistantUsed` (boolean) and `workspaceCount` (number); create the Loop "Perceev onboarding" triggered by event `signed_up` with D1–D7 (leave D5/D7 paused until F18/F22 are enabled for most workspaces); create an API key.
-3. Set the env vars in Vercel (Production), generate `EMAIL_LINK_SECRET` with `openssl rand -base64 48 | tr -d '\n' | vercel env add EMAIL_LINK_SECRET production` (the value is never shown).
+3. Set the env vars as secrets on the production Worker, and generate `EMAIL_LINK_SECRET` with `openssl rand -base64 48 | tr -d '\n' | npx wrangler secret put EMAIL_LINK_SECRET` (the value is never shown).
 4. `FEATURE_LIFECYCLE_EMAIL=on` → redeploy.
 5. Run E1–E6.
 

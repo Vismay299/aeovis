@@ -16,8 +16,8 @@ file or a cron entry at HEAD:
 
 | Trigger | Chain |
 |---|---|
-| Cron `/api/content/worker` (`vercel.json`) | `route.js:7` → `contentWorker.js:265` `runResearch` → `steps/research.js:3,24` → `scrapeSite` |
-| Cron `/api/scan/worker` (`vercel.json`) | `route.js:5` → `scanWorker.js:2006` `runScanChunk` → `:1060` `runSourcingPhase` → `:652` `sourceUnbrandedQueries` → `:655` `generateUnbrandedPrompts` → `promptGen.js:175`, calling `scrapeSite` at `promptGen.js:220` |
+| Cron `/api/content/worker` (`CRON_ROUTES` in `cloudflare/worker.ts`) | `route.js:7` → `contentWorker.js:265` `runResearch` → `steps/research.js:3,24` → `scrapeSite` |
+| Cron `/api/scan/worker` (`CRON_ROUTES` in `cloudflare/worker.ts`) | `route.js:5` → `scanWorker.js:2006` `runScanChunk` → `:1060` `runSourcingPhase` → `:652` `sourceUnbrandedQueries` → `:655` `generateUnbrandedPrompts` → `promptGen.js:175`, calling `scrapeSite` at `promptGen.js:220` |
 | HTTP `POST /api/knowledge` (operator-gated) | `src/app/api/knowledge/route.js:8,51` |
 
 ## Contract

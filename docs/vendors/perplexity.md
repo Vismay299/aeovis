@@ -3,7 +3,8 @@
 > <!-- doc-status -->
 > **Status: LIVE** for the API path
 > ([`src/shared/engines/perplexity.js`](../../src/shared/engines/perplexity.js)).
-> The **UI** path is the R1 target and does not exist yet.
+> Answers are collected through this API first, then OpenRouter. The browser
+> **UI** path was never built and the fleet meant to run it is retired.
 
 **Date:** 2026-09-02 · **Revised:** 2026-09-03 · **Task:** R6.3.1
 
@@ -18,8 +19,8 @@
 
 Decision D1 of the rebuild is that the API is not the product surface. `sonar`
 is not what a buyer types into perplexity.ai and reads back, so an API answer
-is evidence about the API. The fleet in [`worker/`](../../worker/README.md)
-exists to drive the real page.
+is evidence about the API. The probe fleet meant to drive the real page was
+never built and was removed on 20 December 2026.
 
 ## API contract — two endpoints, not one
 

@@ -1,7 +1,7 @@
 # F06 — Data tables and export
 
 > <!-- doc-status -->
-> **Status: LIVE.** Implementation spec. Not built yet.
+> **Status: LIVE.** Implementation spec. Built, except the optional phase 4 (list virtualisation). Any other unticked box below is an owner-run live check.
 
 | Field | Value |
 |---|---|

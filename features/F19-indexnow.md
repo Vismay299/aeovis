@@ -1,7 +1,7 @@
 # F19 — IndexNow
 
 > <!-- doc-status -->
-> **Status: LIVE.** Implementation spec. Not built yet.
+> **Status: LIVE.** Implementation spec. Built: the code is in the repository. Any unticked box below is an owner-run live check, not unbuilt work.
 
 | Field | Value |
 |---|---|
@@ -512,7 +512,7 @@ No test reaches the network: `safeFetch` and `fetchImpl` are injected; browser t
 | 1 | F01's `safeFetch` may throw on a 3xx when `maxRedirects` is 0, which would hide `moved`/`redirects`. | P1.T1.S2 asserts and, if needed, adds the unfollowed-3xx behaviour for `maxRedirects: 0` only. Requested change to conventions §5 (F01 contract). |
 | 2 | OpenSEO left out "submit these pages" on audits because it encourages resubmitting the whole site. | Kept, with no pre-selection, only loaded and indexable pages, an explicit confirmation above 100 URLs, a 10-minute per-URL cooldown and a 10,000 URLs/day cap. |
 | 3 | F18 is not written; its tab and action hosting is defined here (§6.6.3). | F18 should own `tabs.ts` and `pageActions.ts` with these exact types; otherwise F19 phase 3 adds them. |
-| 4 | Shared hosting IPs (Vercel) may be rate-limited by Bing regardless of the site. | Fallback to Yandex then Yep (each shares submissions), as OpenSEO does on Cloudflare. |
+| 4 | Shared hosting IPs (Cloudflare Workers) may be rate-limited by Bing regardless of the site. | Fallback to Yandex then Yep (each shares submissions), as OpenSEO does on Cloudflare. |
 | 5 | Recently-submitted detection covers only the first 100 URLs stored per host row. | Accepted: bulk submissions above 100 URLs are rare and still capped per day. |
 | 6 | Workspaces with a website on a subpath or a platform domain (for example `shop.example.myshopify.com`) cannot host root files. | The settings copy says builders usually can't add root files; submissions then fail with the "missing" message. No `keyLocation` support (protocol limits it to its own directory). |
 | 7 | The content offer appears only right after publication. | Accepted for v1; already-published pages can be submitted from settings. |

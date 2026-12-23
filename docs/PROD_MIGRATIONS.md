@@ -120,7 +120,7 @@ cited by symbol).
 ## Standing rule 4 — run the SQL with the merge, never after
 
 > 4. Run the SQL with the merge, never after.
-> — `docs/plans/2026-08-29-rebuild-roadmap.md:18`
+> — standing rule 4 of the R0–R6 rebuild (its roadmap was deleted on 20 December 2026)
 
 This repository has paid for ignoring it twice. The table below is the reason
 the rule is checkable: it names, per migration, the shipped code path that
@@ -134,24 +134,20 @@ migrations did not, this is where you look to predict the symptom.**
 | `003` | agent config + provenance snapshot | `/api/agents` | Agent create/read fails; `content_jobs.agent_*` writes fail |
 | `004` | knowledge blocks + custom pipelines | `/api/knowledge` | Knowledge routes fail; agent `pipeline`/`block_config` writes fail |
 | `005` | `src/server/db/analytics.js` (analytics tables), `scan_jobs.checkpoint`/`heartbeat_at` | the scan pipeline and every dashboard trend | Chunked probing cannot checkpoint; rescue cannot see staleness; all trends empty |
-| `006` | `acquireLease("content_jobs", …)` at `src/app/api/content/worker/route.js:55` and `src/shared/content/contentWorker.js:169`; `content_runs` writes at `src/server/db/content.js:342` | cron `/api/content/worker` (`vercel.json`, `30 0 * * *`) | Content jobs lose single-flight — two executions race one row, each spending a full per-item cost cap |
+| `006` | `acquireLease("content_jobs", …)` at `src/app/api/content/worker/route.js:55` and `src/shared/content/contentWorker.js:169`; `content_runs` writes at `src/server/db/content.js:342` | cron `/api/content/worker` (Cloudflare cron trigger, every 10 minutes; `cloudflare/worker.ts`) | Content jobs lose single-flight — two executions race one row, each spending a full per-item cost cap |
 | `007` | `DUPLICATE_SCAN_INDEX` at `src/server/duplicateScan.js:19`, caught in `src/server/db.js` (`createScanJob`) | `POST /api/scan` | The duplicate-scan TOCTOU reopens; each duplicate spends a full Bright Data + LLM budget |
 | `008` | `recordCronTick` / `getCronTicks`, `src/server/db/analytics.js:555` and `:571` | cron `/api/scan/worker:279`, cron `/api/content/worker:91`, read by `/api/health:48` | `/api/health` cannot answer "did the cron fire"; heartbeat writes warn and return `null` |
 | `009` | `incrementScanRateLimit`, `src/server/db/analytics.js:523`; `checkScanRateLimit` at `src/server/rateLimit.js:332` | `POST /api/scan` | The anonymous free scan has no cap at all |
-| `010` | `src/server/probeQueue.js` and the fleet's copy `worker/src/lib/queue.js` | **nothing deployed** — see below | No observable symptom today |
+| `010` | nothing — `src/server/probeQueue.js` and the fleet in `worker/` were deleted on 20 December 2026 | **nothing**; see below | No observable symptom today |
 | `011` | `openScanRun`/`closeScanRun`, `src/server/scanRuns.js:223`/`:280`, imported by `src/server/workers/scanWorker.js`; `RUN_OUTCOMES` at `src/app/api/scan/worker/route.js:12` | `POST /api/scan`, `/api/scan/[job_id]/status`, cron `/api/scan/worker` | The chunk worker's ledger writes fail; a measured-zero pass and a never-ran pass become indistinguishable again |
 | `012` | `claim_scan_job_attempt` RPC, called from `src/server/workers/scanWorker.js` (grep `claimJobAttempt`) | same three entry points as 011 | A poison job is resumed forever by the cron sweep, spending real vendor budget every tick |
 | `013` | `sov_state`/`sov_state_reason` on every row `buildMetricsRows` produces (`src/shared/analytics/rollup.js`), written verbatim by `upsertBrandMetricsDaily` (`src/server/db/analytics.js`) | scan finalize (cron `/api/scan/worker`), `scripts/backfill-analytics.mjs`, read by `GET /api/brands/[brand]/metrics` | **Every scan finalize fails its `brand_metrics_daily` upsert with PostgREST `PGRST204` ("column sov_state ... does not exist")** — the upsert passes the row object through unfiltered, so this is a hard failure, not a dropped field |
 
 **Two honest gaps in that table.**
 
-1. **`010` is required by nothing that runs.** `git grep probeQueue -- src worker`
-   at `1a5ed81` returns only its own test, comments in `src/server/liveDbGate.js` /
-   `src/server/workerIsolation.test.mjs`, and the deliberate copy in
-   `worker/src/lib/queue.js`. The fleet in `worker/` is not deployed —
-   `011_scan_runs.sql:373` says so in the file ("the fleet is not deployed until
-   R1.3 lands a real adapter"). So a database missing 010 will look perfectly
-   healthy. There is no behavioural check for it; the catalog query below is the
+1. **`010` is required by nothing that runs.** Its only callers, the probe
+   queue module and the fleet in `worker/`, were deleted on 20 December 2026.
+   So a database missing 010 will look perfectly healthy. There is no behavioural check for it; the catalog query below is the
    only one there is.
 2. **`006`'s `scan_jobs.lease_owner` / `scan_jobs.lease_expires_at` are still
    unwritten.** `006_agent_control_plane.sql:22-23` says they are added so that
@@ -1142,12 +1138,9 @@ its SQL never was).
 ## `021_prompt_results_evidence.sql`
 
 **NOT YET APPLIED to production (`nggyizuwqepxaqnpcqqj`).** Written for R1.5.2;
-the operator applies it. Nothing in the app depends on the columns existing
-before that: until the fleet reports evidence there is nothing to write, and the
-producer side (the R1.3/R1.4 adapters) is unbuilt. What *does* break if the code
-ships and the SQL does not is the fleet ingest the moment a real adapter starts
-posting — PostgREST answers `PGRST204` for an unknown column and
-`POST /api/internal/probe-results` returns 502 for the whole batch, loudly.
+the operator applies it. Nothing in the app depends on the columns existing:
+the browser fleet that would have written them, and its ingest route
+`POST /api/internal/probe-results`, were deleted on 20 December 2026.
 
 **No pre-check is owed.** The file is five `ADD COLUMN IF NOT EXISTS` on
 `prompt_results` with no `DEFAULT`, no `NOT NULL`, no constraint and no index:
@@ -1170,9 +1163,8 @@ SELECT a.attname, format_type(a.atttypid, a.atttypmod) AS type
 
 Pre-019 rows and every v1 scan-worker row keep all five NULL, which is correct
 and is not a backfill candidate: no evidence was ever captured for them, and a
-path written after the fact would point at nothing. The writer
-(`toPromptResultRow` in `src/app/api/internal/_lib/probeResultContract.js`)
-stores NULL rather than `''` for the same reason.
+path written after the fact would point at nothing. The only writer, the
+fleet's ingest route, is gone, so nothing writes these columns now.
 
 ---
 
@@ -1181,20 +1173,19 @@ stores NULL rather than `''` for the same reason.
 **NOT YET APPLIED to production (`nggyizuwqepxaqnpcqqj`).** Written for
 R1.2.23(a); the operator applies it.
 
-**What is true until it is applied:** `scan_runs` keeps growing. Measured on the
-live project 2026-09-22 — 20,399 `probe-fleet` rows, the twelve most recent one
-per ~10.4 s, all `phase = 'idle'`/`outcome = 'noop'`, i.e. ~8,250 rows/day on a
-FREE 500 MB project. The nightly cron `GET /api/scan-runs/retention` will answer
-**500** with `deleted: null` and a reason naming the missing function. That is
-the intended behaviour: an unapplied migration must not read as "0 rows to
-delete", which is exactly what a healthy, already-pruned table reports.
+**What is true until it is applied:** the nightly cron
+`GET /api/scan-runs/retention` will answer **500** with `deleted: null` and a
+reason naming the missing function. That is the intended behaviour: an
+unapplied migration must not read as "0 rows to delete", which is exactly what
+a healthy, already-pruned table reports. The `probe-fleet` rows this sweep was
+written for (20,399 on 2026-09-22) stopped accumulating when the fleet was
+retired.
 
-**No pre-check is owed, and it is safe to run while the fleet is running.** The
-file creates one partial index and one function and nothing else — no `ALTER`,
-no data change, and creating the function deletes nothing. The index build is a
-plain `CREATE INDEX` (not `CONCURRENTLY`, which Postgres refuses inside the
-runner's per-file transaction); at ~20k rows it is milliseconds, shorter than
-one fleet poll.
+**No pre-check is owed.** The file creates one partial index and one function
+and nothing else — no `ALTER`, no data change, and creating the function
+deletes nothing. The index build is a plain `CREATE INDEX` (not
+`CONCURRENTLY`, which Postgres refuses inside the runner's per-file
+transaction); at ~20k rows it is milliseconds.
 
 | Creates | Applied ⇔ |
 |---|---|
@@ -1236,8 +1227,9 @@ Both live in the SQL, not in a call site:
 The function also refuses a cutoff inside the last 7 days, and a `p_limit`
 outside 1...50000, by raising — never by returning 0.
 
-**After applying, confirm the cron exists** in the Vercel project:
-`/api/scan-runs/retention` at `30 3 * * *` (`vercel.json`), half an hour after
+**After applying, confirm the cron exists:** `/api/scan-runs/retention` at
+`30 3 * * *` (`triggers.crons` in `wrangler.jsonc`, routed by `CRON_ROUTES` in
+`cloudflare/worker.ts`), half an hour after
 the evidence sweep so the two never share a window. The route is `SELF_GATED`
 in `src/server/operatorPerimeter.js` and authenticates with `CRON_SECRET` only.
 
@@ -1364,8 +1356,6 @@ than none:
   spirit.
 - `src/server/migrationsLedger.test.mjs`, `src/server/migrationsRunner.test.mjs` — the
   guards that stop `EXPECTED_OBJECTS` going stale again (finding C10).
-- `docs/plans/2026-08-29-rebuild-roadmap.md:13-25` — the eleven standing rules,
-  of which rule 4 is the one this file serves.
 
 
 ## Customer UAT repairs: migrations 024–026

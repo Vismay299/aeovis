@@ -10,13 +10,12 @@ Asia/Kolkata. No production migration or deployment is performed by these checks
 ## Reproduce engineering checks
 
 Use a clean checkout with full Git history (the documentation tripwire reads it),
-Node 22.22–22.x and both lockfiles. Do not load `.env.local` into acceptance jobs.
+Node 22.22–22.x and the lockfile. Do not load `.env.local` into acceptance jobs.
 
 ```sh
 npm ci
-npm --prefix worker ci
+npx playwright install chromium
 npm test
-npm run fleet:check
 NEXT_PUBLIC_SUPABASE_URL=https://placeholder.supabase.co \
   NEXT_PUBLIC_SUPABASE_ANON_KEY=placeholder-anon-key npm run build
 node node_modules/next/dist/bin/next start -p 3328
@@ -112,9 +111,7 @@ remain separate route families (`/api/content*`, `/api/content-items/*/decision`
 checks. R21-15/16 need actual QA identities and linked observations across these
 boundaries; public browser checks cannot stand in for that acceptance.
 
-The older [engine surface matrix](../contracts/engine-surface-matrix.md) contains
-an explicitly dated historical baseline. Use its current-status addendum and
-source symbols before making operational claims. See
+See
 [production migrations](../PROD_MIGRATIONS.md) for apply/verify procedures; this
 follow-up adds no schema changes and does not assert migration deployment.
 

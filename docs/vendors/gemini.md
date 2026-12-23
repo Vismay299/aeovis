@@ -5,6 +5,8 @@
 > [`src/shared/gemini.js`](../../src/shared/gemini.js), via the
 > `@google/generative-ai` SDK (`^0.24.1`, `package.json:20`; the installed
 > build identifies itself on the wire as `x-goog-api-client: genai-js/0.24.1`).
+> Gemini scan answers do not use this client: since 19 December 2026 they are
+> collected only through DataForSEO ([`dataforseo.md`](./dataforseo.md)).
 
 **Date:** 2026-09-04 · **Task:** R6.3.2, revising R6.3.1 · **Verified at:**
 `b35e387`, having been asserted at `18fa380`, `ef9909b` and `86c1f07` in the

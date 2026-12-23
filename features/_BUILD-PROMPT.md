@@ -26,24 +26,24 @@ Read, in this order, and keep them as the source of truth:
   3. features/README.md                          — dependencies, waves, reserved migration numbers
   4. features/<FEATURE>-*.md                     — the spec; focus on §4 ACs, §6 design, §7 reuse map, §8 Phase <PHASE>
   5. features/_OPEN-ITEMS.md                     — owner decisions (Part B defaults are accepted)
-OpenSEO reference code: ~/.cache/aeovis/open-seo at commit c5f8db19c7ca9e750836b6ed5c8a6491d4f967f4
-(clone it there and check out that commit if missing).
+OpenSEO reference code is needed only when the spec cites `openseo:` paths you must read: clone
+https://github.com/every-app/open-seo outside the repo at commit c5f8db19c7ca9e750836b6ed5c8a6491d4f967f4.
 
 Preflight — STOP and report to the user (do not start any role) if any of these fail:
-  - Every feature in the spec's "Depends on" (and any "requires … merged" note on this phase) is merged into origin/main.
-    Check against origin/main after `git fetch origin` (git log --oneline origin/main), never against the
-    local main branch: it is not updated by merges on GitHub and can be many commits behind.
-  - Earlier phases of this feature are merged (Phase <PHASE> − 1 checkpoint is ticked in the spec on origin/main).
+  - Every feature in the spec's "Depends on" (and any "requires … merged" note on this phase) is merged into origin/dev.
+    Check against origin/dev after `git fetch origin` (git log --oneline origin/dev), never against the
+    local dev branch: it is not updated by merges on GitHub and can be many commits behind.
+  - Earlier phases of this feature are merged (Phase <PHASE> − 1 checkpoint is ticked in the spec on origin/dev).
   - Work in your own git worktree, never in the shared checkout: other sessions use it, and it may sit in a
     synced folder (Google Drive, OneDrive). Put the worktree outside any synced folder, e.g.
     ~/work/aeovis-wt/<feature-lowercase>-p<PHASE> on macOS or C:\work\aeovis-wt\<feature-lowercase>-p<PHASE> on Windows:
       git fetch origin
-      git worktree add <worktree-path> -b feat/<feature-lowercase>-p<PHASE>-<short-name> origin/main
+      git worktree add <worktree-path> -b feat/<feature-lowercase>-p<PHASE>-<short-name> origin/dev
     Then do everything below, and every role's work, inside that worktree. If the path or branch already
     exists, stop and report. `git status` must be clean there.
-  - Confirm the worktree starts from the current origin/main (a stale base builds on old code):
+  - Confirm the worktree starts from the current origin/dev (a stale base builds on old code):
       git fetch origin
-      git merge-base --is-ancestor origin/main HEAD
+      git merge-base --is-ancestor origin/dev HEAD
     It must succeed (exit code 0). If it fails, remove the worktree and branch, then create them again.
   - `npm ci && npm test` passes in the worktree (record the baseline pass count).
 
@@ -78,8 +78,8 @@ Preflight — STOP and report to the user (do not start any role) if any of thes
   write it in the PR body under "Cross-spec requests" and leave it to the owner.
 - COMMITS. Stage explicit paths only (git add <path>…); never git add -A or git add .
   Run git status before every commit; commit nothing you did not change in this session.
-- BEFORE OPENING THE PR: git fetch origin && git rebase origin/main, then rerun npm test, typecheck and build.
-  For package-lock.json conflicts, take main's version and run npm install; never hand-merge it.
+- BEFORE OPENING THE PR: git fetch origin && git rebase origin/dev, then rerun npm test, typecheck and build.
+  For package-lock.json conflicts, take dev's version and run npm install; never hand-merge it.
   For append-only files, keep both sides.
 
 ══════════════════════════════════════════════════════════════
@@ -122,7 +122,7 @@ Run roles in the order of §3. Run at most two roles at the same time, to keep c
 
 [CTO] Chief Technical Officer — reviews, decides, approves
   Runs only after QA PASS.
-  Reviews the full diff (git diff main...HEAD) against: the spec, 00-CONVENTIONS.md, AGENTS.md, the rules in §1.
+  Reviews the full diff (git diff origin/dev...HEAD) against: the spec, 00-CONVENTIONS.md, AGENTS.md, the rules in §1.
   Checks: scope (only this phase), correctness, security (auth, RLS, tenant isolation, SSRF, secrets), cost safety
   (flags off, spend holds, no retries on billed steps), migration safety (idempotent, reserved number, paperwork),
   test quality (tests would fail without the change), code style match, and every SPEC GAP raised.

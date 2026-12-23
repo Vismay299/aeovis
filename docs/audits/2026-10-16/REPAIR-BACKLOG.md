@@ -6,19 +6,17 @@
 Updated: **20 October 2026, Asia/Kolkata**. Historical audited source baseline: `a2c97ddf12e332807c960e776eeae8de4550a210`.
 
 **Implementation status update (20 October 2026):** PR #8 merged the R20 public
-indexing foundation and guarded offline/release harness. The follow-up's
-[current P2 status](../2026-10-20-p2-qualification.md) maps remaining acceptance,
-documentation and qualification work. The plan below remains normative; unchecked
+indexing foundation and guarded offline/release harness. The plan below remains normative; unchecked
 tasks are not evidence that the merged foundation is absent, and automated
 checks do not replace live/database/soak/manual acceptance.
 
-This is the execution specification and current implementation status for 21 repairs. The original audit baseline is historical: its 3,209 passing tests, 30 skipped tests, 120 isolated mock answers and 11 reproduced unwanted behaviors describe that baseline, not today's release. See [the audit](./AUDIT.md) and [reproduction evidence](./adversarial-results.json).
+This is the execution specification and current implementation status for 21 repairs. The original audit baseline is historical: its 3,209 passing tests, 30 skipped tests, 120 isolated mock answers and 11 reproduced unwanted behaviors describe that baseline, not today's release. See the [reproduction evidence](./adversarial-results.json). The audit narrative and the handoff and status notes beside it were deleted on 20 December 2026; what they still owed is listed at the end of this file.
 
 ## Current status: implemented code versus accepted repairs
 
-Verified against merged main `8129fc4`, including PRs [#6](https://github.com/Vismay299/aeovis/pull/6), [#7](https://github.com/Vismay299/aeovis/pull/7), [#8](https://github.com/Vismay299/aeovis/pull/8), [#9](https://github.com/Vismay299/aeovis/pull/9), [#11](https://github.com/Vismay299/aeovis/pull/11), [#12](https://github.com/Vismay299/aeovis/pull/12) and [#13](https://github.com/Vismay299/aeovis/pull/13), plus the current completion follow-on. There are **106 implemented subtasks and 108 open/partial subtasks**. Hosted rollout progress and deployment limits are tracked in [P0 release qualification](./P0-RELEASE-QUALIFICATION.md). **No priority group is release accepted at this checkpoint.** R01–R11 are numbered repairs across P0/P1, not eleven completed P1 tasks.
+Verified against merged main `8129fc4`, including PRs [#6](https://github.com/Vismay299/aeovis/pull/6), [#7](https://github.com/Vismay299/aeovis/pull/7), [#8](https://github.com/Vismay299/aeovis/pull/8), [#9](https://github.com/Vismay299/aeovis/pull/9), [#11](https://github.com/Vismay299/aeovis/pull/11), [#12](https://github.com/Vismay299/aeovis/pull/12) and [#13](https://github.com/Vismay299/aeovis/pull/13), plus the current completion follow-on. As of 20 December 2026 there are **121 implemented subtasks and 85 open/partial subtasks**: fifteen were ticked that day from a static read of the code (each is marked where it appears), and eight retired-fleet subtasks were removed from R12. **No priority group is release accepted at this checkpoint.** R01–R11 are numbered repairs across P0/P1, not eleven completed P1 tasks.
 
-Checkboxes mean an entire implementation subtask is present, not deployed, live qualified or release accepted. Unchecked items may have substantial partial code. The inventory remains 404 named scenarios / 214 implementation subtasks; partial database/browser suites cannot close the full inventory.
+Checkboxes mean an entire implementation subtask is present, not deployed, live qualified or release accepted. Unchecked items may have substantial partial code. The inventory is 404 named scenarios / 206 implementation subtasks (214 before the R12 removal); partial database/browser suites cannot close the full inventory.
 
 | Repair | Priority | Implementation actually present | Work still owed |
 |---|---|---|---|
@@ -33,7 +31,7 @@ Checkboxes mean an entire implementation subtask is present, not deployed, live 
 | R09 | P1 | Calibration tooling/protocol and synthetic tests. | Actual 240-answer adjudicated corpus, held-out evidence, disagreement/leakage review and human sign-off. No real corpus or qualification is invented. |
 | R10 | P1 | Full frozen context through sourcing, durable dispatch and adapters; accurate model unknowns; context-aware comparison refusal and explicit unverified egress. | Complete outgoing capability validation, all market/browser tests and real non-India qualification. Unsupported city/egress controls are not advertised. |
 | R11 | P1 | Actual SQL window/job enqueue transaction, immutable panel/context, bounded catch-up, overlap/block records, finalization trigger and history UI. Concurrent database enqueue tested. | Full schedule settings/measurement alert integration, fault/rollout acceptance and seven real elapsed days. **Acceptance soak has not started**; a short canary is not the required 840-observation window. |
-| R12 | P1 | API/Google methods remain explicitly separate. Consumer fleet stub still refuses. | Actual consumer adapter selection/execution, bounded production queue integration, 90 manual fidelity comparisons and three-/seven-day trials. This is still implementation work, not merely missing tests. |
+| R12 | P1 | Consumer answers are collected through DataForSEO's managed scraper (F02), the only route for AI Overview, ChatGPT and Gemini since 19 December 2026. The browser fleet is retired. | The three-/seven-day trials and 90 manual fidelity comparisons, never recorded for the DataForSEO route. |
 | R13 | P1 | Read-state contract, cancellation, opaque denial, retained retry URL, partial/failure counts and JSON export. Actual Next/Chromium error/retry/reload/download tests. | Full authenticated customer/history/mobile/keyboard/slow-navigation browser matrix. |
 | R14 | P1 | Immutable reviewed panels, source/provenance/intent/diagnostic separation, equal weights, duplicate review, tenant-scoped editor, approval and worker/scheduler snapshot integration. SQL edit races/RLS tested. | Remaining role/import/topic-review and full customer browser acceptance. Approval does not establish representative AI demand. |
 | R15 | P1 | Owned scoped URL audit with bounded requests, robots/search-vs-training separation, HTTP/redirect/directive/canonical/text/structured-data evidence and reviewer actions in customer UI. | Rendered-vs-source comparison, authorized property/inclusion controls, complete live/browser/manual scope and stale-evidence acceptance. Fetching a page does not prove indexing or crawler visits. |
@@ -44,7 +42,7 @@ Checkboxes mean an entire implementation subtask is present, not deployed, live 
 | R20 | P2 | Merged hostname/canonical/robots/sitemap/private-noindex foundations; built-site HTTP checks pass. | Public navigation/mobile/claims review, real owned-site study and deployed/Search Console evidence. |
 | R21 | P2/bootstrap | Existing honest 404-case harness and isolated SQL job; follow-on SQL/browser/live executables and evidence manifests added here. | Complete evidence ingestion for every suite, architecture/semantic mutation checks, manual/soak evidence and end-to-end rollout/rollback sign-off. |
 
-**Evidence.** See [current hosted rollout and limits](./P0-RELEASE-QUALIFICATION.md), [hosted migration results](./p0-hosted-migration-evidence.json), [database workflow results](./repair-workflow-database-evidence.json), [actual browser results](./repair-browser-evidence.json), [durable local live canaries](./repair-provider-live-evidence.json), [Google checks](./repair-google-live-evidence.json), and the [historical first Google run](./repair-google-live-first-run.json). Production migrations 027–035 have now been applied with existing scan/job/result counts preserved; ordinary provider dispatch is paused for qualification. The first hosted canary exposed a different gateway binding rejected with HTTP 401. Its replacement uses the existing locally verified credential; after PR #13 was deployed, hosted canaries answered on all three gateway surfaces (see [hosted provider evidence](./p0-hosted-provider-evidence.json)). Those readings are historical and expire after one hour. The earlier implementation report is a historical pre-migration snapshot.
+**Evidence.** See [hosted migration results](./p0-hosted-migration-evidence.json), [database workflow results](./repair-workflow-database-evidence.json), [actual browser results](./repair-browser-evidence.json), [durable local live canaries](./repair-provider-live-evidence.json), [Google checks](./repair-google-live-evidence.json), and the [historical first Google run](./repair-google-live-first-run.json). Production migrations 027–035 have now been applied with existing scan/job/result counts preserved; ordinary provider dispatch is paused for qualification. The first hosted canary exposed a different gateway binding rejected with HTTP 401. Its replacement uses the existing locally verified credential; after PR #13 was deployed, hosted canaries answered on all three gateway surfaces (see [hosted provider evidence](./p0-hosted-provider-evidence.json)). Those readings are historical and expire after one hour. The earlier implementation report is a historical pre-migration snapshot.
 
 P0 remains first: deploy the final report/trend/privacy corrections, withdraw only unsafe QA raw objects while retaining paid history, and verify the deployed paths. Owned-workspace rollout and in-flight rollback have passed. Google capacity is intermittent; fresh positive capture fidelity remains unaccepted. R09 human adjudication, R11/R12 elapsed soak, the consumer fleet, remaining P1 integration and P2 acceptance stay open. This branch is substantial implementation progress, not completion of every scope in the requested table.
 
@@ -110,7 +108,7 @@ The live numbers are **example hard ceilings**, not a statement about vendor pri
 
 Put discoverable Node U/I tests under `src/lib/repairs/rNN-*.test.mjs` so the existing `npm test` glob includes them. Add browser/DB/live suites to dedicated manifests and explicit CI jobs; do not let a naming convention hide them. Preserve `liveWriteGuardAuto.mjs`. Child test environments must clear production provider/database settings, use an allowlisted QA database identity, and explicitly scope fixture writes. A transaction rollback is insufficient isolation for tests of committed writes and concurrent workers.
 
-Existing commands remain useful: `npm test`, `npm run build`, `npm run fleet:check`, and `node scripts/verify-local-product.mjs`. None substitutes for the new evidence. The original adversarial script asserts the **old unwanted behavior**; preserve it as historical reproduction and translate A01–A11 into tests asserting corrected behavior. Do not make the old failure assertions a release gate after repairs.
+Existing commands remain useful: `npm test`, `npm run build`, and `node scripts/verify-local-product.mjs`. None substitutes for the new evidence. The original adversarial script asserts the **old unwanted behavior**; preserve it as historical reproduction and translate A01–A11 into tests asserting corrected behavior. Do not make the old failure assertions a release gate after repairs.
 
 ### C. Fixtures and identifiers
 
@@ -220,7 +218,7 @@ For each case, the implementer must supply: fixture/setup and cleanup; the actua
 
 **Current status:** Implementation is connected in this change and tested against real disposable PostgreSQL. Attempts are immutable once settled; dispatch/reconciliation transitions append evidence. Lease renewal is fenced; expired intents require explicit reconciliation. R02-12 remains unverified because offered adapters do not expose provider idempotency.
 
-**Priority/dependencies:** P0; R01 classification and R06 identity contract. **Primary code:** `src/server/workers/scanWorker.js`, `db/analytics.js`, `probeQueue.js`, lease helpers, new additive migrations. **Regression:** A08.
+**Priority/dependencies:** P0; R01 classification and R06 identity contract. **Primary code:** `src/server/workers/scanWorker.js`, `db/analytics.js`, lease helpers, new additive migrations. **Regression:** A08.
 
 ### Implementation tasks and subtasks
 
@@ -459,10 +457,10 @@ For each case, the implementer must supply: fixture/setup and cleanup; the actua
    - [x] R06.3a Add nullable columns/JSON schema and explicit reasons for unavailable fields; migrate without inventing historic values.
    - [x] R06.3b Retain provenance when an answer or citation leg fails independently and when the engine later retries.
 4. **Protect evidence access and retention.**
-   - [ ] R06.4a Keep raw captures private; scope signed access to the owning workspace/observation and record expiration.
-   - [ ] R06.4b Redact secrets/private session artifacts before export; report retention deletion as expired evidence, not missing historical measurement.
+   - [x] R06.4a Keep raw captures private; scope signed access to the owning workspace/observation and record expiration. _(Ticked 20 December 2026 from a static read of the code, not a run: `src/app/api/customer/measurement/evidence/route.js:14-18,44-56`.)_
+   - [x] R06.4b Redact secrets/private session artifacts before export; report retention deletion as expired evidence, not missing historical measurement. _(Ticked 20 December 2026 from a static read of the code, not a run: `src/server/db/measurementEvidence.js:36-47`; `src/app/api/customer/measurement/route.js:47,54`.)_
 5. **Surface the method to users.**
-   - [ ] R06.5a Display model API versus consumer capture and location-verification state beside the observation.
+   - [x] R06.5a Display model API versus consumer capture and location-verification state beside the observation. _(Ticked 20 December 2026 from a static read of the code, not a run: `src/app/portal/measurement/page.jsx:536-539`.)_
    - [ ] R06.5b Include versioned provenance in exports and compatibility checks, including legacy unknowns.
 
 ### Test plan — 16 named cases
@@ -702,7 +700,7 @@ For each case, the implementer must supply: fixture/setup and cleanup; the actua
 
 1. **Define an intentional schedule.**
    - [ ] R11.1a Configure an owned/authorized QA brand, fixed panel/context, cadence/timezone, surfaces, request/spend ceiling, and start/end dates.
-   - [ ] R11.1b Keep customer scheduling opt-in; show enabled/off/paused and next due/last successful measurement separately.
+   - [x] R11.1b Keep customer scheduling opt-in; show enabled/off/paused and next due/last successful measurement separately. _(Ticked 20 December 2026 from a static read of the code, not a run: `NextRunBadge.tsx:60-66,101-113`; `ScheduleSettings.tsx:89-91`.)_
 2. **Make dispatch durable.**
    - [x] R11.2a Claim each scheduled window atomically; use a schedule-window idempotency key and immutable panel/context snapshot.
    - [x] R11.2b Implement bounded catch-up for missed windows and clear policy for overlapping active scans; do not create a dispatch storm.
@@ -745,23 +743,13 @@ For each case, the implementer must supply: fixture/setup and cleanup; the actua
 
 ## R12. Validate consumer collection before advertising it
 
-**Priority/dependencies:** P1; R01–R06/R10, coordinated with R11. **Primary code:** `worker/src/lib/probe.js`, collector integration, extractors, canaries, evidence storage, engine capability registry.
+**Priority/dependencies:** P1; R01–R06/R10, coordinated with R11.
+
+**Route changed.** Consumer answers are collected through DataForSEO's managed scraper (features/F02; `docs/decisions/2026-11-10-dataforseo-answer-provider.md`), and since 19 December 2026 that is the only route for AI Overview, ChatGPT and Gemini. The browser fleet in `worker/` that this repair was written for is retired. Its eight adapter subtasks (R12.1a–R12.4b) were removed from this list on 20 December 2026 and are not to be built. The qualification trial below still applies to whichever route is advertised as consumer collection, and no record of it exists for the DataForSEO route.
 
 ### Implementation tasks and subtasks
 
-1. **Choose and document the collection route.**
-   - [ ] R12.1a Compare a managed collector and/or maintained browser adapter using the same fixed corpus, market, evidence contract, and cost envelope.
-   - [ ] R12.1b Record supported consumer surfaces and session modes; separate service-delivered browser captures from direct model-API responses.
-2. **Implement the actual adapter.**
-   - [ ] R12.2a Submit the exact frozen prompt in a fresh conversation; wait for answer completion and collect text, citations, and permitted capture evidence.
-   - [ ] R12.2b Detect navigation/challenge/login/timeouts, partial answers, schema drift, and unsupported surfaces. Record blocks; do not bypass access barriers.
-3. **Maintain extraction and evidence fidelity.**
-   - [ ] R12.3a Preserve visible answer order, footnotes/source links, final versus streaming text, model/surface evidence, and capture timing.
-   - [ ] R12.3b Validate provider-returned evidence belongs to the requested observation; prevent cross-prompt/session leakage.
-4. **Integrate operational controls.**
-   - [ ] R12.4a Use R02 queue/leases/cost controls, bounded concurrency, cancellation, and typed outcomes.
-   - [ ] R12.4b Keep API research as a separate labeled surface; never substitute it silently when consumer collection is blocked.
-5. **Qualify the collector with observations.**
+1. **Qualify the collector with observations.**
    - [ ] R12.5a Run an initial three-day trial, then a seven-day acceptance window for ChatGPT, Perplexity, and Google AIO; offered Gemini needs the same qualification before a consumer claim.
    - [ ] R12.5b Manually compare at least ten preselected captures per surface on days 1, 4, and 7 (90 comparisons for three surfaces); include citation/access failures. Store variation/mismatch reasons, not guaranteed matching personalized answers.
 
@@ -861,7 +849,7 @@ For each case, the implementer must supply: fixture/setup and cleanup; the actua
    - [x] R14.4b Preserve informational citation panels separately from recommendation-intent panels; do not retire prompts solely to remove poor brand outcomes.
 5. **Test ownership and compatibility.**
    - [ ] R14.5a Scope prompt edits/imports to workspace membership and role; validate imported content/size/encoding.
-   - [ ] R14.5b Mark panel-change boundaries in reports; allow like-for-like cohort analysis only with explicit compatible IDs.
+   - [x] R14.5b Mark panel-change boundaries in reports; allow like-for-like cohort analysis only with explicit compatible IDs. _(Ticked 20 December 2026 from a static read of the code, not a run: `DashboardShell.jsx:298-336,1338`.)_
 
 ### Test plan — 18 named cases
 
@@ -897,20 +885,20 @@ For each case, the implementer must supply: fixture/setup and cleanup; the actua
 ### Implementation tasks and subtasks
 
 1. **Inventory and prioritize URLs.**
-   - [ ] R15.1a Select owned product/service/evidence pages from sitemap/internal links and approved inputs; record discovery source and canonical candidates.
+   - [ ] R15.1a Select owned product/service/evidence pages from sitemap/internal links and approved inputs; record discovery source and canonical candidates. _(Partly in code as of 20 December 2026, by static read: sitemap discovery at `discovery.ts:6,26,31,48`. Not confirmed: recording the discovery source.)_
    - [x] R15.1b Limit crawl depth/requests and honor the target audit scope; do not mistake a homepage-only check for site-wide eligibility.
 2. **Collect URL-level facts.**
-   - [ ] R15.2a Record status/redirect chain, robots path rules, meta/X-Robots directives, snippet controls, canonical, meaningful text, and internal discovery.
-   - [ ] R15.2b Compare source HTML/rendered content where relevant; distinguish fetch visibility from actual search indexing.
+   - [x] R15.2a Record status/redirect chain, robots path rules, meta/X-Robots directives, snippet controls, canonical, meaningful text, and internal discovery. _(Ticked 20 December 2026 from a static read of the code, not a run: `fetchPage.ts:38,255`; `technicalAudit.js:104-106`.)_
+   - [x] R15.2b Compare source HTML/rendered content where relevant; distinguish fetch visibility from actual search indexing. _(Ticked 20 December 2026 from a static read of the code, not a run: `crawlPhase.ts:190-202`; `fetchPage.ts:290-301`; `technicalAudit.js:124`.)_
 3. **Check structured data and access context.**
-   - [ ] R15.3a Parse supported structured data and check visible-content consistency; do not label markup as a guaranteed AI ranking boost.
-   - [ ] R15.3b Separate search crawlers from training controls and allowlisting from an observed verified crawler fetch.
+   - [x] R15.3a Parse supported structured data and check visible-content consistency; do not label markup as a guaranteed AI ranking boost. _(Ticked 20 December 2026 from a static read of the code, not a run: `structuredData.ts:32-104`; `technicalAudit.js:173`.)_
+   - [x] R15.3b Separate search crawlers from training controls and allowlisting from an observed verified crawler fetch. _(Ticked 20 December 2026 from a static read of the code, not a run: `crawlers/bots.js:38-41`; `technicalAudit.js:193`.)_
 4. **Integrate first-party evidence where available.**
    - [ ] R15.4a Inspect authorized property/indexing information and effective generative-AI inclusion controls using currently supported API/UI/export methods.
    - [x] R15.4b Treat inaccessible property settings as unverified, not excluded; retain property inheritance and capture date.
 5. **Produce evidence-backed repairs.**
-   - [ ] R15.5a Emit target URL, observed issue, engine relevance, severity/confidence, owner, suggested action, and retest conditions.
-   - [ ] R15.5b Preserve SSRF protection on DNS resolution and every redirect; display stale/missing evidence separately from a clean result.
+   - [x] R15.5a Emit target URL, observed issue, engine relevance, severity/confidence, owner, suggested action, and retest conditions. _(Ticked 20 December 2026 from a static read of the code, not a run: `technicalAudit.js:114-130`.)_
+   - [ ] R15.5b Preserve SSRF protection on DNS resolution and every redirect; display stale/missing evidence separately from a clean result. _(Partly in code as of 20 December 2026, by static read: SSRF guard at `ssrfGuard.js:542-562,618` and `safeFetch.ts:112-145`. Not confirmed: the separate display of stale or missing evidence.)_
 
 ### Test plan — 24 named cases
 
@@ -952,7 +940,7 @@ For each case, the implementer must supply: fixture/setup and cleanup; the actua
 ### Implementation tasks and subtasks
 
 1. **Retain discovery signals without overstating them.**
-   - [ ] R16.1a Join observed answers, citations, entities, prompts, surfaces, and dates by durable observation ID.
+   - [ ] R16.1a Join observed answers, citations, entities, prompts, surfaces, and dates by durable observation ID. _(Partly in code as of 20 December 2026, by static read: the observation join at `workflow.js:272-292`. Not confirmed: the citation join.)_
    - [x] R16.1b Label co-occurrence as a hypothesis; separate cited sources from actually observed retrieval and generated research suggestions.
 2. **Verify the source page.**
    - [x] R16.2a Fetch a permitted page snapshot; record final URL/canonical, status, date/hash, and relevant quoted passage with offsets.
@@ -962,7 +950,7 @@ For each case, the implementer must supply: fixture/setup and cleanup; the actua
    - [ ] R16.3b Store mechanism, owner, target URL, confidence, supporting observations, expected effect, and retest window. Outreach recommendations do not send messages.
 4. **Prioritize without false authority claims.**
    - [ ] R16.4a Use repeat frequency, intent relevance, evidence quality, affected prompts, and estimated effort; publish score components/units.
-   - [ ] R16.4b Deduplicate syndicated/canonical pages and repeated citation deliveries; do not call a gap score causal influence or universal source authority.
+   - [ ] R16.4b Deduplicate syndicated/canonical pages and repeated citation deliveries; do not call a gap score causal influence or universal source authority. _(Partly in code as of 20 December 2026, by static read: dedupe at `workflow.js:272-276,283` and `gaps.js:162-163`. Not confirmed: syndicated-page handling.)_
 5. **Connect action to review and outcomes.**
    - [x] R16.5a Allow a reviewer to accept/dismiss/correct a hypothesis, retaining its evidence version.
    - [ ] R16.5b Create work orders only from reviewed evidence and route completed changes to R18/R19 observations.
@@ -1010,8 +998,8 @@ For each case, the implementer must supply: fixture/setup and cleanup; the actua
    - [ ] R17.3a Extract factual claims and map support/contradictions; competitor pages cannot establish the client's own prices/specifications.
    - [ ] R17.3b Handle stale, conflicting, inaccessible, or insufficient evidence with explicit unresolved issues and appropriate review routing.
 4. **Make revision/check execution resumable.**
-   - [ ] R17.4a Run fact-check on each changed draft before final review; checkpoint completed checks by content hash.
-   - [ ] R17.4b Resume an unchanged verified draft without repaying for checks; enforce combined per-item budgets across revisions/retries.
+   - [x] R17.4a Run fact-check on each changed draft before final review; checkpoint completed checks by content hash. _(Ticked 20 December 2026 from a static read of the code, not a run: `contentWorker.js:829-833,1130-1132`; `researchContract.js:26-53`.)_
+   - [x] R17.4b Resume an unchanged verified draft without repaying for checks; enforce combined per-item budgets across revisions/retries. _(Ticked 20 December 2026 from a static read of the code, not a run: `contentWorker.js:174-180,812`.)_
 5. **Protect human approval.**
    - [ ] R17.5a Display unresolved claims, failed source fetches, and cost/quality limitations to the reviewer.
    - [x] R17.5b Require approval for the exact checked draft version; an old approval cannot authorize a new changed body.
@@ -1056,7 +1044,7 @@ For each case, the implementer must supply: fixture/setup and cleanup; the actua
    - [ ] R18.1b Rename “covered” if it means editorial coverage; expose lifecycle evidence rather than one optimistic status.
 2. **Verify the submitted live page.**
    - [x] R18.2a Capture approved version/hash, submitted/final/canonical URL, page body evidence, status, and verification time.
-   - [ ] R18.2b Require meaningful content match, not title alone; define reviewable tolerance for editorial changes and approved external publishing domains.
+   - [ ] R18.2b Require meaningful content match, not title alone; define reviewable tolerance for editorial changes and approved external publishing domains. _(Partly in code as of 20 December 2026, by static read: body match and domain check at `publishVerification.js:81-82,117-125`. Not confirmed: a reviewable tolerance (0.8 is hard-coded at `workflow.js:46-50`).)_
 3. **Make publication recording atomic.**
    - [x] R18.3a In one transaction/RPC write the publication event/URL/version and item/job transition, with an idempotency key.
    - [x] R18.3b Fail/reconcile if evidence/event storage cannot complete; never acknowledge a durable published state with no recoverable URL join.
@@ -1106,7 +1094,7 @@ For each case, the implementer must supply: fixture/setup and cleanup; the actua
    - [ ] R19.1a Read versioned mention/citation/recommendation counts and observation IDs; remove dependence on obsolete per-row `prompt_score`.
    - [ ] R19.1b Join publication/change IDs, exact URLs/versions, treatment prompt clusters, surfaces, markets, and observation windows.
 2. **Define valid comparisons before results.**
-   - [ ] R19.2a Pre-register baseline/post windows and comparison cohorts; flag panel/model/parser/market changes and insufficient observations.
+   - [ ] R19.2a Pre-register baseline/post windows and comparison cohorts; flag panel/model/parser/market changes and insufficient observations. _(Partly in code as of 20 December 2026, by static read: window and cohort flags at `publicationObservation.js:14,43-45,78,95`. Not confirmed: the pre-registration step itself, which is process.)_
    - [ ] R19.2b Report matched-panel differences and uncertainty; preserve missingness and control trends. Observational differences do not prove causal lift.
 3. **Connect first-party data honestly.**
    - [ ] R19.3a Ingest authorized GSC and permitted referral/conversion data with pagination, watermarks, generations, and source types.
@@ -1166,7 +1154,7 @@ For each case, the implementer must supply: fixture/setup and cleanup; the actua
    - [x] R20.2a Serve valid robots/sitemap routes listing intended public URLs, actual update dates, and correct hostnames.
    - [x] R20.2b Define portal/account/private-report/preview indexing behavior while preserving real authentication and public report access policy.
 3. **Publish accurate product evidence.**
-   - [ ] R20.3a Explain sampling, surfaces, locations, failure handling, denominators, and limits based on implemented/deployed/qualified states.
+   - [x] R20.3a Explain sampling, surfaces, locations, failure handling, denominators, and limits based on implemented/deployed/qualified states. _(Ticked 20 December 2026 from a static read of the code, not a run: `methodology/page.jsx:19-24`.)_
    - [ ] R20.3b Provide focused use cases and substantiated comparisons; verify every competitive claim when authored and never invent clients/results.
 4. **Create a defensible owned-site study.**
    - [ ] R20.4a Pre-register prompts, baseline, site changes, capture method, and evaluation window for an authorized property.
@@ -1209,8 +1197,8 @@ For each case, the implementer must supply: fixture/setup and cleanup; the actua
 ### Implementation tasks and subtasks
 
 1. **Bootstrap the execution harness before other repairs.**
-   - [ ] R21.1a Implement the shared runner/modes, manifests, evidence schema, fixture registry, QA environment allowlisting, and budget guards defined above.
-   - [ ] R21.1b Validate all 404 case IDs against test/evidence registrations. An absent test mapping is unimplemented, not a pass.
+   - [x] R21.1a Implement the shared runner/modes, manifests, evidence schema, fixture registry, QA environment allowlisting, and budget guards defined above. _(Ticked 20 December 2026 from a static read of the code, not a run: `scripts/qa/run-repair.mjs:22,82-87`; `caseInventory.mjs:56`; `tests/fixtures/repairs/manifest.json`.)_
+   - [x] R21.1b Validate all 404 case IDs against test/evidence registrations. An absent test mapping is unimplemented, not a pass. _(Ticked 20 December 2026 from a static read of the code, not a run: `caseInventory.mjs:5-17,56`; `r21-harness.test.mjs:178`.)_
 2. **Map the executing architecture.**
    - [ ] R21.2a Trace actual scan, scoring, content, customer, export, and scheduled execution imports; identify legacy-only/test-only paths explicitly.
    - [ ] R21.2b Select one production engine registry and metric DTO; keep temporary compatibility adapters documented with removal conditions.
@@ -1313,3 +1301,89 @@ node "J:\My Drive\Projects\AEO\docs\audits\2026-10-16\adversarial-reproductions.
 ```
 
 The forensic runner clears credentials in its own process and uses synthetic responses. Successful reproduction means the old unwanted behaviors were observed. `read-only-evidence.mjs` separately reads existing production records through read-only transactions; it is not a live-provider pass or a migration runner. Never print credential values when collecting evidence.
+
+## Carried over from deleted audit documents (20 December 2026)
+
+Ten narrative, handoff and status documents beside this backlog were deleted on
+20 December 2026 because agents kept reading them as current. They remain in
+git history. These are the items in them that were still owed and were written
+nowhere else. Nothing here has been re-tested since the documents were written.
+
+### Open findings
+
+- **A08: resume performs no retries.** From the audit (finding A08, P0): after
+  all 120 question/engine pairs fail and are persisted, resuming the job retries
+  none of them. Still visible in code: `getCompletedPairsForJob`
+  (`src/server/db/analytics.js`) returns every pair that has a row, with no
+  status filter, and the scan worker skips those pairs on resume.
+- **Search Console "Generative AI" report is not imported.** Google announced
+  the report on 3 June 2026. The integration calls the Search Analytics API for
+  web query rows only, and that API's documentation does not list a Generative
+  AI report type. (From `GSC-CAPABILITY-CHECK.md`.)
+- **Authenticated local customer UAT was never verified.** Signed-in customer
+  create/edit/delete, generation and report flows were not exercised in a
+  browser. (From `2026-10-13-scan-and-studio-repair.md`.)
+- **Withdrawal of older QA and canary raw captures has not been run hosted.**
+  Audit and withdraw the explicit QA/canary observation IDs in batches of at
+  most 20 through the protected `withdraw_redaction` action
+  (`POST /api/measurement/qualification`, body field `observation_ids`). Keep
+  hashes and paid rows, and never print body content. (From
+  `P0-HANDOFF-2026-10-20.md`, step 6.)
+- **Content rescue was never accepted on a real job.** The sweep that resumes
+  stalled content jobs now runs every 10 minutes from the Cloudflare cron
+  trigger, which replaces the K3s CronJob the old UAT guide described. Still
+  owed: follow one existing interrupted content job through to a saved draft or
+  an explicit error. A 200 from `/api/content/worker` proves only that the sweep
+  reached the route. Do not resume old jobs blindly: the route can restart paid
+  model calls, so first confirm which historical drafts are still wanted. (From
+  `UAT_GUIDE-2026-10-07.md`.)
+
+### Private operational files — paths only
+
+Never commit, print or search the contents of these. Keep directories at mode
+0700 and files at 0600. They live on the owner's machine, not in this
+repository, and may no longer exist.
+
+| Path | Purpose |
+|---|---|
+| `~/.aeovis-private/p0-deploy/` | Durable copy of the P0 operator state first kept in `/tmp/aeovis-p0-deploy`: operator header file, retained paid QA fixture and job references, protection cookie jar, copied QA provider rows, deployment metadata |
+| `~/.aeovis-private/demo/offcult-cred.json` | Demo tenant login |
+| `~/.aeovis-private/demo/offcult-panel.json` | The approved 30 + 2 question panel payload (not secret) |
+| `~/.aeovis-private/demo/offcult-local-run.json` | Full local real-provider run record and observations |
+| `~/.aeovis-private/scripts/` | Demo, report-render and Bright Data diagnostic scripts |
+| `/tmp/aeovis-p0-legacy-shadow` | Archived baseline source used for the offline shadow run |
+| `/tmp/aeovis-google-live-repairs` | Local capture manifests and the remaining safe v2 captures; unsafe files were withdrawn by hash, so do not erase unrelated files |
+
+The retained paid QA fixture in `p0-deploy` holds real QA users and workspaces
+and is **not** disposable cleanup input.
+
+### Open tasks from the deleted R0–R6 rebuild ledger
+
+The rebuild ledger (`.claude/orchestration/tasks.json`) was deleted on
+20 December 2026, with 37 tasks still open. Fourteen were for the retired probe
+fleet, four were already done in code (R1.7.3, R1.7.4, R3.1.1, R5.3.2), R6.1.15
+was a bug in the deleted CLI and R6.5.2 was this cleanup. Tasks that need a
+human (R0.1.12, R0.4.2, R1.5.4, R1.5.5, R1.6.1, R2.5.1, R3.1.2, R3.5.3, R4.1.1,
+R4.4.1, R4.5.1, R5.4.3) stay in § A and § E of
+[`docs/OPERATOR_LEDGER.md`](../../OPERATOR_LEDGER.md). The work an agent can do:
+
+- [ ] **R4.1.2 — truthful `query_source`.** Every job is labelled `hybrid` for a
+  blend of GSC and generated questions that never happens. Make the label say
+  what actually happened, or delete it, and make GSC-seeded questions traceable
+  to their source query. Phrasing the seeds needs an LLM key.
+- [ ] **R4.2.1 — two readings, never averaged.** Where our measurement meets a
+  checkable outside source, store both readings with a documented preference
+  rule. No code path may average them.
+- [ ] **R5.3.1 — benchmark step grounded in winners.** Feed the top-cited
+  competitor pages (already stored per answer) into research and benchmark
+  context, with a trace of which pages were used. Needs an LLM key.
+- [ ] **R5.4.2 — weekly report integrity.** Real period labels, generated-at and
+  scan dates shown, gated scans excluded, and an explicit empty-section state
+  when the LLM fails instead of a bare heading. Prove it with a fixture holding
+  a gated scan and an LLM failure.
+- [ ] **R6.2.7 — content job store guards that prove an effect.** The mock in
+  `src/server/dbContent.test.mjs` records `.eq`/`.in`/`.not` filters without
+  applying them, so its guard tests prove a filter was sent, not that it works.
+  Add a live-Postgres test (pattern: `reaperCloseLive.test.mjs`) showing the
+  guarded UPDATE leaves an `awaiting_approval` row untouched and the heal UPDATE
+  is idempotent.

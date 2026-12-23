@@ -7,8 +7,9 @@
 > [`src/shared/engines/brightdataParser.test.mjs`](../../src/shared/engines/brightdataParser.test.mjs).
 
 **Date:** 2026-09-04 · **Task:** R1.2.9 (the zone cache), R6.3.1 (the rest) · **Verified at:** `bf332fe`
-**Applies to:** the Google AI Overview engine (`aio`) — the only paid engine on
-the live scan path.
+**Applies to:** the emergency override route for the Google AI Overview engine
+(`aio`) and the People-Also-Ask seeds. Since 19 December 2026 measured AI
+Overview answers come from DataForSEO ([`dataforseo.md`](./dataforseo.md)).
 
 ## Contract
 
@@ -97,8 +98,7 @@ rendered as a blank link.
 ## What is NOT measured
 
 Cost, coverage and latency versus SerpAPI were never measured. The superseded
-SerpAPI note's per-query figures describe SerpAPI only. See
-[`docs/decisions/2026-08-29-serp-provider-bright-data.md`](../decisions/2026-08-29-serp-provider-bright-data.md).
+SerpAPI note's per-query figures describe SerpAPI only.
 
 ## The zone cache (R1.2.7)
 
@@ -225,10 +225,9 @@ text mentions a 5xx), `:334-378` (a rejected probe is an **error row**, never a
    An earlier revision of this list counted the first of those as a caller:
    grepping a symbol finds mentions, and **a mention is not a call site**. The
    conclusion is unaffected and the correction narrows it — no production
-   consumer, and one test consumer rather than two. The fleet that
-   would call it once per poll cycle is not built: `probeBatch` in
-   `worker/src/lib/probe.js:28` still throws "no adapter is built yet (R1.3)",
-   and `R1.3.1` through `R1.3.5` are all `todo`. **The TTL, not the invalidator,
+   consumer, and one test consumer rather than two. The probe fleet that
+   would have called it once per poll cycle was never built and was removed
+   on 20 December 2026. **The TTL, not the invalidator,
    is what satisfies R1.2.7's accept today.**
 2. **The 200-envelope branch works but nothing pins it.** Both zone-rejection
    tests drive `ok: false`, so deleting `brightdata.js:444-445` leaves the suite
@@ -238,16 +237,14 @@ text mentions a 5xx), `:334-378` (a rejected probe is an **error row**, never a
 
 ### Which process actually holds this cache
 
-**Not the worker container, and an earlier revision of this file said it was.**
-`worker/` cannot import `src/` at all — `src/server/workerIsolation.test.mjs:72`
-fails any relative import that climbs out of `worker/` — and a sweep of
-`worker/src` for `brightdata` and `engines/` returns nothing.
+**Not a worker container.** The probe fleet that once lived in `worker/` never
+imported this module and was removed on 20 December 2026.
 
 The live holder is the Next.js process, and **two phases of a scan can touch this
 cache**: prompt sourcing (conditionally — see below), and then probing, on every
 scan. `POST /api/scan`
-(`src/app/api/scan/route.js:62`) and the daily cron `/api/scan/worker`
-(`vercel.json:4`; that route is cited by anchor, grep `runScanChunk(directJobId)`
+(`src/app/api/scan/route.js:62`) and the 10-minute cron `/api/scan/worker`
+(`CRON_ROUTES` in `cloudflare/worker.ts`; that route is cited by anchor, grep `runScanChunk(directJobId)`
 and `[cron-worker] Error resuming job`, one hit each) both call `runScanChunk`.
 
 #### The three non-test importers of `brightDataSearch`
